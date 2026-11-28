@@ -528,10 +528,17 @@ export default function ModeBPage({
      (how it always opened), or the ayah alone. The choice is remembered, so
      whichever you use most is what the next press opens. */
   const [ayahView, setAyahView] = useState<"page" | "alone">("page");
+  /** The remembered view, which every fresh opening starts from. */
+  const prefViewRef = useRef<"page" | "alone">("page");
   useEffect(() => {
-    try { if (localStorage.getItem(AYAH_VIEW_KEY) === "alone") setAyahView("alone"); } catch {}
+    try { if (localStorage.getItem(AYAH_VIEW_KEY) === "alone") { setAyahView("alone"); prefViewRef.current = "alone"; } } catch {}
   }, []);
+  /* Set when an ayah or word is opened, until its view is settled: the
+     visitor's own choice settles it, and so does finding writing. */
+  const autoViewRef = useRef<string | null>(null);
   const chooseAyahView = useCallback((v: "page" | "alone") => {
+    autoViewRef.current = null;
+    prefViewRef.current = v;
     setAyahView(v);
     try { localStorage.setItem(AYAH_VIEW_KEY, v); } catch {}
   }, []);
@@ -592,6 +599,56 @@ export default function ModeBPage({
   const closeFocus = useCallback(() => setFocusAnchor(null), []);
   /** True while the open layer is moving to the next ayah, not opening afresh. */
   const steppingRef = useRef(false);
+
+  /* The two views of an ayah (or word) are separate writing spaces, and which
+     one opens is remembered per browser. A reader who writes in "Ayah alone"
+     on an iPad and opens the same ayah on a laptop, where the browser still
+     remembers "In page", found it blank: her writing looked gone, and was
+     written again in the other space (28 Nov 2026: 13 ayat of one reader's
+     al-Baqarah held ink in both, e.g. 429 strokes alone and 1 in the page).
+     So an opening shows the view that HAS writing when the remembered one is
+     empty, without changing what is remembered, and the switch marks the
+     other view when it holds writing as well. */
+  const layerKey = useCallback((a: { verseKey: string; wordPos: number | null }) =>
+    a.wordPos != null ? `w:${a.verseKey}:${a.wordPos}` : `a:${a.verseKey}`, []);
+  const layerHasWork = useCallback((base: string, view: "page" | "alone") => {
+    if (strokeAnchors.has(view === "alone" ? `${base}|alone` : base)) return true;
+    return notes.some((n) => {
+      if (n.surahNumber == null || n.ayahNumber == null) return false;
+      const key = n.anchorType === "ayah" ? `a:${n.surahNumber}:${n.ayahNumber}`
+        : n.anchorType === "word" && n.wordPosition != null ? `w:${n.surahNumber}:${n.ayahNumber}:${n.wordPosition}`
+        : null;
+      return key === base && (n.layerView ?? null) === (view === "alone" ? "alone" : null);
+    });
+  }, [strokeAnchors, notes]);
+
+  const openedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusAnchor || focusAnchor.segmentId) { openedRef.current = null; autoViewRef.current = null; return; }
+    const base = layerKey(focusAnchor);
+    if (openedRef.current !== base) {
+      openedRef.current = base;
+      /* A fresh opening may choose its view; stepping ayah by ayah in the
+         ayah alone keeps the reader where they are. */
+      autoViewRef.current = steppingRef.current ? null : base;
+      /* Each opening starts from the remembered view, not from wherever the
+         last ayah was switched to because its writing was there. */
+      if (autoViewRef.current && ayahView !== prefViewRef.current) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setAyahView(prefViewRef.current);
+        return;
+      }
+    }
+    if (autoViewRef.current !== base) return;
+    const other = ayahView === "alone" ? "page" : "alone";
+    if (layerHasWork(base, ayahView)) { autoViewRef.current = null; return; }
+    /* Strokes arrive a moment after the layer opens, so this waits for them
+       rather than deciding on an empty first look. */
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (layerHasWork(base, other)) { autoViewRef.current = null; setAyahView(other); }
+  }, [focusAnchor, ayahView, layerKey, layerHasWork]);
+  const otherViewHasWork = (view: "page" | "alone") =>
+    !!focusAnchor && !focusAnchor.segmentId && ayahView !== view && layerHasWork(layerKey(focusAnchor), view);
 
 
   // Entering a layer: smooth-animate the camera back to the centred page
@@ -1884,16 +1941,18 @@ export default function ModeBPage({
               <button
                 aria-pressed={ayahView === "page"}
                 onClick={() => chooseAyahView("page")}
-                title="Show the āyah in the page, with the rest of the sūrah"
+                title={otherViewHasWork("page") ? "Your writing in the page is here" : "Show the āyah in the page, with the rest of the sūrah"}
               >
                 In page
+                {otherViewHasWork("page") && <><i className="anchor-session-has" aria-hidden /><span className="sr-only"> (has writing)</span></>}
               </button>
               <button
                 aria-pressed={ayahView === "alone"}
                 onClick={() => chooseAyahView("alone")}
-                title="Show just this āyah"
+                title={otherViewHasWork("alone") ? "Your writing on this āyah alone is here" : "Show just this āyah"}
               >
                 Āyah alone
+                {otherViewHasWork("alone") && <><i className="anchor-session-has" aria-hidden /><span className="sr-only"> (has writing)</span></>}
               </button>
             </span>
           )}
