@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { loadQCFFont, qcfFamily } from "@/lib/qcf-font";
 import {
-  ArrowRight, ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, Eraser, Hand, Highlighter,
+  ArrowRight, ArrowUpRight, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Eraser, Hand, Highlighter,
   Home, Link2, PenLine, Pencil, PieChart, ScrollText, Sparkles, Trophy, Type, Users, X,
 } from "lucide-react";
 
@@ -86,13 +86,15 @@ function MushafPage({ study }: { study?: boolean }) {
 
   return (
     <div className="obm-page" data-study={study ? "true" : undefined}>
+      {/* The heading band as QCFMushafPage draws it: the name in English with its switcher, the rule (al-Fātiḥah
+          has no basmala in the band; its first āyah is the basmala), and the plate with Study and the Arabic name. */}
       <div className="obm-bar">
-        <span className="obm-plate">
-          <span lang="ar" dir="rtl">الفاتحة</span>
-          {!study && <b><Pencil size="0.85em" strokeWidth={2.4} aria-hidden /> Study</b>}
-        </span>
+        <span className="obm-bar-en">Al-Fatihah <ChevronDown size="0.9em" strokeWidth={2.4} aria-hidden /></span>
         <i className="obm-rule" />
-        <span className="obm-bar-en">Al-Fatihah</span>
+        <span className="obm-plate">
+          {!study && <b><Pencil size="0.9em" strokeWidth={2.4} aria-hidden /> Study</b>}
+          <span lang="ar" dir="rtl">الفاتحة</span>
+        </span>
       </div>
       <div className="obm-qcf" dir="rtl" style={{ fontFamily: qcfFamily(1) }} data-ready={ready ? "true" : undefined}>
         {lines.map((line, n) => (

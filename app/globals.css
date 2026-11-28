@@ -12300,37 +12300,33 @@ body {
 .obm-slash div[data-on="true"] { background: var(--accent-soft); color: var(--ink); }
 .obm-slash span { display: flex; flex-direction: column; font-size: 0.78em; color: var(--ink-3); }
 .obm-slash b { font-size: 1.15em; color: var(--ink); font-weight: 600; }
-.obm-mushaf { background: var(--panel); display: grid; place-items: center; padding: 1.4em; }
+.obm-mushaf { background: #fff; display: grid; place-items: center; padding: 0; overflow: hidden; }
 
-/* A Mushaf page: the app's own page in small, white paper with the sūrah
-   bar, the page font's lines, and the page number. */
+/* A Mushaf page as the app draws it (QCFMushafPage, measured 28 Nov 2026): no sheet and no shadow, straight on the
+   white canvas. Inside the page 1em is the app's 20px, so every size below is the real one: a 720px page with 64px
+   padding, the 592 x 50 heading band, the lines at 20px on 39px, the rule and the page number. */
 .obm-page {
-  width: 100%; max-width: 25em;
-  background: var(--paper, #fff); color: var(--paper-ink, #1a1a1a);
-  border-radius: 0.5em;
-  padding: 1.1em 1.5em 0.7em;
+  width: 36em; max-width: 100%; font-size: calc(30em / 36);
+  padding: 3.2em 3.2em 2.8em; color: #1a1a1a;
   display: flex; flex-direction: column; align-items: center;
-  box-shadow: 0 0 0 1px var(--line), 0 0.8em 2em -1.2em oklch(0.22 0.012 80 / 0.25);
 }
 .obm-bar {
-  display: flex; align-items: center; justify-content: center; gap: 0.9em;
-  border: 1px solid var(--paper-line, rgba(26, 26, 26, 0.12));
-  background: var(--paper-wash, rgba(26, 26, 26, 0.02));
-  border-radius: 0.6em; padding: 0.3em 0.5em;
-  width: min(19em, 100%);
-  margin-bottom: 0.6em;
+  display: flex; align-items: center; justify-content: space-between;
+  width: 29.6em; max-width: 100%; height: 2.5em; padding: 0.3em; margin-bottom: 1em;
+  border-radius: 0.7em; background: rgba(26, 26, 26, 0.045);
 }
+.obm-bar-en { display: inline-flex; align-items: center; gap: 0.3em; font: 500 0.7em/1 var(--font-sans); padding: 0 0.29em 0 0.86em; color: rgba(26, 26, 26, 0.7); white-space: nowrap; }
+.obm-bar-en svg { opacity: .75; }
+.obm-rule { flex: none; width: 9em; height: 1px; background: rgba(26, 26, 26, 0.12); }
 .obm-plate {
-  display: inline-flex; align-items: center; gap: 0.5em;
-  background: color-mix(in srgb, var(--paper-ink, #1a1a1a) 7%, transparent);
-  border-radius: 0.45em; padding: 0.2em 0.6em;
-  font-size: 1.05em; font-weight: 600; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 0.4em; height: 1.9em; padding: 0 0.7em 0 0.25em;
+  border-radius: 0.5em; background: #fdfcfb; box-shadow: 0 1px 2px rgba(26, 26, 26, 0.1); white-space: nowrap;
 }
-.obm-plate b { display: inline-flex; align-items: center; gap: 0.25em; font-size: 0.62em; font-weight: 600; color: #fff; background: var(--accent); border-radius: 0.45em; padding: 0.2em 0.55em; }
-.obm-rule { flex: 1; height: 1px; background: var(--paper-line, rgba(26, 26, 26, 0.12)); max-width: 4em; }
-.obm-bar-en { font-size: 0.8em; color: color-mix(in srgb, var(--paper-ink, #1a1a1a) 55%, transparent); white-space: nowrap; }
+.obm-plate [lang="ar"] { font-size: 0.9em; font-weight: 600; }
+.obm-plate b { display: inline-flex; align-items: center; gap: 0.3em; height: 2.24em; padding: 0 0.88em 0 0.8em; border-radius: 0.64em;
+  font: 600 0.625em/1 var(--font-sans); color: #fff; background: var(--accent); box-shadow: 0 1px 2px rgba(68, 128, 97, 0.35); }
 .obm-qcf {
-  font-size: 1.5em; line-height: 1.9;
+  width: 29.6em; max-width: 100%; font-size: 1em; line-height: 1.95;
   font-kerning: none; letter-spacing: 0; word-spacing: 0;
   /* Codes are drawn only once the page's font has loaded, never in a fallback. */
   opacity: 0; transition: opacity 260ms ease;
@@ -12339,7 +12335,8 @@ body {
 .obm-qline { display: flex; direction: rtl; justify-content: center; align-items: center; }
 .obm-glyph { display: inline-block; border-radius: 0.12em; }
 .obm-glyph[data-on="true"] { background: oklch(0.88 0.09 250 / 0.42); }
-.obm-pnum { font-size: 0.75em; color: color-mix(in srgb, var(--paper-ink, #1a1a1a) 50%, transparent); margin-top: 0.3em; font-variant-numeric: tabular-nums; }
+.obm-pnum { display: block; width: 100%; margin-top: 2.18em; padding-top: 1.09em; border-top: 1px solid rgba(0, 0, 0, 0.1); text-align: center;
+  font: 500 0.55em/1 var(--font-sans); letter-spacing: 0.08em; color: rgba(0, 0, 0, 0.3); }
 .obm-under, .obm-ringed { position: relative; display: inline-block; }
 .obm-ink { position: absolute; pointer-events: none; overflow: visible; }
 .obm-ink path { fill: none; stroke: var(--obm-ink); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 400; stroke-dashoffset: 400; animation: obm-draw 900ms var(--ease-flow) 700ms forwards; }
@@ -12349,7 +12346,7 @@ body {
 @keyframes obm-draw { to { stroke-dashoffset: 0; } }
 
 /* Study Mode */
-.obm--study { background: var(--panel); }
+.obm--study { background: #fff; }
 .obm-session {
   position: absolute; top: 1em; left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 0.9em; z-index: 1;
@@ -12369,7 +12366,7 @@ body {
 .obm-rail span { width: 2.2em; height: 2.2em; border-radius: 0.6em; display: grid; place-items: center; color: var(--ink-2); }
 .obm-rail span[data-on="true"] { background: var(--accent); color: var(--bg); }
 .obm-stage { flex: 1; display: flex; align-items: center; justify-content: center; gap: 1.6em; padding: 4em 2em 1.6em 5em; }
-.obm-stage .obm-page { max-width: 27em; }
+.obm-stage .obm-page { font-size: calc(38em / 36); }
 .obm-note {
   width: 13em; align-self: flex-start; margin-top: 3.2em;
   background: var(--bg-elev); border-radius: 0.8em; padding: 0.8em 1em;
