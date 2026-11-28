@@ -11,6 +11,10 @@ export interface TourState {
   step:         number;       // 0 on /home, 1 to 13 on the tutorial page, 14 the finale (STEPS in TourBubble)
   workspaceId?: string;       // tutorial workspace id
   pageId?:      string;       // tutorial page id
+  /** How many of this step's tasks are done. Kept here, not in the bubble,
+      because a task can move the visitor to another page (adding one, or
+      opening the workspace home), and the bubble there is a new one. */
+  done?:        number;
 }
 
 function dispatch() {

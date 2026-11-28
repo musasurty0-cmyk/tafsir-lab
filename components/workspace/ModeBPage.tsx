@@ -838,20 +838,15 @@ export default function ModeBPage({
       const action = (e as CustomEvent<string>).detail;
       if (action === "study" && !studyModeRef.current) enterStudy();
       if (action === "leave-study" && studyModeRef.current) exitStudy();
-      /* An āyah's own notes, opened and closed by the tour. Only the layer
-         opens: nothing is written until the visitor writes, so stepping on
-         or back leaves no trace. A layer already open is closed first, or
-         the interaction lock in openFocus would keep it. */
-      if (action === "unfocus") closeFocus();
-      if (action.startsWith("focus:")) {
-        closeFocus();
-        const key = action.slice(6);
-        requestAnimationFrame(() => openFocus(key, null));
-      }
+      /* The tour asks the visitor to tap an āyah open, straight after asking
+         them to draw. With the pen still out the tap would only draw a dot,
+         so this step puts the hand back, and closes any āyah left open so
+         the task can be done afresh on the way back. */
+      if (action === "unfocus") { closeFocus(); setTool("hand"); }
     }
     window.addEventListener("tl-tour-action", onTourAction);
     return () => window.removeEventListener("tl-tour-action", onTourAction);
-  }, [enterStudy, exitStudy, openFocus, closeFocus]);
+  }, [enterStudy, exitStudy, closeFocus]);
 
   /** The object currently being studied, as a Connection endpoint key. */
   const currentObjectKey = useCallback((): string => {
