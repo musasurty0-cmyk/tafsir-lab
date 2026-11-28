@@ -12193,28 +12193,160 @@ body {
   text-wrap: balance;
 }
 
+/* The figure is a miniature of the real screen. Everything inside it is sized
+   in em, and its font size follows the figure's width (cqi), so it scales as
+   one picture. Its width is also held by the window's height, so the title,
+   the picture and the button fit on a laptop without scrolling. */
 .ob-figure {
   width: 100%;
+  max-width: min(860px, calc((100dvh - 380px) * 1.75));
   margin: var(--sp-4) 0 var(--sp-3);
-  /* The callout labels sit outside the device frame, so the SVG needs room
-     around it — the viewBox is the frame, not the drawing. */
-  padding: 0 clamp(0px, 9vw, 110px);
+  container-type: inline-size;
+  text-align: start;
 }
-.ob-svg { width: 100%; height: auto; overflow: visible; }
-.ob-tag-text {
+.obm {
+  /* Blue mixed with the theme's ink: darker on paper, lighter at night. */
+  --obm-ink: color-mix(in oklch, oklch(0.6 0.14 255) 78%, var(--ink));
+  --obm-blue: color-mix(in oklch, oklch(0.6 0.11 240) 72%, var(--ink));
+  font-size: 1.6cqi;
+  width: 100%;
+  aspect-ratio: 1.75;
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.3em;
+  background: var(--bg);
+  color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 15px;
-  font-weight: 600;
-  fill: var(--ink-2);
+  line-height: 1.35;
+  box-shadow: 0 0 0 1px var(--line), 0 2.4em 5em -2.2em oklch(0.22 0.012 80 / 0.28);
+  animation: obm-in 520ms var(--ease-flow) 80ms both;
 }
-/* Callouts arrive after the device, so the eye reads the screen first and the
-   labels second — which is the order the sentence is in. */
-.ob-tag { animation: tag-in 420ms var(--ease-flow) both; }
-.ob-tag:nth-of-type(1) { animation-delay: 260ms; }
-.ob-tag:nth-of-type(2) { animation-delay: 360ms; }
-.ob-tag:nth-of-type(3) { animation-delay: 460ms; }
-.ob-tag:nth-of-type(4) { animation-delay: 560ms; }
-@keyframes tag-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes obm-in { from { opacity: 0; transform: translateY(1.2em) scale(0.985); } to { opacity: 1; transform: none; } }
+.obm p, .obm h3, .obm h4, .obm h5, .obm blockquote { margin: 0; }
+.obm-muted { color: var(--ink-3); font-size: 0.92em; }
+.obm-label { color: var(--accent-ink); font-size: 0.8em; font-weight: 600; }
+.obm [lang="ar"] { font-family: "TL Uthmanic Hafs", var(--font-arabic); font-weight: 400; }
+.obm svg { flex: none; }
+
+/* Dashboard */
+.obm--dash { display: grid; grid-template-columns: 12.5em 1fr; }
+.obm-side {
+  background: var(--panel);
+  margin: 0.8em 0 0.8em 0.8em;
+  border-radius: 0.9em;
+  padding: 1em 0.7em;
+  display: flex; flex-direction: column; gap: 0.25em;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.obm-brand { display: flex; align-items: center; gap: 0.55em; font-weight: 700; font-family: var(--font-serif, Georgia, serif); font-size: 1.05em; margin: 0 0.3em 0.9em; }
+.obm-brand span { width: 1.6em; height: 1.6em; border-radius: 0.4em; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-size: 0.85em; }
+.obm-row { display: flex; align-items: center; gap: 0.6em; padding: 0.5em 0.6em; border-radius: 0.55em; color: var(--ink-2); font-size: 0.95em; }
+.obm-row[data-on="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.obm-main { padding: 2.2em 2.6em; display: flex; flex-direction: column; min-width: 0; }
+.obm-h { font-family: var(--font-serif, Georgia, serif); font-size: 2.1em; font-weight: 700; letter-spacing: -0.02em; }
+.obm-resume {
+  margin-top: 1.4em;
+  background: var(--bg-elev);
+  border-radius: 1em;
+  padding: 1.2em 1.4em;
+  display: flex; align-items: center; justify-content: space-between; gap: 1em;
+  box-shadow: 0 0 0 1px var(--line), 0 0.8em 2em -1.2em oklch(0.22 0.012 80 / 0.25);
+  animation: obm-in 520ms var(--ease-flow) 220ms both;
+}
+.obm-resume { position: relative; overflow: hidden; padding-left: 1.8em; }
+.obm-resume::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 0.3em; background: var(--accent); }
+.obm-resume-body { display: flex; flex-direction: column; }
+.obm-resume-surah { font-size: 1.45em; font-weight: 700; letter-spacing: -0.015em; margin: 0.15em 0 0.1em !important; display: flex; align-items: baseline; gap: 0.5em; }
+.obm-resume-surah [lang="ar"] { font-size: 0.95em; color: var(--ink-2); }
+.obm-btn { display: inline-flex; align-items: center; gap: 0.4em; background: var(--ink); color: var(--bg); border-radius: 0.7em; padding: 0.65em 1em; font-weight: 600; font-size: 0.92em; white-space: nowrap; }
+.obm-ws-head { display: flex; justify-content: space-between; align-items: center; margin: 2em 0 0.8em; font-size: 1.05em; }
+.obm-chip { background: var(--panel-2); border-radius: 0.6em; padding: 0.35em 0.75em; font-size: 0.85em; font-weight: 600; color: var(--ink-2); }
+.obm-ws { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9em; animation: obm-in 520ms var(--ease-flow) 340ms both; }
+.obm-card { background: var(--bg-elev); border-radius: 0.9em; padding: 1.1em 1.2em 1em; display: flex; flex-direction: column; gap: 0.3em; box-shadow: 0 0 0 1px var(--line); }
+.obm-card b { font-size: 1.1em; }
+.obm-card-last { display: flex; justify-content: space-between; margin-top: 1.1em; padding-top: 0.7em; border-top: 1px solid var(--line); font-size: 0.85em; color: var(--ink-2); }
+.obm-card-last span + span { color: var(--ink-4); }
+.obm-avatar { width: 2.3em; height: 2.3em; border-radius: 0.6em; display: grid; place-items: center; font-weight: 700; font-size: 0.9em; margin-bottom: 0.5em; background: var(--accent-soft); color: var(--accent-ink); }
+.obm-card[data-tone="1"] .obm-avatar { background: oklch(0.6 0.06 240 / 0.14); color: oklch(0.42 0.07 240); }
+.obm-card[data-tone="2"] .obm-avatar { background: oklch(0.65 0.09 70 / 0.16); color: oklch(0.45 0.08 70); }
+
+/* Notes beside the Mushaf */
+.obm--split, .obm--study { display: flex; flex-direction: column; }
+.obm-top { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.75em 1.1em; border-bottom: 1px solid var(--line); font-size: 0.9em; }
+.obm-crumb { color: var(--ink-3); white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35em; }
+.obm-tools { color: var(--ink-2); }
+.obm-seg { display: inline-flex; background: var(--panel-2); border-radius: 0.65em; padding: 0.2em; gap: 0.1em; }
+.obm-seg i { font-style: normal; padding: 0.3em 0.75em; border-radius: 0.5em; color: var(--ink-3); }
+.obm-seg i[data-on="true"] { background: var(--bg-elev); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px oklch(0.22 0.012 80 / 0.14); }
+.obm-panes { flex: 1; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+.obm-notes { position: relative; padding: 1.8em 2em; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 0.55em; }
+.obm-notes h4 { font-family: var(--font-serif, Georgia, serif); font-size: 1.45em; letter-spacing: -0.015em; }
+.obm-notes h5 { font-family: var(--font-serif, Georgia, serif); font-size: 1.1em; margin-top: 0.6em; }
+.obm-notes p { color: var(--ink-2); font-size: 0.95em; }
+.obm-notes blockquote { background: var(--panel); border-right: 0.2em solid var(--accent); border-radius: 0.4em; padding: 0.5em 0.9em; font-size: 1.35em; line-height: 1.9; }
+.obm-notes .obm-cite { font-size: 0.75em; color: var(--ink-4); }
+.obm-typing { color: var(--ink) !important; margin-top: 0.4em !important; }
+.obm-caret { display: inline-block; width: 1px; height: 1.05em; background: var(--ink); vertical-align: -0.15em; margin-left: 1px; animation: obm-blink 1s steps(1) infinite; }
+@keyframes obm-blink { 50% { opacity: 0; } }
+.obm-slash {
+  position: absolute; left: 2em; bottom: 1.2em;
+  width: 17em;
+  background: var(--bg-elev); border-radius: 0.8em; padding: 0.35em;
+  box-shadow: 0 0 0 1px var(--line), 0 1em 2.4em -1em oklch(0.22 0.012 80 / 0.3);
+  display: flex; flex-direction: column; gap: 0.1em;
+  animation: obm-in 420ms var(--ease-flow) 600ms both;
+}
+.obm-slash div { display: flex; gap: 0.6em; align-items: center; padding: 0.45em 0.6em; border-radius: 0.55em; color: var(--ink-2); }
+.obm-slash div[data-on="true"] { background: var(--accent-soft); color: var(--ink); }
+.obm-slash span { display: flex; flex-direction: column; font-size: 0.78em; color: var(--ink-3); }
+.obm-slash b { font-size: 1.15em; color: var(--ink); font-weight: 600; }
+.obm-mushaf { background: var(--panel); display: grid; place-items: center; padding: 1.4em; }
+
+/* A Mushaf page */
+.obm-page { width: 100%; max-width: 25em; background: var(--bg-elev); border-radius: 0.6em; padding: 1em 1.3em 1.4em; box-shadow: 0 0 0 1px var(--line), 0 0.8em 2em -1.2em oklch(0.22 0.012 80 / 0.25); }
+.obm-plate { display: flex; justify-content: center; align-items: center; gap: 0.6em; background: var(--panel); border-radius: 0.45em; padding: 0.25em 0.6em; margin-bottom: 0.8em; font-size: 1.2em; }
+.obm-plate b { display: inline-flex; align-items: center; gap: 0.25em; font-size: 0.55em; font-weight: 600; color: var(--bg); background: var(--accent); border-radius: 0.5em; padding: 0.25em 0.6em; }
+.obm-ayat { text-align: center; font-size: 1.3em; line-height: 2.05; }
+.obm-ayah { border-radius: 0.3em; transition: background 200ms ease; }
+.obm-ayah[data-on="true"] { background: oklch(0.62 0.1 240 / 0.16); }
+.obm-under, .obm-ringed { position: relative; display: inline-block; }
+.obm-ink { position: absolute; pointer-events: none; overflow: visible; }
+.obm-ink path { fill: none; stroke: var(--obm-ink); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 400; stroke-dashoffset: 400; animation: obm-draw 900ms var(--ease-flow) 700ms forwards; }
+.obm-ink--under { left: 0; right: 0; bottom: 0.1em; width: 100%; height: 0.45em; }
+.obm-ink--ring  { inset: 0.05em -0.35em -0.05em; width: calc(100% + 0.7em); height: calc(100% - 0.1em); }
+.obm-ink--ring path { animation-delay: 1100ms; }
+@keyframes obm-draw { to { stroke-dashoffset: 0; } }
+
+/* Study Mode */
+.obm--study { background: var(--panel); }
+.obm-session {
+  position: absolute; top: 1em; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 0.9em; z-index: 1;
+  background: var(--bg-elev); border-radius: 0.9em; padding: 0.4em 0.45em 0.4em 1em;
+  box-shadow: 0 0 0 1px var(--line), 0 0.6em 1.6em -0.8em oklch(0.22 0.012 80 / 0.3);
+  font-size: 0.9em; white-space: nowrap; color: var(--ink-3);
+}
+.obm-session b { color: var(--obm-blue); }
+.obm-seg--small i { padding: 0.25em 0.6em; }
+.obm-done { background: var(--accent); color: var(--bg); font-weight: 600; border-radius: 0.6em; padding: 0.4em 0.9em; }
+.obm-rail {
+  position: absolute; left: 1.4em; top: 50%; transform: translateY(-46%);
+  display: flex; flex-direction: column; gap: 0.3em;
+  background: var(--bg-elev); border-radius: 0.9em; padding: 0.4em;
+  box-shadow: 0 0 0 1px var(--line), 0 0.6em 1.6em -0.8em oklch(0.22 0.012 80 / 0.3);
+}
+.obm-rail span { width: 2.2em; height: 2.2em; border-radius: 0.6em; display: grid; place-items: center; color: var(--ink-2); }
+.obm-rail span[data-on="true"] { background: var(--accent); color: var(--bg); }
+.obm-stage { flex: 1; display: flex; align-items: center; justify-content: center; gap: 1.6em; padding: 4em 2em 1.6em 5em; }
+.obm-stage .obm-page { max-width: 27em; }
+.obm-note {
+  width: 13em; align-self: flex-start; margin-top: 3.2em;
+  background: var(--bg-elev); border-radius: 0.8em; padding: 0.8em 1em;
+  box-shadow: 0 0 0 1px var(--line), 0 0.8em 2em -1.2em oklch(0.22 0.012 80 / 0.3);
+  animation: obm-in 520ms var(--ease-flow) 900ms both;
+}
+.obm-note .obm-label { color: var(--obm-blue); }
+.obm-note p { font-size: 0.92em; color: var(--ink-2); margin-top: 0.25em; }
 
 .ob-cta {
   min-height: 52px;
@@ -12244,8 +12376,6 @@ body {
 
 @media (max-width: 720px) {
   .ob { padding: var(--sp-6) var(--sp-3) var(--sp-5); }
-  .ob-figure { padding: 0; }
-  .ob-tag-text { font-size: 19px; }
   .ob-nav--prev { left: 2px; }
   .ob-nav--next { right: 2px; }
 }

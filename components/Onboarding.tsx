@@ -3,11 +3,12 @@
 /**
  * Onboarding — the three-screen explainer shown once, on first arrival.
  *
- * The diagrams are drawn in SVG rather than screenshotted. A screenshot of the
- * app inside the app is stale the moment either changes, and it was already
- * wrong for anyone on the other theme; a schematic stays true because it shows
- * the SHAPE of each screen — where things are and what they are for — which is
- * the only thing an explainer needs to convey.
+ * Each screen shows a miniature of the real one, built in HTML from the app's
+ * own tokens rather than screenshotted: a screenshot of the app inside the app
+ * is stale the moment either changes, and wrong for anyone on the other theme.
+ * Rebuilt 28 Nov 2026: the earlier grey-box drawings with curved callouts read
+ * as random, and the dashboard one still pointed at a Lab AI banner that had
+ * been taken off the page. Keep the miniatures to what the real screens show.
  *
  * Shown when "tl-onboarding" is absent. Skippable from every screen, because a
  * tour you cannot leave is a wall. Re-openable from Settings, so skipping it is
@@ -15,140 +16,165 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import {
+  ArrowRight, ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, Eraser, Hand, Highlighter,
+  Home, Link2, PenLine, Pencil, PieChart, ScrollText, Sparkles, Trophy, Type, Users, X,
+} from "lucide-react";
 
 const KEY = "tl-onboarding";
 
 export function markOnboarded()  { try { localStorage.setItem(KEY, "done"); } catch { /* ignore */ } }
 export function clearOnboarded() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
 
-// ── Diagrams ───────────────────────────────────────────────────────────────
-// One shared frame so the three screens feel like three views of one device
-// rather than three unrelated pictures.
+// ── Screens in miniature ───────────────────────────────────────────────────
+// Each screen is a small working-looking copy of the real one, in HTML with
+// the app's own tokens and words, rather than grey boxes with callouts. The
+// boxes-and-lines drawings read as random: nothing in them was recognisable
+// once you were in the app, and the callout lines crossed each other. Sized
+// in em off the figure's width (container query units in CSS), so a phone
+// gets the same picture, smaller.
 
-const F = { w: 720, h: 430 };   // inner screen box inside the bezel
+/* Al-Fātiḥah as text_qpc_hafs, the encoding the Uthmanic face is built for
+   (memory: Amiri's marks are broken; all Arabic is this face). */
+const FATIHAH = [
+  "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ ١",
+  "ٱلۡحَمۡدُ لِلَّهِ رَبِّ ٱلۡعَٰلَمِينَ ٢",
+  "ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ ٣",
+  "مَٰلِكِ يَوۡمِ ٱلدِّينِ ٤",
+  "إِيَّاكَ نَعۡبُدُ وَإِيَّاكَ نَسۡتَعِينُ ٥",
+  "ٱهۡدِنَا ٱلصِّرَٰطَ ٱلۡمُسۡتَقِيمَ ٦",
+  "صِرَٰطَ ٱلَّذِينَ أَنۡعَمۡتَ عَلَيۡهِمۡ غَيۡرِ ٱلۡمَغۡضُوبِ عَلَيۡهِمۡ وَلَا ٱلضَّآلِّينَ ٧",
+];
 
-function Frame({ children }: { children: React.ReactNode }) {
+/** A pen line under whatever it sits in, drawn as a slightly uneven stroke. */
+function Underline() {
   return (
-    <svg viewBox={`0 0 ${F.w + 40} ${F.h + 40}`} className="ob-svg" role="img" aria-hidden>
-      <rect x="6" y="6" width={F.w + 28} height={F.h + 28} rx="22"
-            fill="var(--ink)" opacity="0.9" />
-      <rect x="20" y="20" width={F.w} height={F.h} rx="8" fill="var(--bg-elev)" />
-      {children}
+    <svg className="obm-ink obm-ink--under" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden>
+      <path d="M 1 5 C 20 3, 45 6.5, 70 4.2 S 92 4, 99 5.5" />
+    </svg>
+  );
+}
+/** A loose pen ring around a word. */
+function Ring() {
+  return (
+    <svg className="obm-ink obm-ink--ring" viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden>
+      <path d="M 52 4 C 82 2, 98 14, 96 27 C 94 42, 64 48, 40 46 C 14 44, 2 34, 5 21 C 8 9, 30 3, 60 5" />
     </svg>
   );
 }
 
-/** A callout: a dot on the thing, a line out, and a label. */
-function Tag({ x, y, tx, ty, text, anchor = "start" }: {
-  x: number; y: number; tx: number; ty: number; text: string; anchor?: "start" | "end";
-}) {
+function MushafPage({ study }: { study?: boolean }) {
   return (
-    <g className="ob-tag">
-      <circle cx={x} cy={y} r="4.5" fill="var(--accent)" />
-      <path d={`M ${x} ${y} Q ${(x + tx) / 2} ${y} ${tx} ${ty}`}
-            fill="none" stroke="var(--ink-3)" strokeWidth="1.6" strokeLinecap="round" />
-      <text x={tx + (anchor === "start" ? 8 : -8)} y={ty + 4}
-            textAnchor={anchor} className="ob-tag-text">{text}</text>
-    </g>
+    <div className="obm-page" data-study={study ? "true" : undefined}>
+      <div className="obm-plate"><span lang="ar" dir="rtl">الفاتحة</span>{!study && <b><Pencil size={10} strokeWidth={2.4} aria-hidden /> Study</b>}</div>
+      <div className="obm-ayat" lang="ar" dir="rtl">
+        {FATIHAH.map((a, n) => (
+          <p key={n} className="obm-ayah" data-on={study && n === 1 ? "true" : undefined}>
+            {study && n === 3 ? (
+              <>
+                <span className="obm-ringed">مَٰلِكِ<Ring /></span>{" "}يَوۡمِ ٱلدِّينِ ٤
+              </>
+            ) : study && n === 4 ? (
+              <span className="obm-under">{a}<Underline /></span>
+            ) : a}
+          </p>
+        ))}
+      </div>
+    </div>
   );
 }
 
-const box = (x: number, y: number, w: number, h: number, fill = "var(--panel)") =>
-  <rect x={x} y={y} width={w} height={h} rx="6" fill={fill} />;
-
-function DashboardDiagram() {
-  /* Drawn from the real page, not from memory. Reading order down the middle
-     column is: Lab AI, the greeting, "Continue studying", "Your workspaces",
-     and bookmarks along the bottom. There is no third column — an earlier
-     version of this drawing invented a right-hand rail labelled "what you
-     wrote last", and that section no longer exists at all. */
+function DashboardMock() {
+  const nav: [typeof Home, string][] = [[Home, "Home"], [Users, "Friends"], [PieChart, "Analytics"], [Trophy, "Leaderboard"]];
   return (
-    <Frame>
-      {/* Left nav */}
-      {box(20, 20, 56, F.h, "var(--panel-2)")}
-      <circle cx={48} cy={48} r="11" fill="var(--ink-4)" opacity="0.45" />
-      {[92, 130, 168, 206, 244, 282].map((y) =>
-        <circle key={y} cx={48} cy={y} r="7" fill="var(--ink-4)" opacity="0.42" />)}
-
-      {/* Streak strip */}
-      {box(96, 24, 150, 12)}
-
-      {/* Lab AI, above everything else in the column */}
-      {box(96, 52, 604, 46, "var(--accent-soft)")}
-
-      {/* Greeting */}
-      {box(96, 116, 240, 16)}
-      {box(96, 140, 150, 10)}
-
-      {/* Continue studying */}
-      {box(96, 166, 604, 62)}
-
-      {/* Your workspaces — a header row, then cards. No pink: the real cards
-          are muted tones in the accent family. */}
-      {box(96, 248, 140, 12)}
-      {box(96, 272, 190, 78, "oklch(0.62 0.06 165 / 0.28)")}
-      {box(303, 272, 190, 78, "oklch(0.60 0.05 230 / 0.24)")}
-      {box(510, 272, 190, 78)}
-
-      {/* Bookmarks, full width along the bottom */}
-      {box(96, 368, 604, 44, "var(--panel-2)")}
-
-      <Tag x={48}  y={170} tx={-4}  ty={300} text="Everything, one click" anchor="end" />
-      <Tag x={300} y={74}  tx={320} ty={-2}  text="Ask about any verse" />
-      <Tag x={200} y={196} tx={-4}  ty={392} text="Pick up where you left off" anchor="end" />
-      <Tag x={600} y={310} tx={716} ty={330} text="Your workspaces" />
-    </Frame>
+    <div className="obm obm--dash">
+      <aside className="obm-side">
+        <div className="obm-brand"><span>T</span>TafsirLab</div>
+        {nav.map(([Icon, label], n) => (
+          <div key={label} className="obm-row" data-on={n === 0 ? "true" : undefined}><Icon size="1.1em" aria-hidden />{label}</div>
+        ))}
+      </aside>
+      <div className="obm-main">
+        <h3 className="obm-h">Welcome back</h3>
+        <p className="obm-muted">Studying Al-Fatihah · Qur’an study</p>
+        <div className="obm-resume">
+          <div className="obm-resume-body">
+            <span className="obm-label">Continue studying</span>
+            <p className="obm-resume-surah">Al-Fatihah <span lang="ar" dir="rtl">الفاتحة</span></p>
+            <p className="obm-muted">The Names of al-Fātiḥah</p>
+          </div>
+          <span className="obm-btn">Resume Study <ArrowRight size="1em" aria-hidden /></span>
+        </div>
+        <div className="obm-ws-head"><b>Your workspaces</b><span className="obm-chip">+ New</span></div>
+        <div className="obm-ws">
+          {[
+            ["QS", "Qur’an study", "Private · 3 sūrahs", "Al-Fatihah", "Today"],
+            ["FH", "Forty Ḥadīth", "Group · 12 ḥadīth", "Ḥadīth 12", "Tuesday"],
+            ["AR", "Arabic", "Private · 48 words", "Lesson 4", "Sunday"],
+          ].map(([i, name, meta, last, when], n) => (
+            <div key={name} className="obm-card" data-tone={n}>
+              <span className="obm-avatar">{i}</span>
+              <b>{name}</b>
+              <span className="obm-muted">{meta}</span>
+              <span className="obm-card-last"><span>{last}</span><span>{when}</span></span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 
-function AnnotationsDiagram() {
+function SplitMock() {
   return (
-    <Frame>
-      {box(36, 34, F.w - 32, 26)}
-      {/* mushaf lines */}
-      {[96, 130, 164, 198, 232, 266, 300, 334].map((y, i) =>
-        <rect key={y} x={200 + (i % 2) * 14} y={y} width={340 - (i % 3) * 26} height={9}
-              rx="4.5" fill="var(--ink-3)" opacity="0.32" />)}
-      {/* highlighted word + verse */}
-      <rect x="300" y="160" width="72" height="14" rx="4" fill="oklch(0.85 0.14 95 / 0.6)" />
-      <rect x="200" y="262" width="290" height="13" rx="4" fill="oklch(0.62 0.11 160 / 0.28)" />
-
-      <Tag x={560} y={47}  tx={640} ty={-2}  text="A whole page" />
-      <Tag x={336} y={167} tx={-4}  ty={110} text="Any single word" anchor="end" />
-      <Tag x={345} y={268} tx={-4}  ty={392} text="A full āyah" anchor="end" />
-      <Tag x={430} y={96}  tx={640} ty={330} text="The sūrah itself" />
-    </Frame>
+    <div className="obm obm--split">
+      <div className="obm-top">
+        <span className="obm-crumb">Al-Fatihah / The Names of al-Fātiḥah</span>
+        <span className="obm-seg">
+          {["Notes", "Mushaf", "Split", "Board"].map((m) => <i key={m} data-on={m === "Split" ? "true" : undefined}>{m}</i>)}
+        </span>
+        <span className="obm-crumb obm-tools"><BookOpen size="1em" aria-hidden /> Tafsir <Sparkles size="1em" aria-hidden /> Ask</span>
+      </div>
+      <div className="obm-panes">
+        <div className="obm-notes">
+          <h4>The Names of Sūrat al-Fātiḥah</h4>
+          <p>Seven names, each naming something different the sūrah does.</p>
+          <h5>1. Umm al-Kitāb</h5>
+          <blockquote lang="ar" dir="rtl">ٱلۡحَمۡدُ لِلَّهِ رَبِّ ٱلۡعَٰلَمِينَ ٢</blockquote>
+          <p className="obm-cite">Tafsīr Ibn Kathīr</p>
+          <p className="obm-typing">/ta<span className="obm-caret" /></p>
+          <div className="obm-slash">
+            <div data-on="true"><ScrollText size="1em" aria-hidden /><span><b>Tafsir block</b>Commentary on a verse</span></div>
+            <div><BookOpen size="1em" aria-hidden /><span><b>Ayah block</b>A verse or a range</span></div>
+            <div><Link2 size="1em" aria-hidden /><span><b>Link passage</b>Join two passages</span></div>
+          </div>
+        </div>
+        <div className="obm-mushaf"><MushafPage /></div>
+      </div>
+    </div>
   );
 }
 
-function CanvasDiagram() {
+function StudyMock() {
+  const tools = [Hand, PenLine, Highlighter, ArrowUpRight, Type, Eraser];
   return (
-    <Frame>
-      {box(36, 34, F.w - 32, 26)}
-      {/* mushaf column */}
-      {[100, 130, 160, 190, 220, 250, 280].map((y, i) =>
-        <rect key={y} x={250} y={y} width={210 - (i % 3) * 18} height={8} rx="4"
-              fill="var(--ink-3)" opacity="0.3" />)}
-      {/* handwriting to the left and right */}
-      {[104, 122, 140, 158].map((y) =>
-        <path key={y} d={`M 70 ${y} q 30 -7 60 0 t 60 0`} fill="none"
-              stroke="oklch(0.55 0.11 250)" strokeWidth="2" strokeLinecap="round" opacity="0.75" />)}
-      {[110, 128, 146].map((y) =>
-        <path key={y} d={`M 500 ${y} q 26 -6 52 0 t 52 0`} fill="none"
-              stroke="oklch(0.62 0.13 65)" strokeWidth="2" strokeLinecap="round" opacity="0.8" />)}
-      {box(492, 190, 150, 62, "oklch(0.88 0.12 95 / 0.35)")}
-      {/* tool rail */}
-      {box(280, 372, 170, 26, "var(--panel-2)")}
-      {[296, 320, 344, 368, 392, 416].map((x) => <circle key={x} cx={x} cy={385} r="5" fill="var(--ink-4)" opacity="0.6" />)}
-      {/* colour column */}
-      {box(660, 90, 40, 120)}
-
-      <Tag x={130} y={130} tx={-4}  ty={80}  text="Write anywhere" anchor="end" />
-      <Tag x={560} y={215} tx={640} ty={-2}  text="Room that never runs out" />
-      <Tag x={680} y={150} tx={716} ty={250} text="Every tool, tuned" />
-      <Tag x={365} y={385} tx={-4}  ty={392} text="Pen, arrows, text" anchor="end" />
-    </Frame>
+    <div className="obm obm--study">
+      <div className="obm-session">
+        <span>Āyah notes <b>1:2</b></span>
+        <span className="obm-seg obm-seg--small"><i data-on="true">In page</i><i>Āyah alone</i></span>
+        <span className="obm-done">Done</span>
+      </div>
+      <div className="obm-rail">
+        {tools.map((Icon, n) => <span key={n} data-on={n === 1 ? "true" : undefined}><Icon size="1.15em" aria-hidden /></span>)}
+      </div>
+      <div className="obm-stage">
+        <MushafPage study />
+        <div className="obm-note">
+          <span className="obm-label">1:2</span>
+          <p>Praise comes before any asking. The sūrah teaches the order of a duʿāʾ.</p>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -157,21 +183,21 @@ function CanvasDiagram() {
 const SCREENS = [
   {
     title:    "Your dashboard.",
-    subtitle: "Lab AI, where you left off, and every workspace you keep.",
+    subtitle: "Pick up where you left off, or open a workspace for the Qur’an, a book, ḥadīth or Arabic.",
     cta:      "Next",
-    Diagram:  DashboardDiagram,
+    Mock:     DashboardMock,
   },
   {
-    title:    "Notes on anything.",
-    subtitle: "Write on a whole page, a sūrah, a single āyah, or one word.",
+    title:    "Notes beside the Mushaf.",
+    subtitle: "Write your notes with the page they are about open next to them. Type / to bring in an āyah, a tafsīr or a link.",
     cta:      "Next",
-    Diagram:  AnnotationsDiagram,
+    Mock:     SplitMock,
   },
   {
-    title:    "Room to write.",
-    subtitle: "Every Mushaf page as it is printed, with space all round it for your pen, arrows and text.",
+    title:    "Write on the page itself.",
+    subtitle: "Study Mode puts a pen, highlighter and arrows on the Mushaf. Tap a word or an āyah and it gets notes of its own.",
     cta:      "Get started",
-    Diagram:  CanvasDiagram,
+    Mock:     StudyMock,
   },
 ];
 
@@ -219,7 +245,7 @@ export default function Onboarding({ open, onClose }: Props) {
   if (!show) return null;
 
   const s = SCREENS[i];
-  const Diagram = s.Diagram;
+  const Mock = s.Mock;
 
   return (
     <div className="ob" role="dialog" aria-modal="true" aria-label="Welcome to Tafsir Lab">
@@ -241,7 +267,7 @@ export default function Onboarding({ open, onClose }: Props) {
       <div className="ob-screen" key={i}>
         <h1 className="ob-title">{s.title}</h1>
         <p className="ob-sub">{s.subtitle}</p>
-        <div className="ob-figure"><Diagram /></div>
+        <div className="ob-figure" aria-hidden><Mock /></div>
         <button className="ob-cta" onClick={next}>{s.cta}</button>
       </div>
 
