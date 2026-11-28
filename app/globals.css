@@ -12289,7 +12289,7 @@ body {
 .obm-caret { display: inline-block; width: 1px; height: 1.05em; background: var(--ink); vertical-align: -0.15em; margin-left: 1px; animation: obm-blink 1s steps(1) infinite; }
 @keyframes obm-blink { 50% { opacity: 0; } }
 .obm-slash {
-  position: absolute; left: 2em; bottom: 1.2em;
+  position: absolute; left: 2em; bottom: 2em;
   width: 17em;
   background: var(--bg-elev); border-radius: 0.8em; padding: 0.35em;
   box-shadow: 0 0 0 1px var(--line), 0 1em 2.4em -1em oklch(0.22 0.012 80 / 0.3);
@@ -12302,13 +12302,44 @@ body {
 .obm-slash b { font-size: 1.15em; color: var(--ink); font-weight: 600; }
 .obm-mushaf { background: var(--panel); display: grid; place-items: center; padding: 1.4em; }
 
-/* A Mushaf page */
-.obm-page { width: 100%; max-width: 25em; background: var(--bg-elev); border-radius: 0.6em; padding: 1em 1.3em 1.4em; box-shadow: 0 0 0 1px var(--line), 0 0.8em 2em -1.2em oklch(0.22 0.012 80 / 0.25); }
-.obm-plate { display: flex; justify-content: center; align-items: center; gap: 0.6em; background: var(--panel); border-radius: 0.45em; padding: 0.25em 0.6em; margin-bottom: 0.8em; font-size: 1.2em; }
-.obm-plate b { display: inline-flex; align-items: center; gap: 0.25em; font-size: 0.55em; font-weight: 600; color: var(--bg); background: var(--accent); border-radius: 0.5em; padding: 0.25em 0.6em; }
-.obm-ayat { text-align: center; font-size: 1.3em; line-height: 2.05; }
-.obm-ayah { border-radius: 0.3em; transition: background 200ms ease; }
-.obm-ayah[data-on="true"] { background: oklch(0.62 0.1 240 / 0.16); }
+/* A Mushaf page: the app's own page in small, white paper with the sūrah
+   bar, the page font's lines, and the page number. */
+.obm-page {
+  width: 100%; max-width: 25em;
+  background: var(--paper, #fff); color: var(--paper-ink, #1a1a1a);
+  border-radius: 0.5em;
+  padding: 1.1em 1.5em 0.7em;
+  display: flex; flex-direction: column; align-items: center;
+  box-shadow: 0 0 0 1px var(--line), 0 0.8em 2em -1.2em oklch(0.22 0.012 80 / 0.25);
+}
+.obm-bar {
+  display: flex; align-items: center; justify-content: center; gap: 0.9em;
+  border: 1px solid var(--paper-line, rgba(26, 26, 26, 0.12));
+  background: var(--paper-wash, rgba(26, 26, 26, 0.02));
+  border-radius: 0.6em; padding: 0.3em 0.5em;
+  width: min(19em, 100%);
+  margin-bottom: 0.6em;
+}
+.obm-plate {
+  display: inline-flex; align-items: center; gap: 0.5em;
+  background: color-mix(in srgb, var(--paper-ink, #1a1a1a) 7%, transparent);
+  border-radius: 0.45em; padding: 0.2em 0.6em;
+  font-size: 1.05em; font-weight: 600; white-space: nowrap;
+}
+.obm-plate b { display: inline-flex; align-items: center; gap: 0.25em; font-size: 0.62em; font-weight: 600; color: #fff; background: var(--accent); border-radius: 0.45em; padding: 0.2em 0.55em; }
+.obm-rule { flex: 1; height: 1px; background: var(--paper-line, rgba(26, 26, 26, 0.12)); max-width: 4em; }
+.obm-bar-en { font-size: 0.8em; color: color-mix(in srgb, var(--paper-ink, #1a1a1a) 55%, transparent); white-space: nowrap; }
+.obm-qcf {
+  font-size: 1.5em; line-height: 1.9;
+  font-kerning: none; letter-spacing: 0; word-spacing: 0;
+  /* Codes are drawn only once the page's font has loaded, never in a fallback. */
+  opacity: 0; transition: opacity 260ms ease;
+}
+.obm-qcf[data-ready="true"] { opacity: 1; }
+.obm-qline { display: flex; direction: rtl; justify-content: center; align-items: center; }
+.obm-glyph { display: inline-block; border-radius: 0.12em; }
+.obm-glyph[data-on="true"] { background: oklch(0.88 0.09 250 / 0.42); }
+.obm-pnum { font-size: 0.75em; color: color-mix(in srgb, var(--paper-ink, #1a1a1a) 50%, transparent); margin-top: 0.3em; font-variant-numeric: tabular-nums; }
 .obm-under, .obm-ringed { position: relative; display: inline-block; }
 .obm-ink { position: absolute; pointer-events: none; overflow: visible; }
 .obm-ink path { fill: none; stroke: var(--obm-ink); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 400; stroke-dashoffset: 400; animation: obm-draw 900ms var(--ease-flow) 700ms forwards; }

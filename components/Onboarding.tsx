@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { loadQCFFont, qcfFamily } from "@/lib/qcf-font";
 import {
   ArrowRight, ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, Eraser, Hand, Highlighter,
   Home, Link2, PenLine, Pencil, PieChart, ScrollText, Sparkles, Trophy, Type, Users, X,
@@ -34,17 +35,14 @@ export function clearOnboarded() { try { localStorage.removeItem(KEY); } catch {
 // in em off the figure's width (container query units in CSS), so a phone
 // gets the same picture, smaller.
 
-/* Al-Fātiḥah as text_qpc_hafs, the encoding the Uthmanic face is built for
-   (memory: Amiri's marks are broken; all Arabic is this face). */
-const FATIHAH = [
-  "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ ١",
-  "ٱلۡحَمۡدُ لِلَّهِ رَبِّ ٱلۡعَٰلَمِينَ ٢",
-  "ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ ٣",
-  "مَٰلِكِ يَوۡمِ ٱلدِّينِ ٤",
-  "إِيَّاكَ نَعۡبُدُ وَإِيَّاكَ نَسۡتَعِينُ ٥",
-  "ٱهۡدِنَا ٱلصِّرَٰطَ ٱلۡمُسۡتَقِيمَ ٦",
-  "صِرَٰطَ ٱلَّذِينَ أَنۡعَمۡتَ عَلَيۡهِمۡ غَيۡرِ ٱلۡمَغۡضُوبِ عَلَيۡهِمۡ وَلَا ٱلضَّآلِّينَ ٧",
-];
+/* Page 1 of the Madinah Mushaf exactly as the app draws it: the page's own
+   font (p1-v2, lib/qcf-font) and its glyph codes, line by line (lines 2-8;
+   line 1 is the sūrah heading). Each code is one word, or an āyah's end
+   marker, drawn the way it is printed. FC41 to FC64, in reading order. */
+const LINE_SIZES = [5, 5, 7, 6, 6, 4, 3];
+const AYAH_OF    = "11111" + "22222" + "3334444" + "555556" + "666777" + "7777" + "777";
+const FIRST_CODE = 0xfc41;
+const MALIK      = 0xfc4e;   // "Master" of 1:4, the word the pen rings
 
 /** A pen line under whatever it sits in, drawn as a slightly uneven stroke. */
 function Underline() {
@@ -64,22 +62,56 @@ function Ring() {
 }
 
 function MushafPage({ study }: { study?: boolean }) {
+  /* The page font comes from the same place, and by the same rule, as the
+     Mushaf view's: its codes are never drawn until it has loaded. */
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    loadQCFFont(1).then(() => { if (live) setReady(true); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+
+  let at = 0;
+  const lines = LINE_SIZES.map((n) => {
+    const codes = Array.from({ length: n }, (_, k) => FIRST_CODE + at + k);
+    const ayat = AYAH_OF.slice(at, at + n);
+    at += n;
+    return codes.map((c, k) => ({ c, ayah: Number(ayat[k]) }));
+  });
+  const glyph = (g: { c: number; ayah: number }) => (
+    <span key={g.c} className="obm-glyph" data-on={study && g.ayah === 2 ? "true" : undefined}>
+      {String.fromCharCode(g.c)}
+    </span>
+  );
+
   return (
     <div className="obm-page" data-study={study ? "true" : undefined}>
-      <div className="obm-plate"><span lang="ar" dir="rtl">الفاتحة</span>{!study && <b><Pencil size={10} strokeWidth={2.4} aria-hidden /> Study</b>}</div>
-      <div className="obm-ayat" lang="ar" dir="rtl">
-        {FATIHAH.map((a, n) => (
-          <p key={n} className="obm-ayah" data-on={study && n === 1 ? "true" : undefined}>
+      <div className="obm-bar">
+        <span className="obm-plate">
+          <span lang="ar" dir="rtl">الفاتحة</span>
+          {!study && <b><Pencil size="0.85em" strokeWidth={2.4} aria-hidden /> Study</b>}
+        </span>
+        <i className="obm-rule" />
+        <span className="obm-bar-en">Al-Fatihah</span>
+      </div>
+      <div className="obm-qcf" dir="rtl" style={{ fontFamily: qcfFamily(1) }} data-ready={ready ? "true" : undefined}>
+        {lines.map((line, n) => (
+          <div key={n} className="obm-qline">
             {study && n === 3 ? (
+              /* 1:5 underlined, then the first word of 1:6 after it. */
               <>
-                <span className="obm-ringed">مَٰلِكِ<Ring /></span>{" "}يَوۡمِ ٱلدِّينِ ٤
+                <span className="obm-under">{line.filter((g) => g.ayah === 5).map(glyph)}<Underline /></span>
+                {line.filter((g) => g.ayah !== 5).map(glyph)}
               </>
-            ) : study && n === 4 ? (
-              <span className="obm-under">{a}<Underline /></span>
-            ) : a}
-          </p>
+            ) : study && n === 2 ? (
+              line.map((g) => g.c === MALIK
+                ? <span key={g.c} className="obm-ringed">{glyph(g)}<Ring /></span>
+                : glyph(g))
+            ) : line.map(glyph)}
+          </div>
         ))}
       </div>
+      <span className="obm-pnum">1</span>
     </div>
   );
 }
