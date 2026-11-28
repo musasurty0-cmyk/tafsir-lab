@@ -182,7 +182,7 @@ export const MODULES: Module[] = [
 
 export const COHORT = [
   "Bilal", "Eissa", "Eesa", "Hadi", "Muhammed Kazim", "Yusuf", "Musa",
-  "Labeeb", "Omair", "Ayaan", "Ilyas",
+  "Hasan", "Hamzah", "Omair", "Ayaan", "Ilyas",
 ];
 
 // ── ʿIlmī ──────────────────────────────────────────────────────────────────
