@@ -249,7 +249,7 @@ export default function WorkspaceHome({
                   : <><Users size={12} strokeWidth={2.2} aria-hidden /> Group</>}
               </span>
               <span aria-hidden> · </span>
-              {t("ws.surahsInProgress", { n: studyingCount })}
+              {t(studyingCount === 1 ? "ws.surahInProgress" : "ws.surahsInProgress", { n: studyingCount })}
             </p>
           </div>
 

@@ -123,13 +123,15 @@ export default async function WorkspaceHomePage({
     }),
     /* Which sūrahs have real work in them: any note, any ink, or any written
        text in a page document. One query, cheap EXISTS checks. Ink lives in
-       the pages' realtime rooms; Page.inkAt says a page has some. */
+       the pages' realtime rooms; Page.inkAt says a page has some. jsonb
+       prints a space after each colon ("text": "…"), so the space is
+       optional in the pattern; without it no page's text ever counted. */
     db.$queryRaw<{ id: string; hasWork: boolean }[]>`
       SELECT ws.id,
         (EXISTS (SELECT 1 FROM "StructuredNote" sn JOIN "Page" p ON p.id = sn."pageId" WHERE p."workspaceSurahId" = ws.id)
          OR EXISTS (SELECT 1 FROM "Page" p WHERE p."workspaceSurahId" = ws.id AND p."inkAt" IS NOT NULL)
          OR EXISTS (SELECT 1 FROM "Page" p WHERE p."workspaceSurahId" = ws.id
-                    AND p."tiptapContent"::text ~ '"text":"[^"]*[^[:space:]"]')) AS "hasWork"
+                    AND p."tiptapContent"::text ~ '"text": ?"[^"]*[^[:space:]"]')) AS "hasWork"
       FROM "WorkspaceSurah" ws
       WHERE ws."workspaceId" = ${workspaceId}::uuid AND ws."surahNumber" >= 1`,
   ]);
