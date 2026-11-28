@@ -5,10 +5,12 @@
  *
  * Rebuilt 31 Oct 2026, when the workspace had changed so much that the old
  * tour pointed at a formatting ribbon, a font-size box and a "tap the sūrah
- * name" step that no longer described the app. It now walks what a study
- * workspace actually is: the sheet you write anywhere on, the slash menu, the
- * pen on the notes, the four views, the Mushaf and Study Mode, the tafāsīr,
- * Lab AI, studying together, and pages.
+ * name" step that no longer described the app. Rebuilt again 28 Nov 2026 for
+ * what came after: the labelled view switch, the page turner, an āyah's own
+ * notes and the āyah alone, and the workspace home's grid of sūrahs. It walks
+ * the sheet you write anywhere on, the slash menu, the pen on the notes, the
+ * four views, the Mushaf and Study Mode, an āyah of its own, the tafāsīr, Lab
+ * AI, studying together, pages, and the workspace home.
  *
  * Step 0 runs on /home and builds the tutorial workspace; every later step
  * runs on the page it opens. Each step DECLARES the view and panels it needs
@@ -21,6 +23,7 @@
  *   tl-tour-mode   "editor" | "canvas" | "split"     → WorkspacePageView
  *   tl-tour-panels { tafsir, ai, formatting }         → WorkspacePageView
  *   tl-tour-action "study" | "leave-study"            → ModeBPage (Study Mode)
+ *                  "focus:<verse key>" | "unfocus"     → ModeBPage (an āyah's notes)
  */
 
 import { pushWithSplash } from "@/lib/nav-splash";
@@ -35,7 +38,11 @@ const onHome  = (p: string) => p.startsWith("/home");
 const onSurah = (p: string) => /^\/workspaces\/[^/]+\/surahs/.test(p);
 
 type Mode = "editor" | "canvas" | "split";
-interface View { mode: Mode; tafsir?: boolean; ai?: boolean; formatting?: boolean; study?: boolean }
+interface View {
+  mode: Mode; tafsir?: boolean; ai?: boolean; formatting?: boolean; study?: boolean;
+  /** An āyah whose own notes the step opens, in Study Mode: "1:2". */
+  ayah?: string;
+}
 
 /* Every target is a selector that exists in the shipped UI; a tour that
    points at nothing is worse than no tour. A step whose target is not on
@@ -51,7 +58,7 @@ const STEPS: readonly {
   {
     title: "Your study sheet.",
     body:  "These are real notes on the names of al-Fātiḥah. Click any empty spot and a text box opens right there, as in OneNote. Paste from OneNote or Word and it arrives tidy.",
-    target: ".page-editor-content",
+    target: ".page-editor",
     view:  { mode: "editor" },
   },
   {
@@ -74,21 +81,27 @@ const STEPS: readonly {
   },
   {
     title: "Four ways to look.",
-    body:  "Your notes, the Mushaf, both side by side, or a blank whiteboard for working something out.",
+    body:  "Notes, the Mushaf, Split for both side by side, and Board, a blank whiteboard for working something out.",
     target: ".mode-toggle",
     view:  { mode: "split" },
   },
   {
     title: "The Mushaf.",
-    body:  "Every page as it is printed. Press Study, or the sūrah’s name, to write on it.",
+    body:  "Every page as it is printed. The arrows in the corner, or the arrow keys, turn the page. Press Study to write on it.",
     target: ".qcf-page",
     view:  { mode: "canvas" },
   },
   {
     title: "Study Mode.",
-    body:  "Pen, highlighter, arrow, eraser, lasso and text. Tap a word or an āyah to give it notes of its own on the same page; the rest of your ink steps back while you write.",
+    body:  "Pen, highlighter, arrow, eraser and lasso, right on the page. Done takes you back to reading, and your ink stays where you left it.",
     target: ".study-rail-wrap[data-visible=\"true\"] .canvas-tool-rail",
     view:  { mode: "canvas", study: true },
+  },
+  {
+    title: "An āyah of its own.",
+    body:  "Tap an āyah, or a single word, and it gets notes of its own; the rest of your ink steps back while you write. Āyah alone shows just that āyah with its English beneath, and the arrows go āyah by āyah.",
+    target: ".anchor-session-chip",
+    view:  { mode: "canvas", study: true, ayah: "1:2" },
   },
   {
     title: "116 tafāsīr.",
@@ -110,8 +123,14 @@ const STEPS: readonly {
   },
   {
     title: "A page for every part.",
-    body:  "Add pages in the sidebar for each part of your study. From your dashboard you can also start book study, the Forty Ḥadīth, boards and Arabic.",
+    body:  "Add a page for each part of your study with the + at the top. Search finds anything you have written, in every page of the workspace.",
     target: ".sidebar",
+    view:  { mode: "editor" },
+  },
+  {
+    title: "All 114 sūrahs.",
+    body:  "Workspace home lays out every sūrah. The ones with work in them are marked, and opening any other starts it.",
+    target: ".sidebar-footer-link",
     view:  { mode: "editor" },
   },
 ];
@@ -126,10 +145,12 @@ function show(view: View | undefined) {
     detail: { tafsir: !!view.tafsir, ai: !!view.ai, formatting: !!view.formatting },
   }));
   /* Study Mode belongs to the Mushaf, which mounts after the mode switch;
-     give it a moment to be there to hear the request. */
+     give it a moment to be there to hear the request. An āyah's notes open
+     inside Study Mode, so they wait for it in turn. */
   if (view.mode === "canvas") {
-    const action = view.study ? "study" : "leave-study";
-    setTimeout(() => window.dispatchEvent(new CustomEvent("tl-tour-action", { detail: action })), 350);
+    const act = (detail: string) => window.dispatchEvent(new CustomEvent("tl-tour-action", { detail }));
+    setTimeout(() => act(view.study ? "study" : "leave-study"), 350);
+    if (view.study) setTimeout(() => act(view.ayah ? `focus:${view.ayah}` : "unfocus"), 750);
   }
 }
 
@@ -331,7 +352,7 @@ export default function TourBubble() {
           <p className="tr-bismillah-ar" lang="ar" dir="rtl">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</p>
           <h2 className="tr-finale-title">You’re ready.</h2>
           <p className="tr-finale-msg">
-            Your tutorial workspace stays on your dashboard. May your study be of benefit.
+            Your tutorial workspace stays on your dashboard, where you can also start book study, the Forty Ḥadīth, boards and Arabic. May your study be of benefit.
           </p>
           <button className="tr-begin-btn" onClick={dismiss} autoFocus>Begin studying</button>
         </div>

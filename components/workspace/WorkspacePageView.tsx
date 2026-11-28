@@ -493,13 +493,16 @@ export default function WorkspacePageView({
       }
     }
     /* Each tour step names the panels it shows, so the drawers open and close
-       with it in either direction. Formatting is only ever opened, and not
-       saved, so the tour never changes the visitor's own toolbar setting. */
+       with it in either direction. Formatting opens for its own step and,
+       on every other, goes back to the visitor's saved setting; the tour
+       never saves it, so their own choice is untouched. */
     function onTourPanels(e: Event) {
       const p = (e as CustomEvent<{ tafsir: boolean; ai: boolean; formatting: boolean }>).detail;
       setTafsirOpen(p.tafsir);
       setAiOpen(p.ai);
-      if (p.formatting) setFormattingOpen(true);
+      let saved = false;
+      try { saved = localStorage.getItem("tl-editor-toolbar-open") === "true"; } catch { /* ignore */ }
+      setFormattingOpen(p.formatting || saved);
     }
     window.addEventListener("tl-tour-mode",   onTourMode);
     window.addEventListener("tl-tour-action", onTourAction);
