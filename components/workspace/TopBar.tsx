@@ -18,7 +18,7 @@
 
 import Link from "next/link";
 import SurahCrumbMenu from "./SurahCrumbMenu";
-import { useEffect, useRef, useState, type ReactElement, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { Chapter } from "@/lib/types";
 import PresenceBar from "./PresenceBar";
 import BookmarkButton from "@/components/BookmarkButton";
@@ -158,14 +158,76 @@ export default function TopBar({
      draw on. The editor keeps its header — text work wants stable chrome. */
   const autoHide = mode === "canvas" || mode === "board";
 
-  /* A finger cannot hover, so on a touch screen the floating switch opens the
-     bar instead: tapping the view you are already on (or the tray around the
-     buttons) slides the whole bar in. Tapping another view still switches.
-     A tap anywhere outside the bar puts it away again. With a mouse, a
-     trackpad or a hovering Pencil, hovering the switch does it (CSS). */
+  /* A finger cannot hover, so on a touch screen a tap on the floating switch
+     (or on the top edge) opens the whole bar instead of switching. The
+     floating switch sits exactly where the bar's own switch is (below), so
+     the bar slides in over it with the buttons in the same place, and the
+     next tap switches. A tap anywhere outside the bar puts it away again.
+     With a mouse, a trackpad or a hovering Pencil, hovering does it (CSS). */
   const [peek, setPeek] = useState(false);
-  const zoneRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (!autoHide) setPeek(false); }, [autoHide]);
+  const zoneRef  = useRef<HTMLDivElement>(null);
+  const floatRef = useRef<HTMLDivElement>(null);
+  const swallowClick = useRef(false);
+  useEffect(() => { setPeek(false); }, [mode]);
+
+  /* Line the floating switch up with the bar's switch: same right edge, same
+     height from the top. Re-measured whenever the bar's contents move it
+     (the crumbs load, the page navigator mounts, the window resizes). On a
+     phone the floating switch drops its labels, so it keeps its corner. The
+     right-hand panels (Tafsīr drawer, assistant) still push it aside: their
+     rules set `right` outright and win over the variable. */
+  useLayoutEffect(() => {
+    if (!autoHide) return;
+    const zone = zoneRef.current, float = floatRef.current;
+    const bar = zone?.querySelector<HTMLElement>(".topbar");
+    if (!zone || !float || !bar) return;
+    const phone = window.matchMedia("(max-width: 720px)");
+    let raf = 0, first = true;
+    const place = () => {
+      raf = 0;
+      const barSw = bar.querySelector<HTMLElement>(".mode-toggle");
+      const sw = float.querySelector<HTMLElement>(".mode-toggle");
+      if (!barSw || !sw || phone.matches) {
+        float.style.removeProperty("--mf-right");
+        float.style.removeProperty("--mf-top");
+        delete float.dataset.compact;
+        return;
+      }
+      /* The bar drops the other views' names when it is narrow; the floating
+         switch copies it, so the two are the same size. */
+      const label = barSw.querySelector<HTMLElement>(".mode-btn:not([data-active='true']) .mode-btn-label");
+      const compact = !!label && getComputedStyle(label).display === "none";
+      if (compact) float.dataset.compact = "true"; else delete float.dataset.compact;
+      const z = zone.getBoundingClientRect(), b = bar.getBoundingClientRect(), bs = barSw.getBoundingClientRect();
+      const f = float.getBoundingClientRect(), s = sw.getBoundingClientRect();
+      const right = z.right - bs.right - (f.right - s.right);
+      const top   = (bs.top - b.top) - (s.top - f.top);
+      if (first) float.style.transition = "none";      // no slide in from the old corner
+      float.style.setProperty("--mf-right", `${Math.round(right)}px`);
+      float.style.setProperty("--mf-top", `${Math.round(top)}px`);
+      if (first) { void float.offsetWidth; float.style.transition = ""; first = false; }
+    };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(place); };
+    place();
+    const ro = new ResizeObserver(schedule);
+    ro.observe(zone); ro.observe(bar);
+    const mo = new MutationObserver(schedule);
+    mo.observe(bar, { childList: true, subtree: true, characterData: true });
+    window.addEventListener("resize", schedule);
+    // narrow bars put the actions on a row of their own that scrolls sideways
+    const row = bar.querySelector<HTMLElement>(".topbar-actions");
+    row?.addEventListener("scroll", schedule, { passive: true });
+    phone.addEventListener("change", schedule);
+    float.addEventListener("animationend", schedule);
+    document.fonts?.ready.then(schedule);
+    return () => {
+      cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect();
+      window.removeEventListener("resize", schedule);
+      row?.removeEventListener("scroll", schedule);
+      phone.removeEventListener("change", schedule);
+      float.removeEventListener("animationend", schedule);
+    };
+  }, [autoHide]);
   useEffect(() => {
     if (!peek) return;
     const away = (e: PointerEvent) => {
@@ -179,9 +241,16 @@ export default function TopBar({
   }, [peek]);
   const onFloatPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "mouse") return;
-    const btn = (e.target as Element).closest(".mode-btn");
-    if (btn && btn.getAttribute("data-active") !== "true") return;   // another view: switch as before
+    swallowClick.current = true;          // this tap opens the bar; it does not switch
     setPeek(true);
+  };
+  const onFloatClickCapture = (e: ReactMouseEvent) => {
+    if (!swallowClick.current) return;
+    swallowClick.current = false;
+    e.stopPropagation(); e.preventDefault();
+  };
+  const onEdgePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse") setPeek(true);
   };
 
   return (
@@ -192,7 +261,7 @@ export default function TopBar({
           Hovering it (or anything in the bar, once revealed) is what holds
           the bar open; there is nothing to click. Display: none outside
           float mode, so it never steals a click from a visible header. */}
-      <div className="topbar-hotzone" aria-hidden />
+      <div className="topbar-hotzone" aria-hidden onPointerDown={onEdgePointerDown} />
 
       <div className="topbar">
 
@@ -328,7 +397,7 @@ export default function TopBar({
         switch stays on the board instead, under the bar, so the bar covers it
         when it slides in and the two never show at once. */}
     {autoHide && (
-      <div className="mode-float" onPointerDown={onFloatPointerDown}>
+      <div className="mode-float" ref={floatRef} onPointerDown={onFloatPointerDown} onClickCapture={onFloatClickCapture}>
         <ModeSwitch mode={mode} onSetMode={onSetMode} hideBoard={hideBoard} />
       </div>
     )}

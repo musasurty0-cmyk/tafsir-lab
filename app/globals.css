@@ -16338,6 +16338,10 @@ body {
 /* Tight: only the current view keeps its name (the others are still a tap
    away, and the label that matters, where you are, stays), and the actions
    show their icons. */
+/* The floating switch over the Mushaf and the board copies the bar's state
+   (TopBar sets data-compact), so the bar slides in over a switch the same size. */
+.mode-float[data-compact="true"] .mode-toggle .mode-btn:not([data-active="true"]) { padding: 0 10px; }
+.mode-float[data-compact="true"] .mode-toggle .mode-btn:not([data-active="true"]) .mode-btn-label { display: none; }
 @container topbar (max-width: 1040px) {
   .topbar .mode-toggle .mode-btn:not([data-active="true"]) { padding: 0 10px; }
   .topbar .mode-toggle .mode-btn:not([data-active="true"]) .mode-btn-label { display: none; }
@@ -16371,7 +16375,9 @@ body {
    surface, under the bar (z 40), so the bar covers it as it slides in. */
 .mode-float {
   position: absolute;
-  top: 12px; right: 16px;
+  /* TopBar measures the bar's own switch and sets these, so the bar slides
+     in over this switch with every button in the same place. */
+  top: var(--mf-top, 12px); right: var(--mf-right, 16px);
   z-index: 35;
   border-radius: 14px;
   background: var(--bg-elev);
