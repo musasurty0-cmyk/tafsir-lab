@@ -113,6 +113,7 @@ function renderNode(node: PMNode, key: React.Key): React.ReactNode {
     case "ayahBlock":
     case "tafsirBlock":
     case "connectionBlock":
+    case "qiraatBlock":
       return <div key={key} className="pm-static-block" aria-hidden />;
 
     default:

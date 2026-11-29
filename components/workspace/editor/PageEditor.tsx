@@ -25,6 +25,7 @@ import { createPortal } from "react-dom";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { baseExtensions } from "./sharedExtensions";
 import { useConnectionLink } from "./useConnectionLink";
+import { useQiraatPicker } from "./useQiraatPicker";
 import { StaticDoc, docIsEmpty } from "@/lib/prosemirror-static";
 import Table from "@tiptap/extension-table";
 import TableRow from "@tiptap/extension-table-row";
@@ -620,6 +621,14 @@ export default function PageEditor({
      work. Two copies of that meant two copies of every rule inside it. */
   const { openLink, linkUI } = useConnectionLink({ editor, workspaceId, currentSurah: studySurah });
 
+  /* /qiraat with no āyah typed opens on the first āyah of this page in the
+     sūrah being studied; the cards' own arrows move from there. */
+  const qiraatDefault = useCallback(() => {
+    const here = pageVerses.map((v) => v.verse_key).find((k) => Number(k.split(":")[0]) === studySurah);
+    return here ?? `${studySurah}:1`;
+  }, [pageVerses, studySurah]);
+  const { openQiraat, qiraatUI } = useQiraatPicker({ editor, defaultKey: qiraatDefault });
+
   // ── First sync: link to the room and seed it, or open offline ─────────
   //
   // Typing into a page before its room had synced used to scramble it: the
@@ -845,6 +854,15 @@ export default function PageEditor({
         }
         const range = (palette.props as unknown as { range: { from: number; to: number } }).range;
         setVersePicker({ slug, sourceName: item.tafsirSourceName ?? "Tafsīr", range, rect: palette.rect });
+        setPalette(null);
+        return;
+      }
+
+      /* /qiraat opens the cards of the ten readings; "/qiraat 2:9" opens them
+         on that āyah. */
+      if (item.id === "qiraat") {
+        const range = (palette.props as unknown as { range: { from: number; to: number } }).range;
+        openQiraat(range, q.match(/\d{1,3}:\d{1,3}/)?.[0]);
         setPalette(null);
         return;
       }
@@ -1136,6 +1154,7 @@ export default function PageEditor({
           but accepting Selections and Surahs as final answers, and with its
           own state so neither command can strand the other. */}
       {linkUI}
+      {qiraatUI}
 
       {/* Tafsir verse picker — surah fixed to what's being studied, pick the āyah */}
       {tafsirChoice && typeof document !== "undefined" &&

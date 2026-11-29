@@ -77,6 +77,8 @@ const nextConfig: NextConfig = {
          script — the WASM glue ships inside the package, and instantiating it
          is covered by the 'unsafe-eval' above. */
       "connect-src 'self' https://api.quran.com https://*.partykit.dev wss://*.partykit.dev ws://localhost:1999 https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn.jsdelivr.net",
+      /* The /qiraat cards play each reader's recitation from Quranpedia. */
+      "media-src 'self' blob: https://files.quranpedia.net",
       "worker-src 'self' blob:",
       "frame-src 'self'",
       "object-src 'none'",

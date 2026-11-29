@@ -5,13 +5,13 @@
  * back to the command's text glyph, so a new command still shows something.
  */
 import {
-  BookOpen, BookOpenText, CircleHelp, Code, Heading1, Heading2, Heading3, Link2,
+  BookOpen, BookOpenText, CircleHelp, Code, GalleryHorizontal, Heading1, Heading2, Heading3, Link2,
   List, ListChecks, ListCollapse, ListOrdered, Quote, SeparatorHorizontal, Table,
   type LucideIcon,
 } from "lucide-react";
 
 const ICONS: Record<string, LucideIcon> = {
-  help: CircleHelp, link: Link2, ayah: BookOpen, tafsir: BookOpenText,
+  help: CircleHelp, link: Link2, ayah: BookOpen, tafsir: BookOpenText, qiraat: GalleryHorizontal,
   h1: Heading1, h2: Heading2, h3: Heading3, quote: Quote,
   bullet: List, numbered: ListOrdered, task: ListChecks, code: Code,
   toggle: ListCollapse, table: Table, divider: SeparatorHorizontal,

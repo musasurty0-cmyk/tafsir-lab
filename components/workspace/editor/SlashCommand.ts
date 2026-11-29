@@ -221,6 +221,17 @@ export function buildCommands(): SlashCommandItem[] {
       },
     },
     {
+      /* The āyah as each of the ten readers reads it, as cards to choose from.
+         Intercepted by PageEditor and FreeTextBox (useQiraatPicker), the way
+         /link is: the cards are a React overlay the command cannot mount. */
+      id:          "qiraat",
+      title:       "Qirāʾāt",
+      description: "The ten readings of an āyah: /qiraat 2:9",
+      icon:        "≋",
+      aliases:     ["qirat", "qiraa", "qiraah", "readings", "ten", "riwayah", "rewayah", "warsh"],
+      execute() { /* intercepted; see above */ },
+    },
+    {
       id:          "h1",
       title:       "Heading 1",
       description: "Large section heading",

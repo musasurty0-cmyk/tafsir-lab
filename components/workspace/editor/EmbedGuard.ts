@@ -13,7 +13,7 @@
 import { Extension } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 
-const EMBEDS = new Set(["ayahBlock", "tafsirBlock", "connectionBlock"]);
+const EMBEDS = new Set(["ayahBlock", "tafsirBlock", "connectionBlock", "qiraatBlock"]);
 
 export const EmbedGuard = Extension.create({
   name: "embedGuard",

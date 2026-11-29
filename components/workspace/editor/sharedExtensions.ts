@@ -40,6 +40,7 @@ import type { Extensions } from "@tiptap/react";
 
 import { AyahBlockExtension } from "./AyahBlockExtension";
 import { TafsirBlockExtension } from "./TafsirBlockExtension";
+import { QiraatBlockExtension } from "./QiraatBlockExtension";
 import { ConnectionBlockExtension } from "./ConnectionBlockExtension";
 import { ToggleListExtension } from "./ToggleListExtension";
 import { TextDirection } from "./TextDirection";
@@ -126,6 +127,7 @@ export function baseExtensions(o: BaseEditorOptions): Extensions {
        without the node silently drops the card it inserts. */
     AyahBlockExtension,
     TafsirBlockExtension,
+    QiraatBlockExtension,
     ConnectionBlockExtension.configure({ workspaceId: o.workspaceId }),
     ToggleListExtension,
     TextDirection,

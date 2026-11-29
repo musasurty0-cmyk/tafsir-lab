@@ -79,6 +79,15 @@ function block(node: TNode, depth = 0): string {
       const a = node.attrs ?? {};
       return `> **Tafsir ${String(a.sourceName ?? "")} — ${String(a.verseKey ?? "")}**\n> (see app for full commentary)\n\n`;
     }
+    case "qiraatBlock": {
+      const a = node.attrs ?? {};
+      let segs: { text?: string; diff?: boolean; note?: string }[] = [];
+      try { segs = JSON.parse(String(a.segs ?? "[]")); } catch { /* shown without its text */ }
+      const words = segs.map((s) => (s.diff ? `**${s.text ?? ""}**` : String(s.text ?? ""))).join(" ");
+      const notes = segs.filter((s) => s.note).map((s) => `> ${s.text ?? ""}: ${s.note}\n`).join("");
+      const who = [a.readerEn, a.narrators].filter(Boolean).join(", ");
+      return `> **${who} · ${String(a.verseKey ?? "")}**\n> ${words}\n${notes}\n`;
+    }
     default:
       // Unknown blocks: render their children so no text is lost.
       return children.map((c) => block(c, depth)).join("");

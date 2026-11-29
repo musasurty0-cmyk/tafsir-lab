@@ -42,6 +42,7 @@ import {
 import CommandList, { type CommandListHandle } from "./editor/CommandList";
 import SelectionToolbar from "./editor/SelectionToolbar";
 import TafsirVersePicker from "./editor/TafsirVersePicker";
+import { useQiraatPicker } from "./editor/useQiraatPicker";
 import QuranSearch from "./editor/QuranSearch";
 import { parseRange, type SearchTarget } from "@/lib/quran-search";
 import { useEditorCtxOptional } from "./editor/EditorContext";
@@ -699,6 +700,14 @@ function RichBody({
      a version that inserted a node its own schema could not hold. */
   const { openLink, linkUI } = useConnectionLink({ editor, workspaceId, currentSurah: studySurah });
 
+  /* /qiraat with no āyah typed opens on the first āyah of this page in the
+     sūrah being studied; the cards' own arrows move from there. */
+  const qiraatDefault = useCallback(() => {
+    const here = pageVerses.map((v) => v.verse_key).find((k) => Number(k.split(":")[0]) === studySurah);
+    return here ?? `${studySurah}:1`;
+  }, [pageVerses, studySurah]);
+  const { openQiraat, qiraatUI } = useQiraatPicker({ editor, defaultKey: qiraatDefault });
+
   /* Unmount FLUSHES rather than discarding. This cleanup used to be a bare
      clearTimeout, which is what made "typed, navigated, lost it" possible:
      the pending PATCH was cancelled and, because destroying the editor never
@@ -803,6 +812,13 @@ function RichBody({
          empty because the command needs the editor's source context and an
          async target search. Asking for the SOURCE first: a Connection whose
          origin nobody chose is not a munasaba anyone asserted. */
+      if (item.id === "qiraat") {
+        openQiraat(range, keyMatch?.[0]);
+        paletteOpenRef.current = false;
+        setPalette(null);
+        return;
+      }
+
       if (item.id === "link") {
         openLink(range, palette.rect);
         paletteOpenRef.current = false;
@@ -981,6 +997,7 @@ function RichBody({
         )}
 
       {linkUI}
+      {qiraatUI}
 
       {versePicker && (
         <TafsirVersePicker
