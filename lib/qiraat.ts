@@ -171,11 +171,17 @@ export function buildCards(verseKey: string, base: BaseWord[], words: UpWord[], 
       const r = e.readings[mine];
       if (r.words && r.words.length === e.len) {
         /* Only the words that really differ: upstream writes the whole run
-           («وما يُخَادِعُونَ»), and «وما» there is the same word as Ḥafṣ's. */
+           («وما يُخَادِعُونَ»), and «وما» there is the same word as Ḥafṣ's.
+           Compared with Ḥafṣ's reading in the SAME source and spelling where
+           upstream gives it: against the Muṣḥaf's own spelling, مَلِكِ and
+           مَٰلِكِ differ only by the small alif, which reads as a mark. */
+        const hw = hafs >= 0 ? e.readings[hafs].words : null;
+        const same = (w: string, k: number) =>
+          hw && hw.length === e.len ? w.trim() === hw[k].trim() : sameWord(w, base[e.at + k].text);
         let changed = 0;
         r.words.forEach((w, k) => {
           const s = segs[e.at + k];
-          if (!s || sameWord(w, base[e.at + k].text)) return;
+          if (!s || same(w, k)) return;
           s.text = w; s.diff = true; changed++;
         });
         if (!changed) segs[e.at + e.len - 1].diff = true;
