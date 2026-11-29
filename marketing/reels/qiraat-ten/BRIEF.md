@@ -8,7 +8,7 @@ aspect: "9:16"
 canvas: 1080x1920
 fps: 60
 language: en (with Arabic)
-length: 35.0s
+length: 40.0s
 angle: argument, then proof in the product
 ---
 
@@ -23,13 +23,20 @@ storylines (see STORYLINES.md): A's opening (one word, two readings) and B's end
 
 | s | beat |
 | - | ---- |
-| 0–6.6 | The quote is on screen from frame 0, so the thumbnail is the line. يصدق / يبين / يشهد and confirms / explains / testifies turn green in order. |
+| 0–2.8 | "Imam al-Zarqānī once said" is typed on its own screen (owner, v3). |
+| 3.0–11.6 | New screen: the English quote is typed, the Arabic original arrives word by word beneath it, then the attribution, then the three verbs turn green. |
+| 11.6– | Everything below is 5.05 s later than the times in this table. |
+| 0–6.6 | (old opening, replaced) |
 | 6.6–7.6 | The line leaves on a leftward current, and 1:4 rides in on the same current. |
 | 7.6–15.4 | "Written once." rolls to "Read two ways." The line splits into two. The twin loses the small alif and becomes مَلِكِ, with "Master" and "King" under the two lines and who reads each. Then "Each explains the other." |
 | 15.4–18.9 | The āyah line docks into a real note ("Mālik or Malik?"). The cursor clicks, `/qiraat 1:4` is typed, and the slash menu row appears. |
 | 18.9–27.9 | The row opens into the /qiraat sheet. The rail glides through all 11 cards, with "Reader n of 10" rolling under the dots, then "All ten readers. Twenty narrators." It whips back to Nāfiʿ, which is clicked. |
 | 28.0–30.6 | The card is carried down into the note as the qiraatBlock, under the Ḥafṣ āyah. |
 | 30.6–35 | "All ten qirāʾāt, in your notes.", then "Type /qiraat in any note.", then the mark and tafsir-lab.com. |
+
+## Placement
+
+The whole film sits 120 px lower (`#stage`), clear of Instagram's top bar (owner, v3). The lowest line ends at about 1450 px.
 
 ## Sources
 

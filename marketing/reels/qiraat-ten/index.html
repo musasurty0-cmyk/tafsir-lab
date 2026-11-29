@@ -45,6 +45,7 @@
       html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--bg); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
       #root { position: relative; width: 1080px; height: 1920px; background: var(--bg); }
       .clip { position: absolute; inset: 0; overflow: hidden; }
+      #stage { position: absolute; inset: 0; transform: translateY(120px); }
       .layer { position: absolute; inset: 0; }
       .abs { position: absolute; }
       .row { left: 0; right: 0; text-align: center; }
@@ -52,10 +53,15 @@
       .ar { font-family: var(--ar); direction: rtl; }
 
       /* ── 1 · al-Zarqānī ─────────────────────────────────────────────── */
-      #q-ar { top: 262px; font-size: 64px; line-height: 1.9; color: var(--ink); }
+      #i-line { top: 800px; left: 60px; right: 60px; font-size: 76px; font-weight: 600; letter-spacing: -0.025em; color: var(--ink); }
+      #q-type, #q-en { top: 300px; left: 90px; right: 90px; font-size: 54px; line-height: 1.32; font-weight: 500; letter-spacing: -0.015em; color: var(--ink); text-align: center; text-wrap: balance; }
+      .rest { visibility: hidden; }
+      .caret { display: inline-block; width: 0; height: 1em; position: relative; vertical-align: -0.12em; }
+      .caret::after { content: ""; position: absolute; left: 1px; top: 0; width: 4px; height: 1.08em; background: var(--accent); border-radius: 2px; }
+      #q-ar { top: 770px; font-size: 62px; line-height: 1.85; color: var(--ink); }
+      .aw { display: inline-block; }
       #q-ar .ln { display: block; }
-      #q-en { top: 690px; left: 90px; right: 90px; font-size: 47px; line-height: 1.34; font-weight: 500; letter-spacing: -0.012em; color: var(--ink); text-align: center; text-wrap: balance; }
-      #q-by { top: 1056px; font-size: 36px; line-height: 1.4; }
+      #q-by { top: 1150px; font-size: 36px; line-height: 1.4; }
       #q-by b { font-weight: 600; color: var(--ink); }
       #q-by span { color: var(--ink-3); font-weight: 400; }
       .vb { color: var(--ink); }
@@ -153,16 +159,23 @@
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-start="0" data-duration="35" data-width="1080" data-height="1920">
+    <div id="root" data-composition-id="main" data-start="0" data-duration="40" data-width="1080" data-height="1920">
 
-      <div id="film" class="clip" data-start="0" data-duration="35" data-track-index="0" data-track-kind="graphics" data-layout-allow-overflow data-layout-allow-overlap>
+      <div id="film" class="clip" data-start="0" data-duration="40" data-track-index="0" data-track-kind="graphics" data-layout-allow-overflow data-layout-allow-overlap>
+       <!-- The whole film sits 120 px lower: Instagram's top bar covers the
+            first ~220 px; the lowest line still ends above the caption area. -->
+       <div id="stage">
 
         <!-- 1 · the line -->
+        <div class="layer" id="L-intro">
+          <div class="abs row" id="i-line"><span class="tp" id="i-typed"></span><span class="caret" id="i-caret"></span><span class="rest" id="i-rest">Imam al-Zarqānī once said</span></div>
+        </div>
         <div class="layer" id="L-quote">
+          <div class="abs" id="q-type"><span class="tp" id="q-typed"></span><span class="caret" id="q-caret"></span><span class="rest" id="q-rest">“The whole Qurʾān, through the diversity of its readings, confirms one another, explains one another and testifies to one another.”</span></div>
           <div class="abs row ar" id="q-ar" lang="ar">
-            <span class="ln" id="qa1">القرآن كله – على تنوع قراءاته –</span>
-            <span class="ln" id="qa2"><span class="vb" id="va1">يصدق</span> بعضه بعضا<span class="pc">،</span> <span class="vb" id="va2">ويبين</span> بعضه بعضا<span class="pc">،</span></span>
-            <span class="ln" id="qa3"><span class="vb" id="va3">ويشهد</span> بعضه لبعض</span>
+            <span class="ln" id="qa1"><span class="aw">القرآن</span> <span class="aw">كله</span> <span class="aw">–</span> <span class="aw">على</span> <span class="aw">تنوع</span> <span class="aw">قراءاته</span> <span class="aw">–</span></span>
+            <span class="ln" id="qa2"><span class="aw"><span class="vb" id="va1">يصدق</span></span> <span class="aw">بعضه</span> <span class="aw">بعضا<span class="pc">،</span></span> <span class="aw"><span class="vb" id="va2">ويبين</span></span> <span class="aw">بعضه</span> <span class="aw">بعضا<span class="pc">،</span></span></span>
+            <span class="ln" id="qa3"><span class="aw"><span class="vb" id="va3">ويشهد</span></span> <span class="aw">بعضه</span> <span class="aw">لبعض</span></span>
           </div>
           <div class="abs" id="q-en">“The whole Qurʾān, through the diversity of its readings, <span class="vb" id="ve1">confirms</span> one another, <span class="vb" id="ve2">explains</span> one another and <span class="vb" id="ve3">testifies</span> to one another.”</div>
           <div class="abs row" id="q-by"><b>Imam al-Zarqānī</b> <span>· Manāhil al-ʿIrfān</span></div>
@@ -236,13 +249,18 @@
         <svg class="cursor" id="cursor" viewBox="0 0 24 24">
           <path d="M5.2 2.8 L5.2 18.6 L9.4 15 L12 21 L15 19.7 L12.4 13.8 L17.8 13.4 Z" fill="#1c1c1c" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/>
         </svg>
+       </div>
       </div>
 
-      <audio id="bed" class="clip" data-start="0" data-duration="35" data-track-index="10" data-volume="1.35" src="audio/bed-nasheed.mp3"></audio>
-      <audio id="click1" class="clip" data-start="16.93" data-duration="0.36" data-track-index="11" data-volume="1.6" src="audio/click.mp3"></audio>
-      <audio id="typing" class="clip" data-start="17.15" data-duration="1.15" data-track-index="12" data-volume="0.5" src="audio/typing.mp3"></audio>
-      <audio id="click2" class="clip" data-start="18.78" data-duration="0.36" data-track-index="11" data-volume="1.6" src="audio/click.mp3"></audio>
-      <audio id="click3" class="clip" data-start="27.88" data-duration="0.36" data-track-index="11" data-volume="1.6" src="audio/click.mp3"></audio>
+      <audio id="bed" class="clip" data-start="0" data-duration="40" data-track-index="10" data-volume="1.35" src="audio/bed-nasheed.mp3"></audio>
+      <audio id="type-i" class="clip" data-start="0.2" data-duration="1.4" data-track-index="13" data-volume="0.5" src="audio/typing.mp3"></audio>
+      <audio id="type-q1" class="clip" data-start="3.0" data-duration="1.8" data-track-index="13" data-volume="0.5" src="audio/typing.mp3"></audio>
+      <audio id="type-q2" class="clip" data-start="4.8" data-duration="1.8" data-track-index="13" data-volume="0.5" src="audio/typing.mp3"></audio>
+      <audio id="type-q3" class="clip" data-start="6.6" data-duration="0.9" data-track-index="13" data-volume="0.5" src="audio/typing.mp3"></audio>
+      <audio id="click1" class="clip" data-start="21.98" data-duration="0.36" data-track-index="11" data-volume="1.6" src="audio/click.mp3"></audio>
+      <audio id="typing" class="clip" data-start="22.2" data-duration="1.15" data-track-index="12" data-volume="0.5" src="audio/typing.mp3"></audio>
+      <audio id="click2" class="clip" data-start="23.83" data-duration="0.36" data-track-index="11" data-volume="1.6" src="audio/click.mp3"></audio>
+      <audio id="click3" class="clip" data-start="32.93" data-duration="0.36" data-track-index="11" data-volume="1.6" src="audio/click.mp3"></audio>
     </div>
 
     <script>
@@ -268,6 +286,11 @@
         carry: 28.0,           // the card becomes the block
         endOut: 30.55, end: 30.85,
       };
+      /* The opening (two typed screens) comes first; everything after it keeps
+         its old relative timing, 5.05 s later. */
+      const D = 5.05;
+      for (const k in T) T[k] = +(T[k] + D).toFixed(3);
+      const O = { iType: 0.2, iOut: 2.5, qType: 3.0, arIn: 7.6, by: 8.6, verbs: 9.0 };
 
       /* ══ Rest states, before the timeline (a tl.set at 0 never shows) ══ */
       gsap.set(["#cap", "#ref", "#alt", "#g1", "#g1r", "#g2", "#g2r", "#each .w"], { opacity: 0 });
@@ -307,10 +330,46 @@
 
       /* ═══ 1 · al-Zarqānī. On screen from frame 0 (the thumbnail); the three
          verbs turn green in the order he says them, then the line leaves. ═══ */
-      ["1", "2", "3"].forEach((k, i) => {
-        tl.fromTo(["#va" + k, "#ve" + k], { color: "oklch(0.22 0.012 80)" }, { color: "oklch(0.42 0.07 160)", duration: 0.32, ease: "power2.out", ...IR }, T.verbs + i * 0.55);
+      /* Typing, letter by letter, through a proxy (a call never fires on a
+         seek). The full text is laid out from the start, hidden, so a word
+         never jumps to the next line as it is typed. */
+      function typeInto(typedSel, restSel, text, t0, perChar, wordPause) {
+        const el = document.querySelector(typedSel), rest = document.querySelector(restSel);
+        const at = []; let acc = t0;
+        for (let i = 0; i < text.length; i++) {
+          acc += perChar * (0.75 + 0.5 * ((i * 7919) % 13) / 12);     // humanised, deterministic
+          if (text[i - 1] === " ") acc += wordPause;
+          if (",.".includes(text[i - 1] || "")) acc += wordPause * 2;
+          at.push(acc);
+        }
+        const dur = acc - t0 + 0.02, p = { v: 0 };
+        const draw = () => {
+          const t = t0 + p.v * dur;
+          let n = 0; while (n < at.length && at[n] <= t + 1e-6) n++;
+          el.textContent = text.slice(0, n); rest.textContent = text.slice(n);
+        };
+        draw();
+        tl.fromTo(p, { v: 0 }, { v: 1, duration: dur, ease: "none", onUpdate: draw, ...IR }, t0);
+        return acc;
+      }
+      typeInto("#i-typed", "#i-rest", "Imam al-Zarqānī once said", O.iType, 0.05, 0.05);
+      tl.fromTo("#i-line", { opacity: 1, y: 0, filter: "blur(0px)" }, { opacity: 0, y: -40, filter: "blur(10px)", duration: 0.3, ease: "power3.in", ...IR }, O.iOut);
+
+      gsap.set(["#q-en", "#q-by", "#q-caret"], { opacity: 0 });
+      gsap.set(".aw", { opacity: 0 });
+      const qEnd = typeInto("#q-typed", "#q-rest", "“The whole Qurʾān, through the diversity of its readings, confirms one another, explains one another and testifies to one another.”", O.qType, 0.028, 0.02);
+      tl.fromTo("#q-caret", { opacity: 0 }, { opacity: 1, duration: 0.01, ...IR }, O.qType);
+      // the typed line hands over to the same text with its verbs in spans (identical layout)
+      tl.fromTo("#q-en", { opacity: 0 }, { opacity: 1, duration: 0.01, ...IR }, qEnd + 0.05);
+      tl.fromTo("#q-type", { opacity: 1 }, { opacity: 0, duration: 0.01, ...IR }, qEnd + 0.05);
+      gsap.utils.toArray("#q-ar .aw").forEach((w, i) => {
+        tl.fromTo(w, { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.16, ease: "power2.out", ...IR }, O.arIn + i * 0.075);
       });
-      const qParts = ["#qa1", "#qa2", "#qa3", "#q-en", "#q-by"];
+      tl.fromTo("#q-by", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out", ...IR }, O.by);
+      ["1", "2", "3"].forEach((k, i) => {
+        tl.fromTo(["#va" + k, "#ve" + k], { color: "#2a2622" }, { color: "#3d6b58", duration: 0.32, ease: "power2.out", ...IR }, O.verbs + i * 0.55);
+      });
+      const qParts = ["#q-en", "#qa1", "#qa2", "#qa3", "#q-by"];
       qParts.forEach((s, i) => {
         tl.fromTo(s, { x: 0, opacity: 1, filter: "blur(0px)" }, { x: -300, opacity: 0, filter: "blur(12px)", duration: 0.42, ease: "power3.in", ...IR }, T.qOut + i * 0.05);
       });
