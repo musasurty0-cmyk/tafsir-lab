@@ -2464,7 +2464,11 @@ input, textarea { font: inherit; color: inherit; }
 .mode-b-canvas {
   position: relative;
   flex: 1 1 0;
-  overflow: hidden;
+  /* clip, not hidden: a hidden box is still a scroll container, so when a
+     text box grows past the bottom edge the editor's scroll-into-view
+     scrolled the canvas itself, and the page, the tool rail and the zoom
+     controls all shifted up together. A clipped box cannot be scrolled. */
+  overflow: clip;
   /* The paper. It carries no background of its own, so this is the sheet —
      a tinted surround made the page read as a card floating on a desk rather
      than as what you are writing on. Themed, so dark mode gets a black sheet
