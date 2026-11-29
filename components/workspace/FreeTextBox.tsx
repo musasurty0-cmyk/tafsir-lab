@@ -48,6 +48,7 @@ import { useEditorCtxOptional } from "./editor/EditorContext";
 import type { NoteData } from "./NoteCard";
 import { StaticDoc, docIsEmpty } from "@/lib/prosemirror-static";
 import { announceFocus } from "./editor/blockFormat";
+import { FONT_SIZES } from "./editor/toolbarControls";
 import { verseArabic, withoutAyahNumber } from "@/lib/quran-text";
 import { plainTranslation } from "@/lib/quran-text";
 
@@ -100,10 +101,54 @@ interface Props {
 
 // ── Component ──────────────────────────────────────────────────────────────
 
+/* ── The whole box's text size ─────────────────────────────────────────────
+   One press makes a box's text a step smaller or larger without selecting
+   anything. Every run is scaled by the same ratio, so a box that mixes large
+   Arabic with smaller English keeps its proportions; headings keep their own
+   scale. The step is the size most of the box is in, moved one place along
+   the same scale as the size control (FONT_SIZES). Text with no size of its
+   own counts as the box's 16. Saved like any edit. */
+const BOX_DEFAULT_PX = 16;
+const runPx = (node: { marks: readonly { type: { name: string }; attrs: Record<string, unknown> }[] }) => {
+  const m = node.marks.find((mk) => mk.type.name === "textStyle" && mk.attrs.fontSize);
+  const n = m ? parseFloat(String(m.attrs.fontSize)) : NaN;
+  return Number.isFinite(n) ? n : BOX_DEFAULT_PX;
+};
+function boxFontSize(ed: Editor): number {
+  const tally = new Map<number, number>();
+  ed.state.doc.descendants((node, _pos, parent) => {
+    if (!node.isText || parent?.type.name === "heading") return;
+    const px = Math.round(runPx(node));
+    tally.set(px, (tally.get(px) ?? 0) + (node.text?.length ?? 0));
+  });
+  let best = BOX_DEFAULT_PX, most = -1;
+  for (const [px, count] of tally) if (count > most) { best = px; most = count; }
+  return best;
+}
+function stepBoxSize(ed: Editor | null, dir: 1 | -1) {
+  if (!ed || ed.isDestroyed || !ed.isEditable) return;
+  const type = ed.schema.marks.textStyle;
+  if (!type) return;
+  const cur = boxFontSize(ed);
+  const next = dir < 0 ? [...FONT_SIZES].reverse().find((s) => s < cur) : FONT_SIZES.find((s) => s > cur);
+  if (!next) return;
+  const k = next / cur;
+  const tr = ed.state.tr;
+  ed.state.doc.descendants((node, pos, parent) => {
+    if (!node.isText || parent?.type.name === "heading") return;
+    const px = Math.max(8, Math.min(72, Math.round(runPx(node) * k)));
+    const m = node.marks.find((mk) => mk.type === type);
+    tr.addMark(pos, pos + node.nodeSize, type.create({ ...(m?.attrs ?? {}), fontSize: `${px}px` }));
+  });
+  if (tr.docChanged) ed.view.dispatch(tr);
+}
+
 export default function FreeTextBox({ note, startEditing = false, ayahInline = false, onUpdated, onDeleted, onPersistTemp }: Props) {
   const [pos, setPos]         = useState({ x: note.offsetX, y: note.offsetY });
   const [width, setWidth]     = useState(note.width || TEXTBOX_DEFAULT_WIDTH);
   const [hovered, setHovered] = useState(false);
+  /** The box's editor, for the size buttons on its bar. */
+  const [bodyEditor, setBodyEditor] = useState<Editor | null>(null);
   const [focused, setFocused] = useState(false);
   /* An empty container shows NO chrome, even while focused: clicking a blank
      spot should give you a caret, not a placed component. The border and drag
@@ -317,6 +362,16 @@ export default function FreeTextBox({ note, startEditing = false, ayahInline = f
         onPointerUp={onGripUp}
         onPointerCancel={onGripUp}
       >
+        {bodyEditor?.isEditable && (
+          <span className="free-textbox-size" role="group" aria-label="Text size">
+            <button type="button" title="Smaller text" aria-label="Smaller text"
+              onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}
+              onClick={() => stepBoxSize(bodyEditor, -1)}><span className="fts-a fts-a--sm">A</span></button>
+            <button type="button" title="Larger text" aria-label="Larger text"
+              onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}
+              onClick={() => stepBoxSize(bodyEditor, 1)}><span className="fts-a fts-a--lg">A</span></button>
+          </span>
+        )}
         <span className="free-textbox-gripdots" aria-hidden>⋯⋯</span>
         <button
           className="free-textbox-delete"
@@ -338,6 +393,7 @@ export default function FreeTextBox({ note, startEditing = false, ayahInline = f
         onUpdated={onUpdated}
         onDelete={handleDelete}
         onPersistTemp={onPersistTemp}
+        onEditor={setBodyEditor}
       />
 
       <span className="free-textbox-author">{note.author.name.split(" ")[0]}</span>
@@ -391,11 +447,13 @@ interface RichBodyProps {
   onUpdated?:    (note: NoteData) => void;
   onDelete:      () => void;
   onPersistTemp?: (tempId: string, content: object, at: { x: number; y: number }) => void;
+  /** Hands the editor up to the box, for the size buttons on its bar. */
+  onEditor?: (editor: Editor | null) => void;
 }
 
 function RichBody({
   note, startEditing, ayahInline, posRef,
-  onFocusChange, onEmptyChange, onUpdated, onDelete, onPersistTemp,
+  onFocusChange, onEmptyChange, onUpdated, onDelete, onPersistTemp, onEditor,
 }: RichBodyProps) {
   const [palette, setPalette] = useState<PaletteState | null>(null);
   const commandListRef = useRef<CommandListHandle>(null);
@@ -633,6 +691,8 @@ function RichBody({
       },
     },
   });
+
+  useEffect(() => { onEditor?.(editor); return () => onEditor?.(null); }, [editor, onEditor]);
 
   /* /link, from the shared hook — same four-step flow, same rules, as the main
      editor. It was written twice before, which is how the canvas ended up with

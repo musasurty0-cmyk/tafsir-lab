@@ -18,7 +18,7 @@
  * was installed from the start but had no entry point from a selection.
  */
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
@@ -30,6 +30,7 @@ import {
   HighlightSwatches, ColorSwatches, FontList, DirectionList,
 } from "./editorShared";
 import { formatBlocks } from "./blockFormat";
+import { FontSizeControl } from "./toolbarControls";
 
 interface Props { editor: Editor | null }
 
@@ -112,6 +113,18 @@ export default function SelectionToolbar({ editor }: Props) {
       setPos({ top, left, below });
     });
   }, [editor, hide]);
+
+  /* The first showing is placed on an estimated width (the bar is not drawn
+     yet), and the bar is wider than that estimate (with the size control,
+     about 730px), so near the right of the window it ran off the edge. Once
+     it is drawn, clamp again by its real width. */
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!pos || !bar) return;
+    const halfW = bar.offsetWidth / 2;
+    const left = Math.max(MARGIN + halfW, Math.min(window.innerWidth - MARGIN - halfW, pos.left));
+    if (Math.abs(left - pos.left) > 0.5) setPos({ ...pos, left });
+  }, [pos]);
 
   // Wire to editor selection events
   useEffect(() => {
@@ -243,6 +256,12 @@ export default function SelectionToolbar({ editor }: Props) {
       <Btn active={editor.isActive("italic")}    title="Italic (Ctrl+I)"   onClick={() => editor.chain().focus().toggleItalic().run()}><ItalicIcon /></Btn>
       <Btn active={editor.isActive("underline")} title="Underline (Ctrl+U)" onClick={() => editor.chain().focus().toggleUnderline().run()}><UnderlineIcon /></Btn>
       <Btn active={editor.isActive("strike")}    title="Strikethrough"     onClick={() => editor.chain().focus().toggleStrike().run()}><StrikeIcon /></Btn>
+
+      <Sep />
+
+      {/* Size, here as well as in the Formatting bar: a text box on the Mushaf
+          has no Formatting bar, and this was the only way to reach its text. */}
+      <FontSizeControl editor={editor} />
 
       <Sep />
 
