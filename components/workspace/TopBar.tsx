@@ -18,7 +18,7 @@
 
 import Link from "next/link";
 import SurahCrumbMenu from "./SurahCrumbMenu";
-import type { ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement, type PointerEvent as ReactPointerEvent } from "react";
 import type { Chapter } from "@/lib/types";
 import PresenceBar from "./PresenceBar";
 import BookmarkButton from "@/components/BookmarkButton";
@@ -158,9 +158,35 @@ export default function TopBar({
      draw on. The editor keeps its header — text work wants stable chrome. */
   const autoHide = mode === "canvas" || mode === "board";
 
+  /* A finger cannot hover, so on a touch screen the floating switch opens the
+     bar instead: tapping the view you are already on (or the tray around the
+     buttons) slides the whole bar in. Tapping another view still switches.
+     A tap anywhere outside the bar puts it away again. With a mouse, a
+     trackpad or a hovering Pencil, hovering the switch does it (CSS). */
+  const [peek, setPeek] = useState(false);
+  const zoneRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!autoHide) setPeek(false); }, [autoHide]);
+  useEffect(() => {
+    if (!peek) return;
+    const away = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (zoneRef.current?.contains(t)) return;
+      if ((t as Element).closest?.(".mode-float")) return;
+      setPeek(false);
+    };
+    document.addEventListener("pointerdown", away, true);
+    return () => document.removeEventListener("pointerdown", away, true);
+  }, [peek]);
+  const onFloatPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse") return;
+    const btn = (e.target as Element).closest(".mode-btn");
+    if (btn && btn.getAttribute("data-active") !== "true") return;   // another view: switch as before
+    setPeek(true);
+  };
+
   return (
     <>
-    <div className={`topbar-zone${autoHide ? " topbar-zone--float" : ""}`}>
+    <div ref={zoneRef} className={`topbar-zone${autoHide ? " topbar-zone--float" : ""}`} data-peek={autoHide && peek ? "true" : undefined}>
       {/* The strip that stands in for the bar while it is hidden — a few
           pixels of the top edge that stay under the pointer at all times.
           Hovering it (or anything in the bar, once revealed) is what holds
@@ -302,7 +328,7 @@ export default function TopBar({
         switch stays on the board instead, under the bar, so the bar covers it
         when it slides in and the two never show at once. */}
     {autoHide && (
-      <div className="mode-float">
+      <div className="mode-float" onPointerDown={onFloatPointerDown}>
         <ModeSwitch mode={mode} onSetMode={onSetMode} hideBoard={hideBoard} />
       </div>
     )}

@@ -514,12 +514,26 @@ input, textarea { font: inherit; color: inherit; }
               box-shadow .22s var(--ease-soft) .3s;
 }
 .topbar-zone--float:hover .topbar,
-.topbar-zone--float:focus-within .topbar {
+.topbar-zone--float:focus-within .topbar,
+/* On touch, TopBar sets data-peek from a tap on the floating switch. */
+.topbar-zone--float[data-peek="true"] .topbar {
   transform: translateY(0);
   /* Floating over content now, so it needs the depth the border alone gave
      it when it sat in flow. */
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.10);
   transition-delay: 0s;
+}
+/* Hovering the floating Notes | Mushaf | Split | Board switch opens the bar
+   too: the edge strip alone was too hard to find. The bar then covers the
+   switch, so the pointer is over the bar and its own :hover holds it open.
+   Only where something can really hover: iOS leaves a tapped element in
+   :hover, which would hold the bar open after a finger switched views. */
+@media (any-hover: hover) {
+  .topbar-zone--float:has(+ .mode-float:hover) .topbar {
+    transform: translateY(0);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.10);
+    transition-delay: 0s;
+  }
 }
 /* Sized to content, not greedy: the page navigator sits immediately to its
    right, so the crumbs must not grow and push it away. Slack is taken by
