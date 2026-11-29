@@ -321,12 +321,9 @@ export default function TopBar({
 
       {/* ── Actions ── */}
       <div className="topbar-actions">
-        <ModeSwitch mode={mode} onSetMode={onSetMode} hideBoard={hideBoard} />
-
         {/* Formatting toggle — only in editor / split mode */}
         {mode !== "canvas" && mode !== "board" && mode !== "read" && (
           <>
-            <div className="tb-divider" />
             <button
               className="tb-btn"
               data-active={formattingOpen ? "true" : "false"}
@@ -335,10 +332,9 @@ export default function TopBar({
             >
               <FormattingIcon /> {t("topbar.formatting")}
             </button>
+            <div className="tb-divider" />
           </>
         )}
-
-        <div className="tb-divider" />
 
         {/* Tafsīr drawer */}
         <button
@@ -389,6 +385,13 @@ export default function TopBar({
             and appearance now live in dashboard settings. The trailing
             divider went with them so the bar does not end on a separator. */}
       </div>
+
+      {/* The view switch closes the bar, on the far right (the owner's call).
+          Outside .topbar-actions on purpose: when the bar is narrow the
+          actions drop to a row of their own that scrolls sideways, and the
+          switch must not scroll off with them. It stays on the top row. */}
+      <div className="tb-divider tb-divider--switch" />
+      <ModeSwitch mode={mode} onSetMode={onSetMode} hideBoard={hideBoard} />
       </div>
     </div>
 
