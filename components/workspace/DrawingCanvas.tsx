@@ -109,12 +109,11 @@ const TOOL_OPACITY: Record<"pen" | "highlight" | "arrow", number> = {
 const ERASER_RADIUS = 20;
 
 /* A dashed loop, so the lasso does not share the crosshair every drawing tool
-   uses. Drawn explicitly in near-black: the native cursors this app would
-   otherwise fall back to render white on several platforms. */
-const LASSO_CURSOR =
-  "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'>" +
-  "<ellipse cx='10' cy='10' rx='7.6' ry='6.2' fill='none' stroke='%23111' stroke-width='1.6' " +
-  "stroke-dasharray='3 2.6'/></svg>\") 10 10, crosshair";
+   uses. All the canvas cursors are drawn, not native (native ones render
+   white on several platforms), and come from theme tokens in globals.css:
+   near-black on a light sheet, near-white on a dark one. They were hard-coded
+   near-black, which vanished on the dark Mushaf (the owner's report). */
+const LASSO_CURSOR = "var(--cursor-lasso)";
 const SAVE_DEBOUNCE = 1200;
 
 // (normPts / hitTest / drawSmooth / drawArrow / paintStroke now live in lib/ink)
@@ -1837,14 +1836,13 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
         ref={canvasRef}
         className="drawing-canvas-el"
         style={{
-          // Explicit BLACK cursors — native crosshair/cell render white on
-          // several platforms (iPad pointer, Windows "cell").
+          // Drawn cursors from theme tokens (see LASSO_CURSOR).
           cursor: tool === "pen" || tool === "arrow" || tool === "highlight"
-                    ? `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='19' height='19'><g stroke='%23111' stroke-width='1.8' fill='none'><path d='M9.5 1v17M1 9.5h17'/></g></svg>") 9 9, crosshair`
+                    ? "var(--cursor-cross)"
                 : tool === "lasso"  ? LASSO_CURSOR
                 : tool === "eraser" ? "none"   // the ring IS the cursor
                 : tool === "text"
-                    ? `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='17' height='17'><g stroke='%23111' stroke-width='1.4' fill='none'><path d='M5.5 2h6M5.5 15h6M8.5 2v13'/></g></svg>") 8 8, text`
+                    ? "var(--cursor-text)"
                 : "default",
         }}
         onPointerDown={e => {

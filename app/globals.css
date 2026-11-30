@@ -74,6 +74,7 @@
 
   --cursor-cross: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='19' height='19'><g stroke='%23111' stroke-width='1.8' fill='none'><path d='M9.5 1v17M1 9.5h17'/></g></svg>") 9 9, crosshair;
   --cursor-text:  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='17' height='17'><g stroke='%23111' stroke-width='1.4' fill='none'><path d='M5.5 2h6M5.5 15h6M8.5 2v13'/></g></svg>") 8 8, text;
+  --cursor-lasso: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><ellipse cx='10' cy='10' rx='7.6' ry='6.2' fill='none' stroke='%23111' stroke-width='1.6' stroke-dasharray='3 2.6'/></svg>") 10 10, crosshair;
 
   /* Calibri for the interface AND for Arabic typed normally — it covers both
      scripts, so a mixed note does not switch face mid-sentence. Carlito is the
@@ -169,6 +170,7 @@
   --cursor-grabbing: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'><path d='M5.8 10.2V8.4a1.1 1.1 0 0 1 2.2 0 M8 9.6V7.6a1.1 1.1 0 0 1 2.2 0 M10.2 9.6V7.9a1.1 1.1 0 0 1 2.2 0 M12.4 10V8.7a1.1 1.1 0 0 1 2.2 0v3.2c0 3.2-2.1 5.4-5.2 5.4-2.5 0-3.9-1.1-5-3.1l-1.2-2.2c-.5-.9.6-1.8 1.4-1.1l1.2 1.1' fill='none' stroke='%23f4f4f5' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>") 10 10, grabbing;
   --cursor-cross: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='19' height='19'><g stroke='%23f4f4f5' stroke-width='1.8' fill='none'><path d='M9.5 1v17M1 9.5h17'/></g></svg>") 9 9, crosshair;
   --cursor-text:  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='17' height='17'><g stroke='%23f4f4f5' stroke-width='1.4' fill='none'><path d='M5.5 2h6M5.5 15h6M8.5 2v13'/></g></svg>") 8 8, text;
+  --cursor-lasso: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><ellipse cx='10' cy='10' rx='7.6' ry='6.2' fill='none' stroke='%23f4f4f5' stroke-width='1.6' stroke-dasharray='3 2.6'/></svg>") 10 10, crosshair;
 
   /* The reading sheet stays the DARKEST surface — a white Mushaf on a dark
      workspace is backwards at night — but it is no longer pure #000, which was
