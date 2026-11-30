@@ -4,7 +4,7 @@
  * Reading a Library book: one sūrah at a time, the āyāt grouped as the
  * commentary groups them, the commentary once after each group.
  *
- * A book with a recording (al-Muyassar) has a player at the foot. The
+ * A book with a recording (al-Muyassar, al-Mukhtaṣar) has a player at the foot. The
  * recording of a sūrah can be several files; the player treats them as one
  * timeline and runs on into the next sūrah when one ends, like an audiobook.
  * The files stream from archive.org straight to the browser.
@@ -508,7 +508,7 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
           <div className="lr-caption-ar" lang="ar" dir="rtl">{caption.ar}</div>
           <div className="lr-caption-en">{caption.en}</div>
           <div className="lr-caption-src">
-            {caption.kind === "ayah" ? `${caption.ref} · Saheeh International` : "Machine translation of al-Muyassar"}
+            {caption.kind === "ayah" ? `${caption.ref} · Saheeh International` : `Machine translation of ${book.title}`}
           </div>
         </div>
       )}

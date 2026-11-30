@@ -15,7 +15,7 @@ export default function LibraryClient({ user, streak }: { user: SidebarUser | nu
       <main className="lib">
         <header className="lib-head">
           <h1>Library.</h1>
-          <p>Whole books of tafsīr, sūrah by sūrah. al-Muyassar is read aloud, and the āyah being explained follows along.</p>
+          <p>Whole books of tafsīr, sūrah by sūrah. al-Muyassar and al-Mukhtaṣar are read aloud, and the āyah being explained follows along.</p>
         </header>
         <LibraryShelf onOpen={(id, place) => pushWithSplash(router, `/library/${id}${place ? `?s=${place.surah}` : ""}`)} />
       </main>

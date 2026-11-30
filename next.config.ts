@@ -78,7 +78,7 @@ const nextConfig: NextConfig = {
          is covered by the 'unsafe-eval' above. */
       "connect-src 'self' https://api.quran.com https://*.workers.dev https://*.partykit.dev wss://*.partykit.dev ws://localhost:1999 https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn.jsdelivr.net",
       /* The /qiraat cards play each reader's recitation from Quranpedia. */
-      "media-src 'self' blob: https://files.quranpedia.net https://archive.org https://*.archive.org",
+      "media-src 'self' blob: https://files.quranpedia.net https://archive.org https://*.archive.org https://read.tafsir.one",
       "worker-src 'self' blob:",
       "frame-src 'self'",
       "object-src 'none'",

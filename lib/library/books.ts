@@ -8,6 +8,7 @@
  */
 
 import { MUYASSAR_AUDIO, MUYASSAR_SOURCE, type AudioPart } from "./muyassar-audio";
+import { MUKHTASAR_AUDIO, MUKHTASAR_SOURCE } from "./mukhtasar-audio";
 
 export interface Book {
   id:       string;
@@ -66,6 +67,12 @@ export const BOOKS: Book[] = [
     author: "Markaz Tafsīr",
     blurb: "A concise modern commentary, with the benefits of each page drawn out.",
     tone: "oklch(0.35 0.08 20)",
+    audio: {
+      parts: MUKHTASAR_AUDIO,
+      reader: "Recorded by Markaz Tafsīr (the Tafsir Center for Quranic Studies)",
+      source: MUKHTASAR_SOURCE,
+      licence: "Used with permission",
+    },
   },
   {
     id: "jalalayn",
