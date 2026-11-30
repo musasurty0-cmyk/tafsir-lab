@@ -52,12 +52,38 @@ function step(key: string, dir: 1 | -1): string | null {
 
 const narratorLine = (c: QiraatCard) => c.narrators.map((n) => n.en).join(" and ");
 
+/* The āyah the writing is about at `pos`: the last āyah, tafsīr or qirāʾāt
+   block before it. A run ("78:19-20") counts as its first āyah. */
+const KEYED = new Set(["ayahBlock", "tafsirBlock", "qiraatBlock"]);
+function verseKeyBefore(editor: Editor | null, pos: number): string | null {
+  if (!editor || editor.isDestroyed) return null;
+  let found: string | null = null;
+  editor.state.doc.nodesBetween(0, Math.min(pos, editor.state.doc.content.size), (node) => {
+    if (!KEYED.has(node.type.name)) return;
+    const m = String(node.attrs.verseKey ?? "").match(/(\d{1,3})\s*:\s*(\d{1,3})/);
+    const k = m && validKey(`${m[1]}:${m[2]}`);
+    if (k) found = k;
+    return false;
+  });
+  return found;
+}
+
+/**
+ * Which āyah the cards open on: the one typed after /qiraat; else the āyah
+ * being written about (the nearest block before the cursor); else the
+ * surface's own (`defaultKey`: the āyah a Mushaf box is anchored to, or the
+ * first āyah of the page). It used to skip straight to the page's first āyah,
+ * so /qiraat inside 78:19's notes opened on 78:1.
+ */
 export function useQiraatPicker({ editor, defaultKey }: { editor: Editor | null; defaultKey: () => string }) {
   const [open, setOpen] = useState<{ range: Range; verseKey: string } | null>(null);
 
   const openQiraat = useCallback((range: Range, verseKey?: string | null) => {
-    setOpen({ range, verseKey: (verseKey && validKey(verseKey)) || validKey(defaultKey()) || "1:1" });
-  }, [defaultKey]);
+    setOpen({
+      range,
+      verseKey: (verseKey && validKey(verseKey)) || verseKeyBefore(editor, range.from) || validKey(defaultKey()) || "1:1",
+    });
+  }, [defaultKey, editor]);
 
   /* The typed "/qiraat …", if it is still where it was. Someone else editing
      the same page while the cards were open can have moved it, and deleting a

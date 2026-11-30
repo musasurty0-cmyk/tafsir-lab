@@ -700,12 +700,16 @@ function RichBody({
      a version that inserted a node its own schema could not hold. */
   const { openLink, linkUI } = useConnectionLink({ editor, workspaceId, currentSurah: studySurah });
 
-  /* /qiraat with no āyah typed opens on the first āyah of this page in the
-     sūrah being studied; the cards' own arrows move from there. */
+  /* /qiraat with no āyah typed (and no āyah block before the cursor) opens on
+     the āyah this box belongs to, when it was written in a word or āyah
+     layer, else the first āyah of this page in the sūrah being studied. */
   const qiraatDefault = useCallback(() => {
+    if ((note.anchorType === "ayah" || note.anchorType === "word") && note.surahNumber && note.ayahNumber) {
+      return `${note.surahNumber}:${note.ayahNumber}`;
+    }
     const here = pageVerses.map((v) => v.verse_key).find((k) => Number(k.split(":")[0]) === studySurah);
     return here ?? `${studySurah}:1`;
-  }, [pageVerses, studySurah]);
+  }, [note.anchorType, note.surahNumber, note.ayahNumber, pageVerses, studySurah]);
   const { openQiraat, qiraatUI } = useQiraatPicker({ editor, defaultKey: qiraatDefault });
 
   /* Unmount FLUSHES rather than discarding. This cleanup used to be a bare

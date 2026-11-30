@@ -111,6 +111,58 @@ function findRun(base: string[], run: string[]): number {
   return -1;
 }
 
+/* Letter names as the descriptions write them («التاء»), to the letter. */
+const LETTERS: Record<string, string> = {
+  "الباء": "ب", "التاء": "ت", "الثاء": "ث", "الجيم": "ج", "الحاء": "ح", "الخاء": "خ", "الدال": "د",
+  "الذال": "ذ", "الراء": "ر", "الزاي": "ز", "السين": "س", "الشين": "ش", "الصاد": "ص", "الضاد": "ض",
+  "الطاء": "ط", "الظاء": "ظ", "العين": "ع", "الغين": "غ", "الفاء": "ف", "القاف": "ق", "الكاف": "ك",
+  "اللام": "ل", "الميم": "م", "النون": "ن", "الهاء": "ه", "الواو": "و", "الياء": "ي",
+};
+const ORDINALS: Record<string, number> = { "الأولى": 1, "الثانية": 2, "الثالثة": 3 };
+const SHADDA = "ّ";
+
+/** «تشديد التاء الأولى» / «تخفيف الياء»: [shadda wanted, letter, which occurrence]. */
+function shaddaSpecs(note: string | null): { on: boolean; letter: string; nth: number }[] {
+  if (!note) return [];
+  const out: { on: boolean; letter: string; nth: number }[] = [];
+  const re = /(تشديد|تخفيف)\s+(ال[ء-ي]+)(?:\s+(الأولى|الثانية|الثالثة))?/g;
+  for (let m; (m = re.exec(note)); ) {
+    const letter = LETTERS[m[2]];
+    if (letter) out.push({ on: m[1] === "تشديد", letter, nth: m[3] ? ORDINALS[m[3]] : 1 });
+  }
+  return out;
+}
+
+/**
+ * The run's words with the shadda this reading's description asks for, where
+ * it differs from Ḥafṣ's on the same letter; null when the description names
+ * no such difference (a ghunnah, an idghām, a vowel: those stay a note).
+ */
+function shaddaWords(words: string[], note: string | null, hafsNote: string | null): string[] | null {
+  const hafs = shaddaSpecs(hafsNote);
+  const wanted = shaddaSpecs(note).filter((s) =>
+    hafs.some((h) => h.letter === s.letter && h.nth === s.nth && h.on !== s.on));
+  if (!wanted.length) return null;
+  const out = [...words];
+  let changed = false;
+  for (const s of wanted) {
+    let seen = 0;
+    outer: for (let w = 0; w < out.length; w++) {
+      const chars = [...out[w]];
+      for (let i = 0; i < chars.length; i++) {
+        if (chars[i] !== s.letter || ++seen !== s.nth) continue;
+        const has = chars[i + 1] === SHADDA;
+        if (s.on && !has) chars.splice(i + 1, 0, SHADDA);
+        else if (!s.on && has) chars.splice(i + 1, 1);
+        else break outer;
+        out[w] = chars.join(""); changed = true;
+        break outer;
+      }
+    }
+  }
+  return changed ? out : null;
+}
+
 interface Entry { at: number; len: number; skip: number; readings: { words: string[] | null; note: string | null; who: Set<string>; audio: Map<string, string | null> }[] }
 
 /**
@@ -129,14 +181,23 @@ export function buildCards(verseKey: string, base: BaseWord[], words: UpWord[], 
     const all = tokens(String(up.ayah_word ?? ""));
     if (!all.length || !Array.isArray(up.qiraat)) return;
     // From the āyah before, only the words that are in this one.
-    let skip = 0;
+    let skip = 0, keep = all.length, at = 0;
     if (crossing) {
       skip = all.findIndex((t) => alike(t, bare[0] ?? "") >= 0.75);
       if (skip <= 0) return;
+    } else {
+      at = findRun(bare, all);
+      /* Upstream also files a difference that spans the break under the LATER
+         āyah: 78:19's «وَفُتِحَتِ» is entered as «أَفْوَاجاً وَفُتِحَتِ», with
+         78:18's last word in front. Such a run starts this āyah; one that runs
+         on into the next āyah ends it. */
+      for (let s = 1; at < 0 && s < all.length; s++) if (findRun(bare, all.slice(s)) === 0) { skip = s; at = 0; }
+      for (let e = all.length - 1; at < 0 && e > 0; e--) {
+        if (findRun(bare, all.slice(0, e)) === bare.length - e) { keep = e; at = bare.length - e; }
+      }
+      if (at < 0) return;
     }
-    const run = all.slice(skip);
-    const at = crossing ? 0 : findRun(bare, run);
-    if (at < 0) return;
+    const run = all.slice(skip, keep);
     const readings: Entry["readings"] = [];
     for (const r of up.qiraat) {
       const text = String(r.qiraa_text ?? "").slice(0, 300);
@@ -148,7 +209,7 @@ export function buildCards(verseKey: string, base: BaseWord[], words: UpWord[], 
         who.add(k);
         audio.set(k, safeAudio(w.audio));
       }
-      readings.push({ words: p.words ? p.words.slice(skip) : null, note: p.note, who, audio });
+      readings.push({ words: p.words ? p.words.slice(skip, keep) : null, note: p.note, who, audio });
     }
     if (readings.length > 1) entries.push({ at, len: run.length, skip, readings });
   };
@@ -187,7 +248,16 @@ export function buildCards(verseKey: string, base: BaseWord[], words: UpWord[], 
         if (!changed) segs[e.at + e.len - 1].diff = true;
         if (r.note) segs[e.at + e.len - 1].note = r.note;
       } else {
-        for (let k = 0; k < e.len && segs[e.at + k]; k++) segs[e.at + k].diff = true;
+        /* A description, not the words. Where it names a shadda added or
+           taken away on a letter («تشديد التاء الأولى» against Ḥafṣ's «تخفيف
+           التاء الأولى»), the word is written that way and only it is marked;
+           otherwise every word of the run is marked and the note says how. */
+        const written = shaddaWords(base.slice(e.at, e.at + e.len).map((w) => w.text), r.note, hafs >= 0 ? e.readings[hafs].note : null);
+        if (written) {
+          written.forEach((w, k) => { if (w !== base[e.at + k].text) { segs[e.at + k].text = w; segs[e.at + k].diff = true; } });
+        } else {
+          for (let k = 0; k < e.len && segs[e.at + k]; k++) segs[e.at + k].diff = true;
+        }
         segs[e.at + e.len - 1].note = r.note ?? (r.words ? r.words.join(" ") : "");
       }
     });
