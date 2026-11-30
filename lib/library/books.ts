@@ -18,8 +18,10 @@ export interface Book {
   author:   string;
   /** One line on what kind of book it is. */
   blurb:    string;
-  /** Cover ground, a deep tone of its own (the covers are drawn, not scanned). */
+  /** Cover ground for the drawn cover, used when there is no `cover` image. */
   tone:     string;
+  /** The printed edition's cover, under public/library/covers/ (when we have one). */
+  cover?:   string;
   audio?: {
     parts:  Record<number, AudioPart[]>;
     reader: string;

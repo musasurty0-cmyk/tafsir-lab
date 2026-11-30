@@ -20,13 +20,13 @@
  * "tl:embed-tafsir" event the page editor answers.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Plus, Check, RotateCcw, RotateCw, Search, X,
 } from "lucide-react";
 import { bookById } from "@/lib/library/books";
 import { readPlace, writePlace } from "@/lib/library/place";
-import type { LibrarySurah } from "@/lib/library/text";
+import type { LibraryGroup, LibrarySurah } from "@/lib/library/text";
 import { PARTYKIT_HOST } from "@/lib/collab/config";
 
 export interface ChapterLite { id: number; name: string; arabic: string; meaning: string; ayat: number }
@@ -286,6 +286,16 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
     window.setTimeout(() => setEmbedded((e) => (e === i ? null : e)), 2200);
   };
 
+  /* Each passage re-renders only when something about IT changes. The audio
+     clock ticks about four times a second; re-rendering every passage of
+     al-Baqarah on each tick is what made scrolling stutter while listening. */
+  const starts = useMemo(() => data?.groups.map((g) => startOf(g.from)) ?? [], [data, startOf]);
+  const seekRef = useRef(seek);
+  const embedRef = useRef(embedGroup);
+  useEffect(() => { seekRef.current = seek; embedRef.current = embedGroup; });
+  const onSeekStable  = useCallback((t: number) => seekRef.current(t, true), []);
+  const onEmbedStable = useCallback((i: number) => embedRef.current(i), []);
+
   const prevSurah = surah > 1 ? chapters.find((c) => c.id === surah - 1) : null;
   const nextSurah = surah < 114 ? chapters.find((c) => c.id === surah + 1) : null;
 
@@ -294,11 +304,13 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
       <header className="lr-bar">
         <button type="button" className="lr-back" onClick={onBack}><ChevronLeft size={18} strokeWidth={2.2} aria-hidden /> {backLabel}</button>
         <div className="lr-book">{book.title}</div>
-        <button type="button" className="lr-surah-btn" onClick={() => setPicker(true)} aria-haspopup="dialog">
-          <span>{chapter ? `${surah}. ${chapter.name}` : `Sūrah ${surah}`}</span>
-          <ChevronDown size={16} strokeWidth={2.2} aria-hidden />
-        </button>
-        {actions}
+        <div className="lr-bar-end">
+          <button type="button" className="lr-surah-btn" onClick={() => setPicker(true)} aria-haspopup="dialog">
+            <span>{chapter ? `${surah}. ${chapter.name}` : `Sūrah ${surah}`}</span>
+            <ChevronDown size={16} strokeWidth={2.2} aria-hidden />
+          </button>
+          {actions}
+        </div>
       </header>
 
       <div
@@ -326,46 +338,21 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
             </div>
           )}
 
-          {data?.groups.map((g, i) => {
-            const t = startOf(g.from);
-            const playable = t !== null;
-            return (
-              <section
-                key={g.from}
-                className="lr-group"
-                data-group={i}
-                data-active={i === activeGroup ? "true" : "false"}
-                data-playable={playable ? "true" : "false"}
-                onClick={(e) => {
-                  if (!playable || (window.getSelection()?.toString() ?? "")) return;
-                  if ((e.target as HTMLElement).closest("a, button")) return;
-                  seek(t!, true);
-                }}
-              >
-                <div className="lr-ayat" lang="ar" dir="rtl">
-                  {Array.from({ length: g.to - g.from + 1 }, (_, k) => g.from + k).map((a) => (
-                    <span key={a} className="lr-ayah">{data.ayat[a]} </span>
-                  ))}
-                </div>
-                <div className="lr-ref-row">
-                  {embed && g.paras.length > 0 && (
-                    <button type="button" className="lr-embed" data-done={embedded === i ? "true" : "false"}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={(e) => { e.stopPropagation(); embedGroup(i); }}
-                      title="Embed this passage in your note (or just the part you have highlighted)">
-                      {embedded === i ? <><Check size={14} strokeWidth={2.4} aria-hidden /> Added to your note</> : <><Plus size={14} strokeWidth={2.4} aria-hidden /> Embed</>}
-                    </button>
-                  )}
-                  <div className="lr-ref">{g.from === g.to ? `${surah}:${g.from}` : `${surah}:${g.from}–${g.to}`}</div>
-                </div>
-                {g.paras.length > 0 && (
-                  <div className="lr-comm" lang="ar" dir="rtl">
-                    {g.paras.map((p, k) => <p key={k}>{p}</p>)}
-                  </div>
-                )}
-              </section>
-            );
-          })}
+          {data?.groups.map((g, i) => (
+            <Passage
+              key={g.from}
+              g={g}
+              i={i}
+              surah={surah}
+              ayat={data.ayat}
+              active={i === activeGroup}
+              start={starts[i] ?? null}
+              embed={embed}
+              done={embedded === i}
+              onSeek={onSeekStable}
+              onEmbed={onEmbedStable}
+            />
+          ))}
 
           {data && (
             <nav className="lr-turn">
@@ -493,3 +480,46 @@ function SurahPicker({ chapters, current, onPick, onClose, hasAudio, audioBook }
     </div>
   );
 }
+
+/** One passage: its āyāt, its reference (and Embed), its commentary. */
+const Passage = memo(function Passage({ g, i, surah, ayat, active, start, embed, done, onSeek, onEmbed }: {
+  g: LibraryGroup; i: number; surah: number; ayat: string[]; active: boolean; start: number | null;
+  embed: boolean; done: boolean; onSeek: (t: number) => void; onEmbed: (i: number) => void;
+}) {
+  const playable = start !== null;
+  return (
+    <section
+      className="lr-group"
+      data-group={i}
+      data-active={active ? "true" : "false"}
+      data-playable={playable ? "true" : "false"}
+      onClick={(e) => {
+        if (!playable || (window.getSelection()?.toString() ?? "")) return;
+        if ((e.target as HTMLElement).closest("a, button")) return;
+        onSeek(start!);
+      }}
+    >
+      <div className="lr-ayat" lang="ar" dir="rtl">
+        {Array.from({ length: g.to - g.from + 1 }, (_, k) => g.from + k).map((a) => (
+          <span key={a} className="lr-ayah">{ayat[a]} </span>
+        ))}
+      </div>
+      <div className="lr-ref-row">
+        {embed && g.paras.length > 0 && (
+          <button type="button" className="lr-embed" data-done={done ? "true" : "false"}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => { e.stopPropagation(); onEmbed(i); }}
+            title="Embed this passage in your note (or just the part you have highlighted)">
+            {done ? <><Check size={14} strokeWidth={2.4} aria-hidden /> Added to your note</> : <><Plus size={14} strokeWidth={2.4} aria-hidden /> Embed</>}
+          </button>
+        )}
+        <div className="lr-ref">{g.from === g.to ? `${surah}:${g.from}` : `${surah}:${g.from}–${g.to}`}</div>
+      </div>
+      {g.paras.length > 0 && (
+        <div className="lr-comm" lang="ar" dir="rtl">
+          {g.paras.map((p, k) => <p key={k}>{p}</p>)}
+        </div>
+      )}
+    </section>
+  );
+});

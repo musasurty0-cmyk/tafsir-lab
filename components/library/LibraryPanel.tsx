@@ -108,8 +108,10 @@ export default function LibraryPanel({ surah, onClose }: { surah: number; onClos
             {actions}
           </header>
           <div className="libp-scroll">
-            <p className="libp-intro">Whole books of tafsīr. al-Muyassar is read aloud. Embed any passage in your note.</p>
-            <LibraryShelf onOpen={(id) => open(id)} />
+            <div className="libp-centre">
+              <p className="libp-intro">Whole books of tafsīr. al-Muyassar is read aloud. Embed any passage in your note.</p>
+              <LibraryShelf onOpen={(id) => open(id)} />
+            </div>
           </div>
         </div>
       )}

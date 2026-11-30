@@ -27,10 +27,15 @@ export default function LibraryShelf({ onOpen }: { onOpen: (bookId: string, plac
         const place = places[b.id] ?? null;
         return (
           <button key={b.id} type="button" className="lib-book" onClick={() => onOpen(b.id, place)}>
-            <div className="lib-cover" style={{ ["--tone" as string]: b.tone }}>
-              <span className="lib-cover-ar" lang="ar">{b.arabic}</span>
-              <span className="lib-cover-by">{b.author}</span>
-            </div>
+            {b.cover ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="lib-cover lib-cover--img" src={b.cover} alt={`${b.title}, cover`} draggable={false} />
+            ) : (
+              <div className="lib-cover" style={{ ["--tone" as string]: b.tone }}>
+                <span className="lib-cover-ar" lang="ar">{b.arabic}</span>
+                <span className="lib-cover-by">{b.author}</span>
+              </div>
+            )}
             <div className="lib-meta">
               <div className="lib-title">{b.title}</div>
               <div className="lib-blurb">{b.blurb}</div>
