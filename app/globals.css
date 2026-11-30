@@ -17190,3 +17190,36 @@ body {
   .libp-bar { padding-left: 16px; }
   .libp-scroll { padding: 4px 16px 32px; }
 }
+
+/* Subtitles above the player: the line being read in Arabic, its English
+   beneath, and where the English comes from. A solid tile, no outline. */
+.lr-caption {
+  position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); z-index: 3;
+  width: min(760px, calc(100% - 24px));
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 16px 20px 12px; border-radius: 20px;
+  background: var(--bg-elev); box-shadow: var(--shadow-lg);
+  animation: lr-cap-in 260ms var(--ease-flow);
+}
+@keyframes lr-cap-in { from { opacity: 0; transform: translateX(-50%) translateY(6px); } }
+.lr-caption-ar { font: 400 22px/1.9 var(--font-arabic); color: var(--ink); text-align: right; }
+.lr-caption[data-kind="ayah"] .lr-caption-ar { font-family: var(--font-uthmanic); font-size: 25px; }
+.lr-caption-en { font: 400 17px/1.5 var(--font-sans); color: var(--ink); text-wrap: pretty; }
+.lr-caption-src { font: 500 12px/1.2 var(--font-sans); color: var(--ink-4); }
+.lr[data-captions="true"] .lr-page { padding-bottom: 360px; }
+.lr-cc {
+  display: grid; place-items: center; width: 40px; height: 36px; border: 0; border-radius: 999px; cursor: pointer;
+  background: none; color: var(--ink-3); transition: background var(--dur-mid), color var(--dur-mid);
+}
+.lr-cc:hover { background: var(--hover); color: var(--ink); }
+.lr-cc[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.lr-player { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+@container reader (max-width: 600px) {
+  .lr-caption { bottom: 144px; padding: 12px 14px 10px; }
+  .lr-caption-ar { font-size: 19px; }
+  .lr-caption[data-kind="ayah"] .lr-caption-ar { font-size: 21px; }
+  .lr-caption-en { font-size: 15px; }
+  .lr-player { grid-template-columns: 1fr auto auto; grid-template-areas: "track track track" "controls cc rate"; }
+  .lr-cc { grid-area: cc; }
+}
+@media (pointer: coarse) { .lr-cc { width: 44px; height: 44px; } }

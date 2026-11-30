@@ -22,7 +22,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Plus, Check, RotateCcw, RotateCw, Search, X,
+  ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Plus, Check, RotateCcw, RotateCw, Search, X, Captions,
 } from "lucide-react";
 import { bookById } from "@/lib/library/books";
 import { readPlace, writePlace } from "@/lib/library/place";
@@ -38,20 +38,25 @@ export function loadChapters(): Promise<ChapterLite[]> {
   return chaptersCache;
 }
 
-/** Which sūrahs of a book have follow-along timings yet (one small file per book). */
-const timedCache = new Map<string, Promise<Set<number>>>();
-function timedSurahs(book: string): Promise<Set<number>> {
-  let p = timedCache.get(book);
+/** Which sūrahs of a book have timings (or subtitles) yet: one small index file per book and kind. */
+const indexCache = new Map<string, Promise<Set<number>>>();
+function readySurahs(book: string, kind: "times" | "captions"): Promise<Set<number>> {
+  const k = `${book}/${kind}`;
+  let p = indexCache.get(k);
   if (!p) {
-    // The index grows as sūrahs are timed: ask past the day-long browser cache every ten minutes.
-    p = fetch(`${timesUrl(book, "index")}?t=${Math.floor(Date.now() / 600_000)}`)
+    // The index grows as sūrahs are done: ask past the day-long browser cache every ten minutes.
+    p = fetch(`${mediaUrl(book, kind, "index")}?t=${Math.floor(Date.now() / 600_000)}`)
       .then((r) => (r.ok ? r.json() : { surahs: [] }))
       .then((j: { surahs?: number[] }) => new Set(j.surahs ?? []))
       .catch(() => new Set<number>());
-    timedCache.set(book, p);
+    indexCache.set(k, p);
   }
   return p;
 }
+const timedSurahs = (book: string) => readySurahs(book, "times");
+
+/** Subtitles of a sūrah: the commentary line by line ([part, start, end, Arabic, English]) and the āyāt in English. */
+interface Subtitles { v: 1; lines: [number, number, number, string, string][]; ayahEn: (string | null)[] }
 
 /** Per-sūrah timings: for each āyah, the [part, second] its reading starts at. */
 interface Times { v: 1; ayah: (readonly [number, number] | null)[] }
@@ -62,11 +67,12 @@ const fmt = (s: number) => {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = Math.floor(s % 60);
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
 };
-function timesUrl(book: string, surah: number | "index") {
+function mediaUrl(book: string, kind: "times" | "captions", surah: number | "index") {
   const local = /^(localhost|127\.0\.0\.1)(:|$)/.test(PARTYKIT_HOST);
   const name = surah === "index" ? "index" : String(surah).padStart(3, "0");
-  return `${local ? "http" : "https"}://${PARTYKIT_HOST}/media/library/${book}/times/${name}.json`;
+  return `${local ? "http" : "https"}://${PARTYKIT_HOST}/media/library/${book}/${kind}/${name}.json`;
 }
+const timesUrl = (book: string, surah: number | "index") => mediaUrl(book, "times", surah);
 
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -162,6 +168,20 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
     return () => { live = false; };
   }, [book, bookId, surah, parts.length]);
 
+  const [subs, setSubs] = useState<Subtitles | null>(null);
+  const [capsOn, setCapsOn] = useState(true);
+  useEffect(() => { try { setCapsOn(localStorage.getItem("tl-library-captions") !== "off"); } catch { /* default on */ } }, []);
+  useEffect(() => {
+    let live = true;
+    setSubs(null);
+    if (!book.audio || !parts.length) return;
+    readySurahs(bookId, "captions")
+      .then((done) => (done.has(surah) ? fetch(mediaUrl(bookId, "captions", surah)).then((r) => (r.ok ? r.json() : null)) : null))
+      .then((c: Subtitles | null) => { if (live && c && Array.isArray(c.lines)) setSubs(c); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [book, bookId, surah, parts.length]);
+
   const startOf = useCallback((ayah: number): number | null => {
     const at = times?.ayah[ayah];
     return at ? (offsets[at[0]] ?? 0) + at[1] : null;
@@ -225,6 +245,28 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
     return best;
   }, [times, now, startOf]);
   const activeGroup = data && activeAyah ? data.groups.findIndex((g) => activeAyah >= g.from && activeAyah <= g.to) : -1;
+
+  /* The subtitle: the commentary line being read, or, while the āyah itself
+     is recited (no commentary line yet), the āyah with its English. */
+  const lineStarts = useMemo(() => subs?.lines.map((l) => (offsets[l[0]] ?? 0) + l[1]) ?? [], [subs, offsets]);
+  const caption = useMemo(() => {
+    if (!subs || !capsOn || now <= 0.5) return null;
+    let i = -1;
+    for (let k = 0; k < lineStarts.length && lineStarts[k] <= now; k++) i = k;
+    if (i >= 0) {
+      const l = subs.lines[i];
+      const end = (offsets[l[0]] ?? 0) + l[2];
+      const nextAyahStart = activeAyah ? startOf(activeAyah) : null;
+      // Still this line, and not already into the next āyah's recitation.
+      if (now <= end + 1.2 && !(nextAyahStart !== null && nextAyahStart > lineStarts[i])) {
+        return { key: `l${i}`, ar: l[3], en: l[4], kind: "commentary" as const };
+      }
+    }
+    if (activeAyah && data?.ayat[activeAyah] && subs.ayahEn[activeAyah]) {
+      return { key: `a${activeAyah}`, ar: data.ayat[activeAyah], en: subs.ayahEn[activeAyah]!, kind: "ayah" as const, ref: `${surah}:${activeAyah}` };
+    }
+    return null;
+  }, [subs, capsOn, now, lineStarts, offsets, activeAyah, startOf, data, surah]);
 
   // Keep it in view, unless the reader has just scrolled away themselves.
   const touchedAt = useRef(0);
@@ -301,7 +343,7 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
   const nextSurah = surah < 114 ? chapters.find((c) => c.id === surah + 1) : null;
 
   return (
-    <div className="lr" data-has-player={parts.length ? "true" : "false"}>
+    <div className="lr" data-has-player={parts.length ? "true" : "false"} data-captions={caption ? "true" : "false"}>
       <header className="lr-bar">
         <button type="button" className="lr-back" onClick={onBack}><ChevronLeft size={18} strokeWidth={2.2} aria-hidden /> {backLabel}</button>
         <div className="lr-book">{book.title}</div>
@@ -373,6 +415,16 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
         </article>
       </div>
 
+      {caption && parts.length > 0 && (
+        <div className="lr-caption" key={caption.key} data-kind={caption.kind} aria-live="polite">
+          <div className="lr-caption-ar" lang="ar" dir="rtl">{caption.ar}</div>
+          <div className="lr-caption-en">{caption.en}</div>
+          <div className="lr-caption-src">
+            {caption.kind === "ayah" ? `${caption.ref} · Saheeh International` : "Machine translation of al-Muyassar"}
+          </div>
+        </div>
+      )}
+
       {book.audio && parts.length === 0 && (
         <div className="lr-player lr-player--none">No recording of this sūrah was published.</div>
       )}
@@ -403,7 +455,7 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
           <div className="lr-track">
             <div className="lr-now">
               <span className="lr-now-what">{activeAyah ? `${surah}:${activeAyah}` : chapter?.name}</span>
-              <span className="lr-now-follow">{times ? "Following along" : "Follow-along for this sūrah is on its way"}</span>
+              <span className="lr-now-follow">{times ? (subs ? "Following along, with English" : "Following along") : "Follow-along for this sūrah is on its way"}</span>
             </div>
             <input
               className="lr-scrub"
@@ -415,6 +467,18 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
             />
             <div className="lr-times"><span>{fmt(now)}</span><span>-{fmt(total - now)}</span></div>
           </div>
+          {subs && (
+            <button
+              type="button" className="lr-cc" aria-pressed={capsOn}
+              onClick={() => {
+                const on = !capsOn; setCapsOn(on);
+                try { localStorage.setItem("tl-library-captions", on ? "on" : "off"); } catch { /* none */ }
+              }}
+              aria-label={capsOn ? "Hide English subtitles" : "Show English subtitles"} title={capsOn ? "Hide English subtitles" : "Show English subtitles"}
+            >
+              <Captions size={18} strokeWidth={2} aria-hidden />
+            </button>
+          )}
           <button
             type="button" className="lr-rate"
             onClick={() => {
