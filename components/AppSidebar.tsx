@@ -36,7 +36,9 @@ interface Item {
 }
 
 /* What you do (Home), who you do it with (Friends), how it is going
-   (Analytics, Leaderboard). Settings is your account row at the foot. */
+   (Analytics, Leaderboard). Settings is your account row at the foot.
+   (The Library is experimental: it opens from a study page's top bar, and
+   /library exists on its own, but it is not a place here yet.) */
 const PLACES: Item[] = [
   { href: "/home",        label: "Home",        Icon: Home },
   { href: "/friends",     label: "Friends",     Icon: Users },

@@ -38,12 +38,16 @@ import ModeBPage, { type PageUserPrefsData, type BoardsInfo } from "./ModeBPage"
 import WhiteboardPage from "./WhiteboardPage";
 import { EditorContextProvider } from "./editor/EditorContext";
 import TafsirDrawer from "./TafsirDrawer";
+import dynamic from "next/dynamic";
 import TweaksPanel, { type TweaksState, TWEAKS_DEFAULTS } from "./TweaksPanel";
 import TourBubble  from "@/components/TourBubble";
 import { useRoom } from "@/lib/collab/useRoom";
 import { usePresence } from "@/lib/collab/usePresence";
 import { pageToMarkdown, downloadMarkdown } from "@/lib/export-markdown";
 import { DEFAULT_PEN_COLOR } from "./CanvasToolRail";
+
+/* The Library panel (experimental) loads only when it is first opened. */
+const LibraryPanel = dynamic(() => import("@/components/library/LibraryPanel"), { ssr: false });
 
 // ── Shared types ──────────────────────────────────────────────────────────
 
@@ -196,6 +200,7 @@ export default function WorkspacePageView({
 
   // ── Tafsir drawer ─────────────────────────────────────────────────────
   const [tafsirOpen, setTafsirOpen]         = useState(false);
+  const [libraryOpen, setLibraryOpen]       = useState(false);
   const [tafsirVerseKey, setTafsirVerseKey] = useState<string | null>(null);
 
   // ── Notes — single source of truth for both panes ─────────────────────
@@ -809,6 +814,8 @@ export default function WorkspacePageView({
             }
             setTafsirOpen((o) => !o);
           }}
+          libraryOpen={libraryOpen}
+          onToggleLibrary={() => setLibraryOpen((o) => !o)}
           formattingOpen={formattingOpen}
           onToggleFormatting={handleToggleFormatting}
           presenceOthers={presenceOthers}
@@ -870,6 +877,8 @@ export default function WorkspacePageView({
               onClose={() => setAiOpen(false)}
             />
           )}
+
+          {libraryOpen && <LibraryPanel surah={surahNumber} onClose={() => setLibraryOpen(false)} />}
 
           {/* Tafsir drawer — available in all modes */}
           <TafsirDrawer

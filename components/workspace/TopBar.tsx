@@ -16,6 +16,7 @@
  * View switch: Notes | Mushaf | Split | Board (ModeSwitch, below).
  */
 
+import { FlaskConical } from "lucide-react";
 import Link from "next/link";
 import SurahCrumbMenu from "./SurahCrumbMenu";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
@@ -111,6 +112,9 @@ interface Props {
   progressLoading?:   boolean;
   tafsirOpen:         boolean;
   onToggleTafsir:     () => void;
+  /** The Library panel (experimental): whole tafsīr books, some read aloud. */
+  libraryOpen?:       boolean;
+  onToggleLibrary?:   () => void;
   formattingOpen:     boolean;
   onToggleFormatting: () => void;
   /** Live collaborators — provided by WorkspacePageView via usePresence */
@@ -145,6 +149,8 @@ export default function TopBar({
   onSetMode,
   progressLoading,
   tafsirOpen,
+  libraryOpen,
+  onToggleLibrary,
   onToggleTafsir,
   formattingOpen,
   onToggleFormatting,
@@ -345,6 +351,19 @@ export default function TopBar({
         >
           <BookOpenIcon /> {t("topbar.tafsir")}
         </button>
+
+        {/* Library (experimental): whole books of tafsīr, al-Muyassar read aloud. */}
+        {onToggleLibrary && (
+          <button
+            className="tb-btn"
+            data-active={libraryOpen ? "true" : "false"}
+            onClick={onToggleLibrary}
+            title="Library (experimental): whole tafsīr books, read aloud"
+            aria-label="Library"
+          >
+            <FlaskConical size={16} strokeWidth={1.9} aria-hidden /> Library
+          </button>
+        )}
 
         {onToggleAi && (
           <button

@@ -439,9 +439,11 @@ async function serveMedia(req: Request, env: RoomEnv, name: string): Promise<Res
     "Access-Control-Allow-Origin": "*",
     "X-Content-Type-Options": "nosniff",
   });
+  // A miss says so to any origin too: without the header the browser reports a CORS failure, not a 404.
+  const missing = () => new Response("Not found", { status: 404, headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=300" } });
   if (req.method === "HEAD") {
     const head = await env.FILES.head(key);
-    if (!head) return new Response(null, { status: 404 });
+    if (!head) return missing();
     head.writeHttpMetadata(headers);
     headers.set("ETag", head.httpEtag);
     headers.set("Content-Length", String(head.size));
@@ -449,7 +451,7 @@ async function serveMedia(req: Request, env: RoomEnv, name: string): Promise<Res
   }
   const wantsRange = req.headers.has("Range");
   const obj = await env.FILES.get(key, wantsRange ? { range: req.headers } : undefined);
-  if (!obj) return new Response("Not found", { status: 404 });
+  if (!obj) return missing();
   obj.writeHttpMetadata(headers);
   headers.set("ETag", obj.httpEtag);
   const r = obj.range as { offset?: number; length?: number; suffix?: number } | undefined;
@@ -584,7 +586,8 @@ export default {
     }
     if ((req.method === "GET" || req.method === "HEAD") && url.pathname.startsWith("/media/")) {
       const name = decodeURIComponent(url.pathname.slice("/media/".length));
-      if (!/^[a-z0-9][a-z0-9._-]{0,80}$/.test(name) || name.includes("..")) return new Response("Bad name", { status: 400 });
+      // Up to five folders deep (library/<book>/times/<sūrah>.json), each part plain.
+      if (!/^[a-z0-9][a-z0-9._-]{0,80}(\/[a-z0-9][a-z0-9._-]{0,80}){0,4}$/.test(name) || name.includes("..")) return new Response("Bad name", { status: 400 });
       return serveMedia(req, env, name);
     }
 

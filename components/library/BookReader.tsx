@@ -1,0 +1,495 @@
+"use client";
+
+/**
+ * Reading a Library book: one sūrah at a time, the āyāt grouped as the
+ * commentary groups them, the commentary once after each group.
+ *
+ * A book with a recording (al-Muyassar) has a player at the foot. The
+ * recording of a sūrah can be several files; the player treats them as one
+ * timeline and runs on into the next sūrah when one ends, like an audiobook.
+ * The files stream from archive.org straight to the browser.
+ *
+ * Follow-along: once a sūrah's timings exist (made offline from the
+ * recording, served from R2 by the realtime worker), the group being read is
+ * lit and kept in view, and tapping a group plays from it. Without them the
+ * recording still plays; nothing pretends to follow.
+ *
+ * Used by the /library page and by the Library panel in a workspace
+ * (components/library/LibraryPanel). In the panel each passage can be
+ * embedded in the note, the same way the Tafsīr drawer embeds: a
+ * "tl:embed-tafsir" event the page editor answers.
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Plus, Check, RotateCcw, RotateCw, Search, X,
+} from "lucide-react";
+import { bookById } from "@/lib/library/books";
+import { readPlace, writePlace } from "@/lib/library/place";
+import type { LibrarySurah } from "@/lib/library/text";
+import { PARTYKIT_HOST } from "@/lib/collab/config";
+
+export interface ChapterLite { id: number; name: string; arabic: string; meaning: string; ayat: number }
+
+/** The sūrah list, fetched once per visit when the caller has none to give. */
+let chaptersCache: Promise<ChapterLite[]> | null = null;
+export function loadChapters(): Promise<ChapterLite[]> {
+  chaptersCache ??= fetch("/api/library/chapters").then((r) => (r.ok ? r.json() : [])).catch(() => { chaptersCache = null; return []; });
+  return chaptersCache;
+}
+
+/** Which sūrahs of a book have follow-along timings yet (one small file per book). */
+const timedCache = new Map<string, Promise<Set<number>>>();
+function timedSurahs(book: string): Promise<Set<number>> {
+  let p = timedCache.get(book);
+  if (!p) {
+    p = fetch(timesUrl(book, "index"))
+      .then((r) => (r.ok ? r.json() : { surahs: [] }))
+      .then((j: { surahs?: number[] }) => new Set(j.surahs ?? []))
+      .catch(() => new Set<number>());
+    timedCache.set(book, p);
+  }
+  return p;
+}
+
+/** Per-sūrah timings: for each āyah, the [part, second] its reading starts at. */
+interface Times { v: 1; ayah: (readonly [number, number] | null)[] }
+
+const RATES = [1, 1.25, 1.5, 0.75] as const;
+const fmt = (s: number) => {
+  if (!Number.isFinite(s) || s < 0) s = 0;
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = Math.floor(s % 60);
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
+};
+function timesUrl(book: string, surah: number | "index") {
+  const local = /^(localhost|127\.0\.0\.1)(:|$)/.test(PARTYKIT_HOST);
+  const name = surah === "index" ? "index" : String(surah).padStart(3, "0");
+  return `${local ? "http" : "https"}://${PARTYKIT_HOST}/media/library/${book}/times/${name}.json`;
+}
+
+const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+export default function BookReader({ bookId, chapters: given, initialSurah, onBack, backLabel = "Library", actions, embed = false, syncUrl = false }: {
+  bookId: string;
+  chapters?: ChapterLite[];
+  initialSurah: number | null;
+  onBack: () => void;
+  backLabel?: string;
+  /** Extra controls at the end of the bar (the panel's size and close). */
+  actions?: ReactNode;
+  /** Offer "Embed" on each passage (in a workspace, where a note can take it). */
+  embed?: boolean;
+  /** Keep ?s= in the address in step with the sūrah (the /library page). */
+  syncUrl?: boolean;
+}) {
+  const book = bookById(bookId)!;
+  const [loaded, setLoaded] = useState<ChapterLite[]>(given ?? []);
+  useEffect(() => { if (!given) loadChapters().then(setLoaded); }, [given]);
+  const chapters = given ?? loaded;
+  const [surah, setSurah] = useState<number>(initialSurah ?? 1);
+  const [data, setData]   = useState<LibrarySurah | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+  const [picker, setPicker] = useState(false);
+  const chapter = chapters.find((c) => c.id === surah);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  // Where this book was left, when no sūrah was asked for.
+  useEffect(() => {
+    if (initialSurah) return;
+    const p = readPlace(bookId);
+    if (p) setSurah(p.surah);
+  }, [bookId, initialSurah]);
+
+  // The sūrah's text.
+  useEffect(() => {
+    let live = true;
+    setData(null); setError(null);
+    fetch(`/api/library/${bookId}/${surah}`)
+      .then((r) => r.ok ? r.json() : r.json().then((j) => Promise.reject(new Error(j.error ?? "Could not load this sūrah."))))
+      .then((d: LibrarySurah) => { if (live) setData(d); })
+      .catch((e) => { if (live) setError(e instanceof Error ? e.message : "Could not load this sūrah."); });
+    bodyRef.current?.scrollTo({ top: 0 });
+    if (syncUrl) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("s", String(surah));
+      window.history.replaceState(null, "", url);
+    }
+    return () => { live = false; };
+  }, [bookId, surah, retry, syncUrl]);
+
+  // ── The recording ─────────────────────────────────────────────────────
+  const parts = useMemo(() => book.audio?.parts[surah] ?? [], [book, surah]);
+  const offsets = useMemo(() => {
+    const o: number[] = []; let t = 0;
+    for (const p of parts) { o.push(t); t += p.secs; }
+    return o;
+  }, [parts]);
+  const total = parts.reduce((n, p) => n + p.secs, 0);
+
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [part, setPart]       = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [now, setNow]         = useState(0);   // seconds into the sūrah
+  const [rate, setRate]       = useState<number>(1);
+  const pendingSeek = useRef<{ t: number; play: boolean } | null>(null);
+  const autoplayNext = useRef(false);
+
+  useEffect(() => {
+    try { const r = Number(localStorage.getItem("tl-library-rate")); if (RATES.includes(r as typeof RATES[number])) setRate(r); } catch { /* none */ }
+  }, []);
+  useEffect(() => { if (audioRef.current) audioRef.current.playbackRate = rate; }, [rate, part]);
+
+  // A new sūrah: first part, from where it was left if it was this one.
+  useEffect(() => {
+    setPart(0); setNow(0); setPlaying(false);
+    const p = readPlace(bookId);
+    pendingSeek.current = p && p.surah === surah && p.t ? { t: p.t, play: false } : null;
+    if (autoplayNext.current) { autoplayNext.current = false; pendingSeek.current = { t: 0, play: true }; }
+  }, [bookId, surah]);
+
+  // Follow-along timings, when this sūrah has them.
+  const [times, setTimes] = useState<Times | null>(null);
+  useEffect(() => {
+    let live = true;
+    setTimes(null);
+    if (!book.audio || !parts.length) return;
+    timedSurahs(bookId)
+      .then((done) => (done.has(surah) ? fetch(timesUrl(bookId, surah)).then((r) => (r.ok ? r.json() : null)) : null))
+      .then((t: Times | null) => { if (live && t && Array.isArray(t.ayah)) setTimes(t); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [book, bookId, surah, parts.length]);
+
+  const startOf = useCallback((ayah: number): number | null => {
+    const at = times?.ayah[ayah];
+    return at ? (offsets[at[0]] ?? 0) + at[1] : null;
+  }, [times, offsets]);
+
+  /** Move to a point in the sūrah (seconds across its parts). */
+  const seek = useCallback((t: number, play: boolean) => {
+    if (!parts.length) return;
+    t = Math.max(0, Math.min(t, total - 0.5));
+    let i = offsets.length - 1;
+    while (i > 0 && offsets[i] > t) i--;
+    const a = audioRef.current;
+    if (i !== part || !a) { pendingSeek.current = { t, play }; setPart(i); return; }
+    a.currentTime = t - offsets[i];
+    setNow(t);
+    if (play) a.play().catch(() => {});
+  }, [parts.length, total, offsets, part]);
+
+  const onLoaded = () => {
+    const a = audioRef.current; if (!a) return;
+    a.playbackRate = rate;
+    const s = pendingSeek.current; pendingSeek.current = null;
+    if (s) {
+      a.currentTime = Math.max(0, s.t - offsets[part]);
+      setNow(s.t);
+      if (s.play) a.play().catch(() => {});
+    }
+  };
+  const onTime = () => {
+    const a = audioRef.current; if (!a) return;
+    const t = offsets[part] + a.currentTime;
+    setNow(t);
+  };
+  const onEnded = () => {
+    if (part < parts.length - 1) { pendingSeek.current = { t: offsets[part + 1], play: true }; setPart(part + 1); return; }
+    // The sūrah is done: on into the next one that has a recording.
+    for (let s = surah + 1; s <= 114; s++) {
+      if (book.audio?.parts[s]?.length) { autoplayNext.current = true; setSurah(s); return; }
+    }
+  };
+
+  // Remember the place while listening (and the sūrah while reading).
+  useEffect(() => {
+    writePlace(bookId, { surah, t: Math.floor(now) });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookId, surah, Math.floor(now / 5)]);
+
+  const toggle = () => {
+    const a = audioRef.current; if (!a) return;
+    if (a.paused) a.play().catch(() => {}); else a.pause();
+  };
+
+  // The group being read, from the timings.
+  const activeAyah = useMemo(() => {
+    if (!times) return null;
+    let best: number | null = null;
+    for (let a = 1; a < times.ayah.length; a++) {
+      const s = startOf(a);
+      if (s !== null && s <= now + 0.25) best = a;
+    }
+    return best;
+  }, [times, now, startOf]);
+  const activeGroup = data && activeAyah ? data.groups.findIndex((g) => activeAyah >= g.from && activeAyah <= g.to) : -1;
+
+  // Keep it in view, unless the reader has just scrolled away themselves.
+  const touchedAt = useRef(0);
+  useEffect(() => {
+    if (activeGroup < 0 || !playing || Date.now() - touchedAt.current < 6000) return;
+    bodyRef.current?.querySelector(`[data-group="${activeGroup}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [activeGroup, playing]);
+
+  const step = (dir: 1 | -1) => {
+    if (!data) return;
+    const i = activeGroup < 0 ? 0 : activeGroup + dir;
+    const g = data.groups[Math.max(0, Math.min(data.groups.length - 1, i))];
+    const t = g && startOf(g.from);
+    if (t !== null && t !== undefined) seek(t, true);
+  };
+
+  // Lock-screen and keyboard-media controls.
+  useEffect(() => {
+    if (!("mediaSession" in navigator) || !parts.length) return;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: chapter ? `${chapter.name} · ${chapter.arabic}` : `Sūrah ${surah}`,
+      artist: book.title, album: "Tafsir Lab Library",
+    });
+    const h = navigator.mediaSession;
+    h.setActionHandler("play", () => audioRef.current?.play());
+    h.setActionHandler("pause", () => audioRef.current?.pause());
+    h.setActionHandler("seekbackward", () => seek(now - 15, !audioRef.current?.paused));
+    h.setActionHandler("seekforward", () => seek(now + 15, !audioRef.current?.paused));
+  }, [parts.length, chapter, surah, book.title, seek, now]);
+
+  // Space plays and pauses, outside fields.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || !parts.length || picker) return;
+      const t = e.target as HTMLElement;
+      if (t.closest("input, textarea, select, button, [contenteditable]")) return;
+      e.preventDefault(); toggle();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const [embedded, setEmbedded] = useState<number | null>(null);
+  const embedGroup = (i: number) => {
+    const g = data?.groups[i]; if (!g) return;
+    const sel = window.getSelection();
+    const host = bodyRef.current?.querySelector(`[data-group="${i}"] .lr-comm`);
+    const picked = sel && !sel.isCollapsed && host && sel.anchorNode && host.contains(sel.anchorNode) ? sel.toString().trim() : "";
+    const paras = picked ? picked.split(/\n+/).filter(Boolean) : g.paras;
+    window.dispatchEvent(new CustomEvent("tl:embed-tafsir", {
+      detail: {
+        verseKey:    `${surah}:${g.from}`,
+        sourceName:  book.title,
+        sourceSlug:  book.edition,
+        contentHtml: paras.map((p) => `<p dir="rtl">${esc(p)}</p>`).join(""),
+        partial:     !!picked,
+      },
+    }));
+    setEmbedded(i);
+    window.setTimeout(() => setEmbedded((e) => (e === i ? null : e)), 2200);
+  };
+
+  const prevSurah = surah > 1 ? chapters.find((c) => c.id === surah - 1) : null;
+  const nextSurah = surah < 114 ? chapters.find((c) => c.id === surah + 1) : null;
+
+  return (
+    <div className="lr" data-has-player={parts.length ? "true" : "false"}>
+      <header className="lr-bar">
+        <button type="button" className="lr-back" onClick={onBack}><ChevronLeft size={18} strokeWidth={2.2} aria-hidden /> {backLabel}</button>
+        <div className="lr-book">{book.title}</div>
+        <button type="button" className="lr-surah-btn" onClick={() => setPicker(true)} aria-haspopup="dialog">
+          <span>{chapter ? `${surah}. ${chapter.name}` : `Sūrah ${surah}`}</span>
+          <ChevronDown size={16} strokeWidth={2.2} aria-hidden />
+        </button>
+        {actions}
+      </header>
+
+      <div
+        className="lr-body"
+        ref={bodyRef}
+        onWheel={() => { touchedAt.current = Date.now(); }}
+        onTouchMove={() => { touchedAt.current = Date.now(); }}
+      >
+        <article className="lr-page">
+          <header className="lr-title">
+            <div className="lr-title-ar" lang="ar">{chapter?.arabic}</div>
+            <h1>{chapter ? chapter.name : `Sūrah ${surah}`}</h1>
+            <p>{chapter ? `${chapter.meaning} · ${chapter.ayat} āyāt` : ""}</p>
+          </header>
+
+          {error && (
+            <div className="lr-state">
+              <p>{error}</p>
+              <button type="button" className="lr-retry" onClick={() => setRetry((r) => r + 1)}>Try again</button>
+            </div>
+          )}
+          {!error && !data && (
+            <div className="lr-loading" aria-busy="true">
+              {[0, 1, 2].map((i) => <div key={i} className="lr-ghost" />)}
+            </div>
+          )}
+
+          {data?.groups.map((g, i) => {
+            const t = startOf(g.from);
+            const playable = t !== null;
+            return (
+              <section
+                key={g.from}
+                className="lr-group"
+                data-group={i}
+                data-active={i === activeGroup ? "true" : "false"}
+                data-playable={playable ? "true" : "false"}
+                onClick={(e) => {
+                  if (!playable || (window.getSelection()?.toString() ?? "")) return;
+                  if ((e.target as HTMLElement).closest("a, button")) return;
+                  seek(t!, true);
+                }}
+              >
+                <div className="lr-ayat" lang="ar" dir="rtl">
+                  {Array.from({ length: g.to - g.from + 1 }, (_, k) => g.from + k).map((a) => (
+                    <span key={a} className="lr-ayah">{data.ayat[a]} </span>
+                  ))}
+                </div>
+                <div className="lr-ref-row">
+                  {embed && g.paras.length > 0 && (
+                    <button type="button" className="lr-embed" data-done={embedded === i ? "true" : "false"}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={(e) => { e.stopPropagation(); embedGroup(i); }}
+                      title="Embed this passage in your note (or just the part you have highlighted)">
+                      {embedded === i ? <><Check size={14} strokeWidth={2.4} aria-hidden /> Added to your note</> : <><Plus size={14} strokeWidth={2.4} aria-hidden /> Embed</>}
+                    </button>
+                  )}
+                  <div className="lr-ref">{g.from === g.to ? `${surah}:${g.from}` : `${surah}:${g.from}–${g.to}`}</div>
+                </div>
+                {g.paras.length > 0 && (
+                  <div className="lr-comm" lang="ar" dir="rtl">
+                    {g.paras.map((p, k) => <p key={k}>{p}</p>)}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+
+          {data && (
+            <nav className="lr-turn">
+              {prevSurah ? (
+                <button type="button" onClick={() => setSurah(surah - 1)}><ChevronLeft size={16} strokeWidth={2.2} aria-hidden /> {prevSurah.name}</button>
+              ) : <span />}
+              {nextSurah && (
+                <button type="button" onClick={() => setSurah(surah + 1)}>{nextSurah.name} <ChevronRight size={16} strokeWidth={2.2} aria-hidden /></button>
+              )}
+            </nav>
+          )}
+          {book.audio && (
+            <p className="lr-credit">
+              {book.audio.reader}. <a href={book.audio.source} target="_blank" rel="noreferrer">Recording</a>, {book.audio.licence.toLowerCase()}.
+            </p>
+          )}
+        </article>
+      </div>
+
+      {book.audio && parts.length === 0 && (
+        <div className="lr-player lr-player--none">No recording of this sūrah was published.</div>
+      )}
+
+      {parts.length > 0 && (
+        <div className="lr-player" role="region" aria-label="Recording">
+          <audio
+            ref={audioRef}
+            src={parts[part]?.url}
+            preload="metadata"
+            onLoadedMetadata={onLoaded}
+            onTimeUpdate={onTime}
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onEnded={onEnded}
+          />
+          <div className="lr-controls">
+            <button type="button" className="lr-ctl" onClick={() => (times ? step(-1) : seek(now - 15, playing))} aria-label={times ? "Previous āyah" : "Back 15 seconds"}>
+              <RotateCcw size={19} strokeWidth={2} aria-hidden />
+            </button>
+            <button type="button" className="lr-play" onClick={toggle} aria-label={playing ? "Pause" : "Play"}>
+              {playing ? <Pause size={22} strokeWidth={2.2} aria-hidden /> : <Play size={22} strokeWidth={2.2} aria-hidden />}
+            </button>
+            <button type="button" className="lr-ctl" onClick={() => (times ? step(1) : seek(now + 15, playing))} aria-label={times ? "Next āyah" : "Forward 15 seconds"}>
+              <RotateCw size={19} strokeWidth={2} aria-hidden />
+            </button>
+          </div>
+          <div className="lr-track">
+            <div className="lr-now">
+              <span className="lr-now-what">{activeAyah ? `${surah}:${activeAyah}` : chapter?.name}</span>
+              <span className="lr-now-follow">{times ? "Following along" : "Follow-along for this sūrah is on its way"}</span>
+            </div>
+            <input
+              className="lr-scrub"
+              type="range" min={0} max={Math.max(1, Math.floor(total))} step={1}
+              value={Math.floor(now)}
+              onChange={(e) => seek(Number(e.target.value), playing)}
+              aria-label="Position"
+              style={{ ["--p" as string]: `${total ? (now / total) * 100 : 0}%` }}
+            />
+            <div className="lr-times"><span>{fmt(now)}</span><span>-{fmt(total - now)}</span></div>
+          </div>
+          <button
+            type="button" className="lr-rate"
+            onClick={() => {
+              const r = RATES[(RATES.indexOf(rate as typeof RATES[number]) + 1) % RATES.length];
+              setRate(r);
+              try { localStorage.setItem("tl-library-rate", String(r)); } catch { /* none */ }
+            }}
+            aria-label={`Speed ${rate}×`}
+          >
+            {rate}×
+          </button>
+        </div>
+      )}
+
+      {picker && <SurahPicker chapters={chapters} current={surah} onPick={(s) => { setSurah(s); setPicker(false); }} onClose={() => setPicker(false)} hasAudio={(s) => !!book.audio?.parts[s]?.length} audioBook={!!book.audio} />}
+    </div>
+  );
+}
+
+function SurahPicker({ chapters, current, onPick, onClose, hasAudio, audioBook }: {
+  chapters: ChapterLite[]; current: number; onPick: (s: number) => void; onClose: () => void;
+  hasAudio: (s: number) => boolean; audioBook: boolean;
+}) {
+  const [q, setQ] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    inputRef.current?.focus();
+    listRef.current?.querySelector('[data-current="true"]')?.scrollIntoView({ block: "center" });
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ'ʿʾ\-\s]/g, "");
+  const shown = chapters.filter((c) => {
+    if (!q.trim()) return true;
+    if (/^\d+$/.test(q.trim())) return String(c.id).startsWith(q.trim());
+    const n = norm(q);
+    return norm(c.name).includes(n) || norm(c.meaning).includes(n) || c.arabic.includes(q.trim());
+  });
+  return (
+    <div className="lr-scrim" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="lr-picker" role="dialog" aria-modal="true" aria-label="Choose a sūrah">
+        <div className="lr-picker-head">
+          <label className="lr-picker-search">
+            <Search size={16} strokeWidth={2.2} aria-hidden />
+            <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Sūrah name or number" aria-label="Find a sūrah"
+              onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) onPick(shown[0].id); }} />
+          </label>
+          <button type="button" className="lr-picker-close" onClick={onClose} aria-label="Close"><X size={18} strokeWidth={2.2} /></button>
+        </div>
+        <div className="lr-picker-list" ref={listRef}>
+          {shown.map((c) => (
+            <button key={c.id} type="button" className="lr-picker-row" data-current={c.id === current ? "true" : "false"} onClick={() => onPick(c.id)}>
+              <span className="lr-picker-n">{c.id}</span>
+              <span className="lr-picker-name">{c.name}<small>{c.meaning}</small></span>
+              {audioBook && !hasAudio(c.id) && <span className="lr-picker-note">No recording</span>}
+              <span className="lr-picker-ar" lang="ar">{c.arabic}</span>
+            </button>
+          ))}
+          {shown.length === 0 && <p className="lr-picker-empty">No sūrah matches “{q}”.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
