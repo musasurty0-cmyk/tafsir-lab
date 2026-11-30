@@ -300,6 +300,12 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
   }, [subs, capsOn, now, lineStarts, offsets, activeAyah, startOf, data, surah]);
 
   const touchedAt = useRef(0);
+  /** The lowest point of the reading area not covered by the subtitle card or the player. */
+  const visibleBottom = () => {
+    const root = bodyRef.current?.parentElement;
+    const cover = root?.querySelector(".lr-caption") ?? root?.querySelector(".lr-player");
+    return cover ? cover.getBoundingClientRect().top : (bodyRef.current?.getBoundingClientRect().bottom ?? 0);
+  };
   /* The word being said. The audio's own clock ticks about four times a
      second, slower than speech, so while playing this reads the position on
      every frame and re-renders only when the word changes. */
@@ -335,19 +341,24 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
   // Keep the word being said on screen in a long passage.
   useEffect(() => {
     if (activeWord < 0 || activeGroup < 0 || !playing || Date.now() - touchedAt.current < 6000) return;
-    const el = bodyRef.current?.querySelector(`[data-group="${activeGroup}"] [data-w="${activeWord}"]`);
-    const box = bodyRef.current?.getBoundingClientRect();
-    if (!el || !box) return;
+    const body = bodyRef.current;
+    const el = body?.querySelector(`[data-group="${activeGroup}"] [data-w="${activeWord}"]`);
+    if (!body || !el) return;
+    const box = body.getBoundingClientRect();
     const r = el.getBoundingClientRect();
-    if (r.top < box.top + box.height * 0.12 || r.bottom > box.top + box.height * 0.6) {
-      el.scrollIntoView({ block: "center", behavior: "smooth" });
+    // The subtitle card and the player float over the bottom: the word must stay above them.
+    if (r.top < box.top + box.height * 0.1 || r.bottom > visibleBottom() - 24) {
+      body.scrollBy({ top: r.top - (box.top + box.height * 0.28), behavior: "smooth" });
     }
   }, [activeWord, activeGroup, playing]);
 
   // Keep it in view, unless the reader has just scrolled away themselves.
   useEffect(() => {
     if (activeGroup < 0 || !playing || Date.now() - touchedAt.current < 6000) return;
-    bodyRef.current?.querySelector(`[data-group="${activeGroup}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    // A new passage comes in near the top, so the card and player below cover none of it.
+    const body = bodyRef.current;
+    const el = body?.querySelector(`[data-group="${activeGroup}"]`);
+    if (body && el) body.scrollBy({ top: el.getBoundingClientRect().top - (body.getBoundingClientRect().top + 24), behavior: "smooth" });
   }, [activeGroup, playing]);
 
   const step = (dir: 1 | -1) => {
