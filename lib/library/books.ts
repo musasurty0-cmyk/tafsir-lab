@@ -20,7 +20,7 @@ export interface Book {
   blurb:    string;
   /** Cover ground for the drawn cover, used when there is no `cover` image. */
   tone:     string;
-  /** The printed edition's cover, under public/library/covers/ (when we have one). */
+  /** The printed edition's cover, under public/library/covers/ (from read.tafsir.one, the publisher's design). */
   cover?:   string;
   audio?: {
     parts:  Record<number, AudioPart[]>;
@@ -33,6 +33,7 @@ export interface Book {
 export const BOOKS: Book[] = [
   {
     id: "muyassar",
+    cover: "/library/covers/muyassar.jpg",
     edition: "ar-tafsir-muyassar",
     title: "al-Tafsīr al-Muyassar",
     arabic: "التفسير الميسر",
@@ -48,6 +49,7 @@ export const BOOKS: Book[] = [
   },
   {
     id: "saadi",
+    cover: "/library/covers/saadi.jpg",
     edition: "ar-tafsir-as-saadi",
     title: "Tafsīr al-Saʿdī",
     arabic: "تيسير الكريم الرحمن",
@@ -57,6 +59,7 @@ export const BOOKS: Book[] = [
   },
   {
     id: "mukhtasar",
+    cover: "/library/covers/mukhtasar.jpg",
     edition: "ar-tafsir-al-mukhtasar",
     title: "al-Mukhtaṣar fī al-Tafsīr",
     arabic: "المختصر في التفسير",
@@ -66,6 +69,7 @@ export const BOOKS: Book[] = [
   },
   {
     id: "jalalayn",
+    cover: "/library/covers/jalalayn.jpg",
     edition: "ar-tafsir-al-jalalayn",
     title: "Tafsīr al-Jalālayn",
     arabic: "تفسير الجلالين",
