@@ -43,7 +43,8 @@ const timedCache = new Map<string, Promise<Set<number>>>();
 function timedSurahs(book: string): Promise<Set<number>> {
   let p = timedCache.get(book);
   if (!p) {
-    p = fetch(timesUrl(book, "index"))
+    // The index grows as sūrahs are timed: ask past the day-long browser cache every ten minutes.
+    p = fetch(`${timesUrl(book, "index")}?t=${Math.floor(Date.now() / 600_000)}`)
       .then((r) => (r.ok ? r.json() : { surahs: [] }))
       .then((j: { surahs?: number[] }) => new Set(j.surahs ?? []))
       .catch(() => new Set<number>());
