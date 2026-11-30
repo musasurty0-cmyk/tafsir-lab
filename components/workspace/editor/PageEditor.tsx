@@ -165,13 +165,6 @@ export default function PageEditor({
     rect:  DOMRect;
   } | null>(null);
 
-  const [tafsirChoice, setTafsirChoice] = useState<{
-    verseKey: string;
-    range: { from: number; to: number };
-    rect: DOMRect;
-    slug: string;
-    sourceName: string;
-  } | null>(null);
   const [versePicker, setVersePicker] = useState<{
     slug: string; sourceName: string; range: { from: number; to: number }; rect: DOMRect;
   } | null>(null);
@@ -943,37 +936,31 @@ export default function PageEditor({
     return () => { editor.off("destroy", close); };
   }, [editor, ayahSearch]);
 
-  /* After the verse is chosen, ask HOW much to embed rather than assuming the
-     whole entry. A full tafsīr on a long āyah can be several screens, which
-     swamps the note it was meant to support — but sometimes the whole thing is
-     exactly what is wanted, so neither option is the default. */
+  /* The verse picker asks how much to embed as well as which āyah: the whole
+     entry (its main button), or a passage (its link). A full tafsīr on a long
+     āyah can be several screens, which swamps the note it was meant to
+     support, but sometimes the whole thing is exactly what is wanted. */
+
+  /** Embed the whole entry: the block fetches it from the empty contentHtml. */
   const insertTafsirVerse = useCallback((verseKey: string) => {
     if (!editor || !versePicker) return;
-    setTafsirChoice({ verseKey, ...versePicker });
-    setVersePicker(null);
-   
-  }, [editor, versePicker]);
-
-  /** Embed the whole entry — the block fetches it from the empty contentHtml. */
-  const embedWholeTafsir = useCallback(() => {
-    if (!editor || !tafsirChoice) return;
-    const { range, slug, sourceName, verseKey } = tafsirChoice;
+    const { range, slug, sourceName } = versePicker;
     editor.chain().focus().deleteRange(range).insertContent([
       { type: "tafsirBlock", attrs: { verseKey, contentHtml: "", sourceName, sourceSlug: slug } },
       { type: "paragraph" },
     ]).scrollIntoView().run();
-    setTafsirChoice(null);
-  }, [editor, tafsirChoice]);
+    setVersePicker(null);
+  }, [editor, versePicker]);
 
   /* Open the drawer at that verse so the reader can highlight a passage and
-     use the Embed selection control there — one embedding path, reachable from
+     use the Embed selection control there: one embedding path, reachable from
      both the drawer and the slash command, rather than two implementations. */
-  const chooseTafsirPassage = useCallback(() => {
-    if (!editor || !tafsirChoice) return;
-    editor.chain().focus().deleteRange(tafsirChoice.range).run();
-    ectx?.onOpenTafsir(tafsirChoice.verseKey);
-    setTafsirChoice(null);
-  }, [editor, tafsirChoice, ectx]);
+  const chooseTafsirPassage = useCallback((verseKey: string) => {
+    if (!editor || !versePicker) return;
+    editor.chain().focus().deleteRange(versePicker.range).run();
+    ectx?.onOpenTafsir(verseKey);
+    setVersePicker(null);
+  }, [editor, versePicker, ectx]);
 
   /* Embedding from the Tafsīr drawer. The drawer decides WHAT to embed (a
      highlighted passage or the whole entry); the editor owns insertion, so
@@ -1156,29 +1143,7 @@ export default function PageEditor({
       {linkUI}
       {qiraatUI}
 
-      {/* Tafsir verse picker — surah fixed to what's being studied, pick the āyah */}
-      {tafsirChoice && typeof document !== "undefined" &&
-        createPortal(
-          <div
-            className="tafsir-choice"
-            style={{ position: "fixed", top: tafsirChoice.rect.bottom + 6,
-                     left: Math.max(8, Math.min(tafsirChoice.rect.left, window.innerWidth - 300)),
-                     zIndex: 9999 }}
-          >
-            <p className="tafsir-choice-q">Embed {tafsirChoice.sourceName} on {tafsirChoice.verseKey}</p>
-            <button className="tafsir-choice-btn" onClick={embedWholeTafsir}>
-              Whole commentary
-            </button>
-            <button className="tafsir-choice-btn" onClick={chooseTafsirPassage}>
-              Choose a passage…
-            </button>
-            <button className="tafsir-choice-cancel" onClick={() => cancelPicker(tafsirChoice.range, () => setTafsirChoice(null))}>
-              Cancel
-            </button>
-          </div>,
-          document.body,
-        )}
-
+      {/* Tafsīr: which āyah of the sūrah being studied, and how much of it */}
       {versePicker && (
         <TafsirVersePicker
           surah={studySurah}
@@ -1193,6 +1158,8 @@ export default function PageEditor({
             )).sort((a, b) => a - b)
           }
           onConfirm={insertTafsirVerse}
+          confirmLabel="Embed the whole commentary"
+          onChoosePassage={chooseTafsirPassage}
           onCancel={() => cancelPicker(versePicker.range, () => setVersePicker(null))}
         />
       )}

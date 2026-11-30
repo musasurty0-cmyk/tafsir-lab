@@ -95,6 +95,10 @@ export interface TafsirEntryResult {
   contentHtml?: string;
   fetchedAt:  string;   // ISO timestamp
   fromCache:  boolean;  // false = freshly fetched on this request
+  /** Set when there is no entry to show. */
+  error?:     string;
+  /** The work has no entry on this āyah (a partial work); the āyāt of the same sūrah it covers. */
+  notInWork?: { covered: number[] };
 }
 
 export interface UnifiedTafsirResponse {

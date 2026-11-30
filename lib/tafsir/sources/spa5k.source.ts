@@ -19,6 +19,10 @@
 import type { FetchedEntry, ITafsirSource, Spa5kSourceConfig } from "../types";
 
 const CDN = "https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir";
+/* The same files straight from GitHub. jsDelivr refuses some files that
+   exist (403: Kashani and al-Tustarī on 1:1), so a refusal there is asked
+   again here before it counts as missing. */
+const RAW = "https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir";
 
 /**
  * Immutable static files on a public CDN, so there is no quota to respect and
@@ -27,29 +31,54 @@ const CDN = "https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir";
  */
 export const RATE_LIMIT_MS = 120;
 
+/**
+ * The work has nothing on this āyah. Several editions are selections, not
+ * whole commentaries (al-Qushayrī, al-Kāshānī, Kashf al-Asrār and al-Tustarī
+ * in English cover some āyāt; Asbāb al-Nuzūl only those with an occasion),
+ * so this is the work's shape, not a failure to load. `covered` lists the
+ * āyāt of the same sūrah it does comment on.
+ */
+export class NotInWorkError extends Error {
+  constructor(public readonly covered: number[], verseKey: string, slug: string) {
+    super(`No entry for ${verseKey} in ${slug}`);
+    this.name = "NotInWorkError";
+  }
+}
+
+/** A file from jsDelivr, else GitHub; null when neither has it. */
+async function getJson(path: string): Promise<unknown | null> {
+  let lastStatus = 0;
+  for (const base of [CDN, RAW]) {
+    const res = await fetch(`${base}/${path}`, { headers: { Accept: "application/json" }, cache: "no-store" });
+    if (res.ok) return res.json();
+    lastStatus = res.status;
+    if (res.status >= 500 && base === RAW) break;
+  }
+  if (lastStatus === 404 || lastStatus === 403) return null;
+  throw new Error(`spa5k ${lastStatus} for ${path}`);
+}
+
+/** A sūrah file is a plain list (one item per āyah) or, for partial works, { ayahs: [{ ayah, text }] }. */
+function surahItems(data: unknown): { ayah: number; text: string }[] {
+  if (Array.isArray(data)) return data.map((it, i) => ({ ayah: i + 1, text: String((it as { text?: string })?.text ?? "") }));
+  const list = (data as { ayahs?: { ayah?: number; text?: string }[] } | null)?.ayahs;
+  if (Array.isArray(list)) return list.filter((it) => typeof it?.ayah === "number").map((it) => ({ ayah: it.ayah as number, text: String(it.text ?? "") }));
+  throw new Error("Unexpected surah payload");
+}
+
 export class Spa5kTafsirSource implements ITafsirSource {
   constructor(private readonly config: Spa5kSourceConfig) {}
 
   async fetchVerse(surahNumber: number, ayahNumber: number): Promise<FetchedEntry> {
     const verseKey = `${surahNumber}:${ayahNumber}`;
-    const url = `${CDN}/${this.config.slug}/${surahNumber}/${ayahNumber}.json`;
-
-    const res = await fetch(url, {
-      headers: { Accept: "application/json" },
-      cache:   "no-store",
-    });
-
-    if (!res.ok) {
-      throw new Error(
-        `spa5k CDN error ${res.status} for ${verseKey} (edition=${this.config.slug})`
-      );
-    }
-
-    const data = await res.json() as { text?: string };
-    const raw  = (data.text ?? "").trim();
+    const data = await getJson(`${this.config.slug}/${surahNumber}/${ayahNumber}.json`) as { text?: string } | null;
+    const raw  = (data?.text ?? "").trim();
 
     if (!raw) {
-      throw new Error(`Empty tafsir content for ${verseKey} (edition=${this.config.slug})`);
+      // Not in the work: say which āyāt of this sūrah are.
+      const whole = await getJson(`${this.config.slug}/${surahNumber}.json`).catch(() => null);
+      const covered = whole ? surahItems(whole).filter((it) => it.text.trim()).map((it) => it.ayah) : [];
+      throw new NotInWorkError(covered, verseKey, this.config.slug);
     }
 
     // Some editions carry light HTML markup in `text`; keep it as contentHtml
@@ -66,36 +95,22 @@ export class Spa5kTafsirSource implements ITafsirSource {
   }
 
   async fetchSurah(surahNumber: number): Promise<FetchedEntry[]> {
-    const url = `${CDN}/${this.config.slug}/${surahNumber}.json`;
-
-    const res = await fetch(url, {
-      headers: { Accept: "application/json" },
-      cache:   "no-store",
-    });
-    if (!res.ok) {
-      throw new Error(
-        `spa5k CDN error ${res.status} for surah ${surahNumber} (edition=${this.config.slug})`
-      );
-    }
-
-    const data = await res.json() as unknown;
-    if (!Array.isArray(data)) {
-      throw new Error(`Unexpected surah payload for ${this.config.slug}/${surahNumber}`);
-    }
+    const data = await getJson(`${this.config.slug}/${surahNumber}.json`);
+    if (data === null) return [];   // the work has nothing on this sūrah
 
     const out: FetchedEntry[] = [];
-    data.forEach((item, i) => {
-      const raw = String((item as { text?: string })?.text ?? "").trim();
+    for (const { ayah, text } of surahItems(data)) {
+      const raw = text.trim();
       // An empty verse is a gap in the edition, not a failure: skip it rather
       // than abort the surah and lose the other 285 verses.
-      if (!raw) return;
+      if (!raw) continue;
       const hasHtml = /<[a-z][^>]*>/i.test(raw);
       out.push({
-        verseKey:    `${surahNumber}:${i + 1}`,
+        verseKey:    `${surahNumber}:${ayah}`,
         content:     hasHtml ? stripHtml(raw) : raw,
         contentHtml: hasHtml ? raw : undefined,
       });
-    });
+    }
     return out;
   }
 }

@@ -1025,6 +1025,7 @@ function RichBody({
               insertTafsirVerse(verseKey);
             }
           }}
+          confirmLabel={versePicker.kind === "ayah" ? "Insert the āyah" : "Embed the whole commentary"}
           onCancel={() => {
             const { range } = versePicker;
             setVersePicker(null);

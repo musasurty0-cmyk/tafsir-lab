@@ -21,6 +21,8 @@ interface TafsirEntry {
   contentHtml?: string;
   fromCache:    boolean;
   error?:       string;
+  /** A partial work with nothing on this āyah; the āyāt of the sūrah it does cover. */
+  notInWork?:   { covered: number[] };
 }
 
 interface SurahInfo {
@@ -87,6 +89,10 @@ export default function TafsirDrawer({ open, verseKey, verses, onClose }: Props)
   const [infoState, setInfoState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState<string | null>(null);
+  /* The chosen work has nothing on this āyah (several are selections, not
+     whole commentaries). Shown as a plain statement with the āyāt it does
+     cover, not as a red error: nothing failed. */
+  const [absent,  setAbsent]  = useState<{ name: string; covered: number[] } | null>(null);
 
   // Ref so we can scroll the active ayah button into view
   const activeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -171,6 +177,7 @@ export default function TafsirDrawer({ open, verseKey, verses, onClose }: Props)
     let live = true;
     setLoading(true);
     setError(null);
+    setAbsent(null);
     setEntry(null);
 
     const urlKey = activeAyah.replace(":", "_");
@@ -184,6 +191,7 @@ export default function TafsirDrawer({ open, verseKey, verses, onClose }: Props)
         if (data.error) { setError(data.error); return; }
         const e = data.entries?.[0] ?? null;
         if (!e)       { setError("No tafsir available for this verse."); return; }
+        if (e.notInWork) { setAbsent({ name: e.source.name, covered: e.notInWork.covered }); return; }
         if (e.error)  { setError(e.error); return; }
         setEntry(e);
       })
@@ -436,6 +444,35 @@ export default function TafsirDrawer({ open, verseKey, verses, onClose }: Props)
                 <div className="drawer-error">{error}</div>
               )}
 
+              {!loading && absent && activeAyah && (() => {
+                const s = activeAyah.split(":")[0];
+                const a = Number(activeAyah.split(":")[1]);
+                // The nearest few on either side, in order.
+                const near = [...absent.covered]
+                  .sort((x, y) => Math.abs(x - a) - Math.abs(y - a) || x - y)
+                  .slice(0, 12)
+                  .sort((x, y) => x - y);
+                return (
+                  <div className="drawer-absent">
+                    <p className="drawer-absent-title">{absent.name} has no commentary on {activeAyah}.</p>
+                    <p className="drawer-absent-body">
+                      {absent.covered.length
+                        ? "It comments on some āyāt only. In this sūrah:"
+                        : "It comments on some āyāt only, and none in this sūrah. Choose another commentary above."}
+                    </p>
+                    {near.length > 0 && (
+                      <div className="drawer-absent-ayat">
+                        {near.map((n) => (
+                          <button key={n} type="button" className="drawer-absent-ayah" onClick={() => setActiveAyah(`${s}:${n}`)}>
+                            {s}:{n}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               {!loading && !error && entry && (
                 <div className="commentary-section">
                   {/* A citation, not an author row. The initials disc and the
@@ -494,7 +531,7 @@ export default function TafsirDrawer({ open, verseKey, verses, onClose }: Props)
                 </div>
               )}
 
-              {!loading && !error && !entry && (
+              {!loading && !error && !absent && !entry && (
                 <div className="drawer-empty">Select an ayah to view commentary.</div>
               )}
             </>

@@ -99,6 +99,9 @@ export default function TafsirBlockView({
       .then((data) => {
         if (!live) return;
         const entry = data.entries?.[0];
+        if (entry?.notInWork) {
+          throw new Error(`${entry.source?.name ?? sourceName} has no commentary on ${verseKey}. It comments on some āyāt only.`);
+        }
         if (!entry || entry.error || (!entry.contentHtml && !entry.content)) {
           throw new Error("No tafsir found for this verse");
         }
@@ -116,7 +119,7 @@ export default function TafsirBlockView({
           sourceSlug:  entry.source?.slug ?? slug,
         });
       })
-      .catch(() => { if (live) setFetchError("Could not load this tafsir."); })
+      .catch((e) => { if (live) setFetchError(e instanceof Error && e.message.includes("comments on some") ? e.message : "Could not load this tafsir."); })
       .finally(() => { if (live) setFetching(false); });
     return () => { live = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -13,7 +13,7 @@ import { db } from "@/lib/db";
 import { sanitizeTafsirHtml } from "@/lib/sanitize-html";
 import { QuranApiTafsirSource } from "@/lib/tafsir/sources/quran-api.source";
 import { TafsirAppSource }      from "@/lib/tafsir/sources/tafsir-app.source";
-import { Spa5kTafsirSource }    from "@/lib/tafsir/sources/spa5k.source";
+import { NotInWorkError, Spa5kTafsirSource } from "@/lib/tafsir/sources/spa5k.source";
 import { SPA5K_EDITIONS }       from "@/lib/tafsir/spa5k-catalog";
 import type {
   ITafsirSource,
@@ -211,6 +211,10 @@ async function resolveEntry(
 
     return toResult(src, fetched.content, fetched.contentHtml, new Date(), false);
   } catch (err) {
+    // A partial work with nothing on this āyah: not a failure, say which āyāt it has.
+    if (err instanceof NotInWorkError) {
+      return { ...toResult(src, "", undefined, new Date(), false, true), notInWork: { covered: err.covered } };
+    }
     console.error(
       `[tafsir.service] On-demand fetch failed for ${verseKey} from "${src.slug}":`,
       err instanceof Error ? err.message : err

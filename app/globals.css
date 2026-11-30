@@ -133,6 +133,11 @@
 
 /* Dark theme */
 [data-theme="dark"] {
+  /* Tells the browser the page is dark, so what IT draws follows: a select's
+     open list, scrollbars, date fields. Without it a select's list opened
+     white, with the app's near-white option text on it (the Tafsīr source
+     menu was unreadable). */
+  color-scheme: dark;
   /* Neutral, not blue, and no longer near-black. Chroma stays 0 — the blue
      cast is gone for good — but the floor lifts off pure black: a full-screen
      #0b0b0b reads as a hole rather than a surface, and every raised element
@@ -1190,6 +1195,18 @@ input, textarea { font: inherit; color: inherit; }
 .audio-list { display: flex; flex-direction: column; }
 
 /* Utility text helpers */
+/* A partial work with nothing on this āyah: a statement, not an error. */
+.drawer-absent { padding: 18px 2px; }
+.drawer-absent-title { margin: 0; font: 600 15px/1.4 var(--font-sans); color: var(--ink); text-wrap: balance; }
+.drawer-absent-body { margin: 6px 0 0; font: 400 14px/1.5 var(--font-sans); color: var(--ink-3); }
+.drawer-absent-ayat { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; }
+.drawer-absent-ayah {
+  height: 34px; padding: 0 12px; border: 0; border-radius: 10px; cursor: pointer;
+  background: var(--panel); color: var(--ink-2);
+  font: 500 13.5px/1 var(--font-sans); font-variant-numeric: tabular-nums;
+  transition: background var(--dur-mid), color var(--dur-mid);
+}
+.drawer-absent-ayah:hover { background: var(--accent-soft); color: var(--accent-ink); }
 .drawer-error {
   color: var(--danger); font-size: 13px; padding: var(--sp-3) 0; line-height: 1.6;
 }
@@ -3123,29 +3140,30 @@ input, textarea { font: inherit; color: inherit; }
   display: flex;
   align-items: center;
   gap: 7px;
-  background: var(--bg-elev);
-  border: 1px solid var(--line-strong);
-  border-radius: 20px;
-  padding: 6px 14px 6px 10px;
-  font-size: 12px;
-  color: var(--ink-2);
-  box-shadow: 0 2px 12px oklch(0 0 0 / 0.10);
+  background: color-mix(in oklch, var(--bg-elev) 82%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);
+  border-radius: 16px;
+  padding: 8px 8px 8px 14px;
+  font: 500 13.5px/1.3 var(--font-sans);
+  color: var(--ink);
+  box-shadow: var(--shadow-md);
   pointer-events: auto;
   white-space: nowrap;
-  animation: wh-in 0.3s ease-out;
+  animation: wh-in var(--dur-enter) var(--ease-flow);
 }
 .mode-b-word-hint svg { flex-shrink: 0; color: var(--accent); }
 .mode-b-word-hint-dismiss {
-  margin-left: 6px;
-  width: 18px; height: 18px;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 50%;
-  font-size: 12px;
-  color: var(--ink-4);
+  margin-left: 4px;
+  width: 26px; height: 26px; flex: none;
+  display: grid; place-items: center;
+  border: 0; border-radius: 999px;
+  background: var(--hover);
+  font-size: 15px; line-height: 1;
+  color: var(--ink-3);
   cursor: pointer;
-  transition: background .1s, color .1s;
+  transition: background var(--dur-mid), color var(--dur-mid);
 }
-.mode-b-word-hint-dismiss:hover { background: var(--hover); color: var(--ink); }
+.mode-b-word-hint-dismiss:hover { background: var(--active); color: var(--ink); }
 @keyframes wh-in {
   from { opacity: 0; transform: translateX(-50%) translateY(6px); }
   to   { opacity: 1; transform: translateX(-50%) translateY(0);   }
@@ -8293,25 +8311,25 @@ input, textarea { font: inherit; color: inherit; }
 .qs-panel {
   width: 380px; max-width: calc(100vw - 24px);
   background: var(--bg-elev);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-lg);
+  border-radius: 20px;
   box-shadow: var(--shadow-lg);
   overflow: hidden;
   display: flex; flex-direction: column;
-  animation: qs-in 160ms var(--ease-out) both;
+  padding: 8px;
+  animation: qr-rise var(--dur-enter) var(--ease-flow);
 }
 @keyframes qs-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 
 .qs-input {
-  border: 0; border-bottom: 1px solid var(--line);
-  background: none; color: var(--ink);
-  font: inherit; font-size: 14px;
+  border: 0; border-radius: 12px;
+  background: var(--panel); color: var(--ink);
+  font: inherit; font-size: 15px;
   padding: 11px 14px; outline: none;
 }
 .qs-input::placeholder { color: var(--ink-4); }
 
-.qs-results { max-height: 340px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
-.qs-empty, .qs-loading { padding: 14px; font-size: 12.5px; color: var(--ink-4); text-align: center; }
+.qs-results { max-height: 340px; overflow-y: auto; overscroll-behavior: contain; padding: 6px 0 0; }
+.qs-empty, .qs-loading { padding: 14px 14px 10px; font-size: 13px; color: var(--ink-3); text-align: center; }
 
 .qs-group + .qs-group { margin-top: 2px; }
 .qs-group-label {
@@ -8324,7 +8342,7 @@ input, textarea { font: inherit; color: inherit; }
   width: 100%; text-align: start;
   display: flex; flex-direction: column; gap: 3px;
   border: 0; background: none; cursor: pointer;
-  padding: 7px 10px; border-radius: 7px;
+  padding: 8px 10px; border-radius: 10px;
   transition: background var(--dur-fast) ease;
 }
 .qs-row[data-active="true"] { background: var(--hover); }
@@ -9690,100 +9708,87 @@ input, textarea { font: inherit; color: inherit; }
   background: oklch(0.96 0.004 80 / 0.6);
 }
 
-/* ── Tafsir verse picker (opened by /tabari, /saadi … with no verse) ─────── */
+/* ── Tafsir verse picker (opened by /tafsir, /tabari … with no verse) ───────
+   The same language as the /qiraat sheet: one solid surface, no outlines,
+   a rounded segmented stepper, solid tiles, one solid button. */
 .verse-picker {
-  width: 320px;
-  max-height: min(70vh, 520px);
-  display: flex;
-  flex-direction: column;
+  width: 320px; max-width: calc(100vw - 16px);
+  max-height: min(72vh, 540px);
+  display: flex; flex-direction: column;
   background: var(--bg-elev);
-  border: 1px solid var(--line-2);
-  border-radius: 12px;
-  box-shadow: 0 22px 50px oklch(0.22 0.012 80 / 0.18);
-  padding: 12px;
+  border-radius: 20px;
+  box-shadow: var(--shadow-lg);
+  padding: 18px 16px 12px;
   overflow: hidden;
-  animation: slash-pop 0.16s var(--ease-flow) both;
+  animation: qr-rise var(--dur-enter) var(--ease-flow);
 }
-/* head + input row stay put; only the verse list scrolls */
-.verse-picker-head,
-.verse-picker-row,
-.verse-picker-label { flex: none; }
-.verse-picker-head {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  margin-bottom: 10px;
+.verse-picker-title {
+  flex: none;
+  font: 600 16px/1.25 var(--font-sans); letter-spacing: -0.01em; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.verse-picker-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.verse-picker-sub { flex: none; margin-top: 2px; font: 400 13px/1.35 var(--font-sans); color: var(--ink-3); }
+.verse-picker-step {
+  flex: none; margin-top: 14px;
+  display: flex; align-items: center; gap: 2px;
+  background: var(--panel); border-radius: 999px; padding: 4px;
 }
-.verse-picker-surah {
-  font-family: var(--font-mono);
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--accent-ink);
+.verse-picker-arrow {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none;
+  border: 0; border-radius: 999px; background: none; color: var(--ink-2); cursor: pointer;
+  transition: background var(--dur-mid), color var(--dur-mid);
 }
+.verse-picker-arrow:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.verse-picker-arrow:disabled { opacity: 0.35; cursor: default; }
+.verse-picker-key {
+  flex: 1; min-width: 0; height: 34px;
+  display: flex; align-items: center; justify-content: center; gap: 1px;
+  border-radius: 999px; cursor: text;
+  font: 600 17px/1 var(--font-sans); color: var(--ink-3); font-variant-numeric: tabular-nums;
+}
+.verse-picker-key:focus-within { background: var(--bg-elev); box-shadow: var(--shadow-sm, 0 1px 3px oklch(0 0 0 / 0.12)); }
 .verse-picker-input {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--font-mono);
-  font-size: 17px;
-  padding: 8px 12px;
-  border: 1.5px solid var(--accent);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--ink);
-  outline: none;
+  width: 3.2ch; min-width: 0; padding: 0; border: 0; outline: none; background: none;
+  font: inherit; color: var(--ink); text-align: left;
 }
-.verse-picker-go {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--bg);
-  background: var(--ink);
-  padding: 8px 14px;
-  border-radius: 8px;
-  white-space: nowrap;
-  transition: transform 0.1s;
-}
-.verse-picker-go:active { transform: scale(0.96); }
-.verse-picker-label {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--ink-4);
-  margin: 12px 0 6px;
-}
+.verse-picker-label { flex: none; margin: 16px 2px 8px; font: 500 12px/1 var(--font-sans); color: var(--ink-3); }
 .verse-picker-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: 6px;
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding-right: 2px;   /* room for the scrollbar */
-  overscroll-behavior: contain;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px;
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: none;
 }
+.verse-picker-chips::-webkit-scrollbar { display: none; }
 .verse-picker-chip {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--ink-2);
-  padding: 5px 10px;
-  border: 1px solid var(--line);
-  border-radius: 99px;
-  background: var(--bg);
-  transition: border-color 0.12s, color 0.12s, background 0.12s;
+  height: 36px; border: 0; border-radius: 10px;
+  background: var(--panel); color: var(--ink-2); cursor: pointer;
+  font: 500 14px/1 var(--font-sans); font-variant-numeric: tabular-nums;
+  transition: background var(--dur-mid), color var(--dur-mid), transform var(--dur-fast);
 }
-.verse-picker-chip:hover {
-  border-color: var(--accent);
-  color: var(--accent-ink);
-  background: var(--accent-soft);
+.verse-picker-chip:hover { background: var(--hover); color: var(--ink); }
+.verse-picker-chip:active { transform: scale(0.96); }
+.verse-picker-chip[data-active="true"] { background: var(--accent); color: #fff; }
+.verse-picker-go {
+  flex: none; margin-top: 16px; height: 42px; width: 100%;
+  border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--accent); color: #fff;
+  font: 600 14.5px/1 var(--font-sans);
+  transition: filter var(--dur-mid), transform var(--dur-fast);
+}
+.verse-picker-go:hover:not(:disabled) { filter: brightness(1.06); }
+.verse-picker-go:active:not(:disabled) { transform: scale(0.98); }
+.verse-picker-go:disabled { opacity: 0.4; cursor: default; }
+.verse-picker-alt {
+  flex: none; align-self: center; margin-top: 6px;
+  display: inline-flex; align-items: center; gap: 2px;
+  border: 0; background: none; cursor: pointer; padding: 8px 10px; border-radius: 8px;
+  font: 500 13.5px/1 var(--font-sans); color: var(--accent-ink);
+}
+.verse-picker-alt:hover:not(:disabled) { background: var(--hover); }
+.verse-picker-alt:disabled { opacity: 0.4; cursor: default; }
+@media (pointer: coarse) {
+  .verse-picker-arrow { width: 40px; height: 40px; }
+  .verse-picker-key { height: 40px; }
+  .verse-picker-chip { height: 42px; }
 }
 
 /* ── Whiteboard (blank scratch canvas, view mode "board") ────────────────── */
@@ -10592,29 +10597,6 @@ input, textarea { font: inherit; color: inherit; }
 }
 .doc-zoom button:hover { background: var(--hover); color: var(--ink); }
 .doc-zoom button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-
-/* ── /tafsir embed scope chooser ───────────────────────────────────────── */
-.tafsir-choice {
-  display: flex; flex-direction: column; gap: 2px;
-  min-width: 236px; padding: var(--sp-2);
-  background: var(--bg-elev);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-lg);
-  animation: slash-pop 0.18s var(--ease-flow) both;
-}
-.tafsir-choice-q {
-  margin: 0 0 var(--sp-1); padding: 0 6px;
-  font-size: 11px; color: var(--ink-3); line-height: 1.4;
-}
-.tafsir-choice-btn, .tafsir-choice-cancel {
-  appearance: none; border: 0; background: none; cursor: pointer;
-  text-align: left; padding: 6px 8px; border-radius: var(--radius-sm);
-  font-size: 12.5px; color: var(--ink);
-  transition: background var(--dur-fast) ease;
-}
-.tafsir-choice-btn:hover, .tafsir-choice-cancel:hover { background: var(--hover); }
-.tafsir-choice-cancel { color: var(--ink-4); font-size: 11.5px; }
 
 /* Focused surah: what it joins, split by where the links go. */
 .cxmap-focus { display: inline-flex; align-items: baseline; gap: var(--sp-2); font-size: 12px; color: var(--ink); }
@@ -14209,7 +14191,8 @@ body {
 }
 /* Native option lists inherit nothing useful, so give them a readable ground
    in both themes rather than leaving a white menu on a dark panel. */
-.drawer-lang-select option { background: var(--bg-elev); color: var(--ink); }
+.drawer-lang-select option,
+.drawer-source-select option { background: var(--bg-elev); color: var(--ink); }
 
 /* ── Lab AI on a narrow screen ────────────────────────────────────────────
    As a side column the panel has a 300px floor, which on a 375px phone leaves
@@ -16792,25 +16775,11 @@ body {
   .ayah-block-tool, .tafsir-block-tool { width: 40px; height: 40px; }
 }
 
-/* The verse picker and the search groups label themselves in plain words. */
-.verse-picker-head {
-  font-family: var(--font-sans); font-size: 13px; font-weight: 600;
-  letter-spacing: 0; text-transform: none; color: var(--ink);
-}
-.verse-picker-label,
+/* The search groups label themselves in plain words. */
 .qs-group-label {
   font-family: var(--font-sans); font-size: 12px; font-weight: 500;
   letter-spacing: 0; text-transform: none; color: var(--ink-3);
 }
-.verse-picker-surah,
-.verse-picker-input { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
-.verse-picker-go { min-height: 36px; border-radius: 10px; }
-.verse-picker-chip {
-  min-height: 32px; padding: 0 11px;
-  border: 0; border-radius: 9px; background: var(--hover);
-  font-family: var(--font-sans); font-size: 13px; font-variant-numeric: tabular-nums;
-}
-.verse-picker-chip:hover { background: var(--accent-soft); color: var(--accent-ink); }
 /* A selected tile wears one ring (above), not that and the editor's generic
    selected-block outline around it. */
 .page-editor-content .ayah-block-node.ProseMirror-selectednode,
