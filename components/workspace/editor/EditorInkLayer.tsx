@@ -23,7 +23,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { readInkOutbox, writeInkOutbox } from "@/lib/ink-outbox";
+import { clearInkOutboxIf, readInkOutbox, writeInkOutbox } from "@/lib/ink-outbox";
 import { shouldPoll } from "@/lib/idle";
 import { readInk, saveInk } from "@/lib/collab/ink-client";
 import { PenLine, Highlighter, Eraser, Undo2, X } from "lucide-react";
@@ -95,6 +95,9 @@ export default function EditorInkLayer({ pageId }: Props) {
      send them so only what changed comes back; a save updates `mine`. */
   const inkSeenRef    = useRef<InkSeen>({ mine: null, others: null });
   const erasedAtRef   = useRef<Map<string, number>>(new Map());
+  /* Which page's ink the refs hold, bumped when pageId changes: a save still
+     in flight from the page before must not mark anything here as saved. */
+  const genRef        = useRef(0);
 
   // ── Render ─────────────────────────────────────────────────────────────
 
@@ -189,8 +192,10 @@ export default function EditorInkLayer({ pageId }: Props) {
     const deletedIds = [...deletedRef.current];
     if (!strokes.length && !deletedIds.length) { writeOutbox(); return Promise.resolve(null); }
     const body = JSON.stringify({ strokes, surface: "editor", deletedIds, base: inkSeenRef.current.mine });
+    const gen  = genRef.current;
     return saveInk(pageId, body, keepalive).then((r) => {
       if (!r.ok) throw new Error("save failed: " + r.status);
+      if (gen !== genRef.current) return r;   // the page was left meanwhile
       r.clone().json().then((j: { mine?: string }) => noteInkVersions(inkSeenRef.current, j)).catch(() => {});
       const t = Date.now();
       for (const st of strokes) { pendingRef.current.delete(st.id); savedAtRef.current.set(st.id, t); }
@@ -218,9 +223,21 @@ export default function EditorInkLayer({ pageId }: Props) {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(() => {
       saveTimerRef.current = null;
-      putStrokes().catch(() => {
-        setTimeout(() => { putStrokes().catch(() => {}); }, 3000);
-      });
+      /* Back off 3s, 6s, 12s, 24s, 48s, then once a minute while anything is
+         unsaved. It used to try twice and stop, leaving the last strokes
+         unsent until the next one. */
+      const gen = genRef.current;
+      const unsaved = () => pendingRef.current.size > 0 || deletedRef.current.size > 0;
+      const attempt = (n: number) => {
+        putStrokes().catch(() => {
+          if (gen !== genRef.current) return;   // that page was left; its outbox has the ink
+          saveTimerRef.current = setTimeout(() => {
+            saveTimerRef.current = null;
+            if (gen === genRef.current && unsaved()) attempt(n + 1);
+          }, Math.min(60_000, 3000 * 2 ** n));
+        });
+      };
+      attempt(0);
     }, SAVE_DEBOUNCE);
   }, [putStrokes, writeOutbox]);
   useEffect(() => { scheduleSaveRef.current = scheduleSave; }, [scheduleSave]);
@@ -228,6 +245,9 @@ export default function EditorInkLayer({ pageId }: Props) {
   useEffect(() => {
     let cancelled = false;
     let first = true;
+    genRef.current++;
+    inFlightRef.current  = null;
+    saveAgainRef.current = false;
     pendingRef.current = new Set();
     deletedRef.current = new Set();
     savedAtRef.current = new Map();
@@ -285,15 +305,36 @@ export default function EditorInkLayer({ pageId }: Props) {
       if (saveTimerRef.current) { clearTimeout(saveTimerRef.current); saveTimerRef.current = null; }
       putStrokes(true).catch(() => {});
     }
-    const onHide = () => { if (document.visibilityState === "hidden") flush(); };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flush();
+      else retryNow();
+    };
+    /* Back online, or back to the tab: send what is unsaved now. */
+    function retryNow() {
+      if (pendingRef.current.size || deletedRef.current.size) scheduleSave();
+    }
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("pagehide", flush);
+    window.addEventListener("online", retryNow);
 
     return () => {
       cancelled = true;
       clearInterval(id);
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", flush);
+      window.removeEventListener("online", retryNow);
+      /* Leaving this page's ink (Mushaf view, another page): what is
+         unconfirmed goes now. The waiting save used to be dropped here, so
+         the last strokes reached no other device. The outbox keeps them
+         until the server says it has them. */
+      if (saveTimerRef.current) { clearTimeout(saveTimerRef.current); saveTimerRef.current = null; }
+      const strokes = strokesRef.current.filter((st) => pendingRef.current.has(st.id));
+      const deletedIds = [...deletedRef.current];
+      if (!strokes.length && !deletedIds.length) return;
+      const at = writeInkOutbox(pageId, "editor", strokes, deletedIds);
+      saveInk(pageId, JSON.stringify({ strokes, surface: "editor", deletedIds }), true)
+        .then((r) => { if (r.ok) clearInkOutboxIf(pageId, "editor", at); })
+        .catch(() => { /* kept in the outbox: sent the next time this page opens */ });
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId, putStrokes, scheduleRender]);

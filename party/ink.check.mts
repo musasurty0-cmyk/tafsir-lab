@@ -6,7 +6,7 @@
 // into buckets exactly, keeping the drawing order.
 import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
-import { ensureInk, importInk, inkSummary, loadInk, readInk, saveInk, strokesOf, wipeInk, type InkCache, type InkSql } from "./ink.ts";
+import { TRASH_DAYS, ensureInk, importInk, inkSummary, loadInk, purgeTrash, readInk, restoreTrash, saveInk, strokesOf, trashSummary, wipeInk, type InkCache, type InkSql } from "./ink.ts";
 
 function sqlOf(db: DatabaseSync): InkSql & { rows: number } {
   const o = {
@@ -178,3 +178,61 @@ c = loadInk(osql);
 const ob = JSON.parse(await readInk(osql, c, B, null, null).text());
 assert.deepEqual(ob.otherLayers[0].strokes, oa.myStrokes);
 console.log(`old room: 600 strokes moved into ${buckets} buckets, order kept: ok`);
+
+// ── The recycle bin: erased and wiped ink is kept, and can be put back ──
+{
+  const tdb = new DatabaseSync(":memory:");
+  const tsql = sqlOf(tdb);
+  ensureInk(tsql);
+  let tc = loadInk(tsql);
+  const tsave = async (me: typeof A, body: object) => { strokesOf(tsql, tc); return JSON.parse(await saveInk(tsql, tc, me, body).text()); };
+  const tread = async (me: typeof A) => JSON.parse(await readInk(tsql, tc, me, null, null).text());
+  await tsave(A, { strokes: [st("t1"), st("t2"), st("t3")], surface: "canvas" });
+  await tsave(B, { strokes: [st("u1")], surface: "canvas" });
+
+  // An erase empties the page but fills the bin.
+  await tsave(A, { strokes: [], surface: "canvas", deletedIds: ["t2", "t3"] });
+  assert.deepEqual(ids((await tread(A)).myStrokes), ["t1"]);
+  assert.equal(tc.trashed, true, "the room is told to set its clear-out alarm");
+  assert.deepEqual(trashSummary(tsql).map((t) => [t.author, t.why, t.strokes]), [["a", "erase", 2]]);
+  // Re-sent tombstones (every save carries them) do not bin anything twice.
+  await tsave(A, { strokes: [st("t4")], surface: "canvas", deletedIds: ["t2", "t3"] });
+  assert.equal(trashSummary(tsql)[0].strokes, 2);
+
+  // A wiped page keeps everyone's ink in the bin.
+  wipeInk(tsql, tc);
+  tc = loadInk(tsql);
+  assert.equal((await tread(A)).myStrokes.length, 0);
+  const bin = Object.fromEntries(trashSummary(tsql).map((t) => [t.author + ":" + t.why, t.strokes]));
+  assert.deepEqual(bin, { "a:erase": 2, "a:wipe": 2, "b:wipe": 1 });
+
+  // Restore everything: the wipe and the erase come back, nothing doubled.
+  const before = (await tread(A)).mine;
+  strokesOf(tsql, tc);
+  const res = restoreTrash(tsql, tc);
+  assert.deepEqual(res, { restored: 5, skipped: 0 });
+  const back = await tread(A);
+  assert.deepEqual(ids(back.myStrokes).sort(), ["t1", "t2", "t3", "t4"]);
+  assert.notEqual(back.mine, before, "a restore moves the version, so open copies re-read");
+  assert.deepEqual(ids(back.otherLayers[0].strokes), ["u1"]);
+  assert.equal(back.otherLayers[0].authorName, "Bilal");
+  assert.equal(trashSummary(tsql).length, 0, "restored ink leaves the bin");
+
+  // Restore only what one author erased, and never doubles a stroke already there.
+  await tsave(A, { strokes: [], surface: "canvas", deletedIds: ["t1"] });
+  await tsave(B, { strokes: [], surface: "canvas", deletedIds: ["u1"] });
+  strokesOf(tsql, tc);
+  assert.deepEqual(restoreTrash(tsql, tc, { author: "b", why: "erase" }), { restored: 1, skipped: 0 });
+  assert.deepEqual(ids((await tread(A)).myStrokes).sort(), ["t2", "t3", "t4"]);
+  await tsave(A, { strokes: [st("t1")], surface: "canvas" });         // drawn again with the same id
+  strokesOf(tsql, tc);
+  assert.deepEqual(restoreTrash(tsql, tc), { restored: 0, skipped: 1 });
+
+  // After TRASH_DAYS the bin empties; before, it keeps everything.
+  await tsave(A, { strokes: [], surface: "canvas", deletedIds: ["t4"] });
+  assert.ok(purgeTrash(tsql) !== null);
+  assert.equal(trashSummary(tsql).length, 1);
+  assert.equal(purgeTrash(tsql, Date.now() + (TRASH_DAYS + 1) * 86_400_000), null);
+  assert.equal(trashSummary(tsql).length, 0);
+  console.log("recycle bin: erase and wipe kept, restored exactly, emptied after 30 days: ok");
+}

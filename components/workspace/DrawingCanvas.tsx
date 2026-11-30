@@ -44,8 +44,10 @@ import {
   forwardRef, useCallback, useEffect, useImperativeHandle,
   useRef, useState,
 } from "react";
+import { createPortal } from "react-dom";
 import type { CanvasViewport } from "./ModeBPage";
-import { inkOutboxKey, readInkOutbox } from "@/lib/ink-outbox";
+import Toast from "@/components/Toast";
+import { clearInkOutboxIf, inkOutboxKey, readInkOutbox, writeInkOutbox } from "@/lib/ink-outbox";
 import { shouldPoll } from "@/lib/idle";
 import { readInk, saveInk } from "@/lib/collab/ink-client";
 import {
@@ -302,6 +304,10 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
   }, [pageId]);
   const savedIdsRef   = useRef<Set<string>>(new Set());
   const loadedRef     = useRef(false);
+  /* Which page's ink the refs below hold: bumped every time pageId changes
+     (switching between My board and Shared changes it too). A save still in
+     flight from the page before must not mark anything here as saved. */
+  const genRef        = useRef(0);
   /* dirty: id -> edit number, for every stroke added or moved since the
      server last confirmed it. A save sends THESE, not the whole board.
 
@@ -352,13 +358,31 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
   const onSaveStateRef = useRef(onSaveStateChange);
   useEffect(() => { onSaveStateRef.current = onSaveStateChange; }, [onSaveStateChange]);
   const saveStateRef = useRef<SaveState>("saved");
+  const watchSaveStateRef = useRef<(s: SaveState) => void>(() => {});
   const setSaveState = useCallback((s: SaveState) => {
     if (saveStateRef.current === s) return;
     saveStateRef.current = s;
     onSaveStateRef.current?.(s);
+    watchSaveStateRef.current(s);
   }, []);
   const hasUnsaved = useCallback(() =>
     dirtyRef.current.size > 0 || deleteSeqRef.current !== savedDeleteSeqRef.current, []);
+
+  /* Saving has kept failing for a while: say so in words. The rail's cloud
+     shows it too, but a student mid-lesson does not watch an icon, and ink
+     that has not reached the server is not on their other devices yet. */
+  const [stuck, setStuck] = useState(false);
+  const stuckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const watchSaveState = useCallback((s: SaveState) => {
+    if (s === "failed") {
+      stuckTimerRef.current ??= setTimeout(() => { stuckTimerRef.current = null; setStuck(true); }, 8000);
+    } else if (s === "saved") {
+      if (stuckTimerRef.current) { clearTimeout(stuckTimerRef.current); stuckTimerRef.current = null; }
+      setStuck(false);
+    }
+  }, []);
+  useEffect(() => { watchSaveStateRef.current = watchSaveState; }, [watchSaveState]);
+  useEffect(() => () => { if (stuckTimerRef.current) clearTimeout(stuckTimerRef.current); }, []);
 
   /** Two-way reconcile of MY strokes against a fresh server read:
    *  add server strokes we don't have (drawn on another device), drop local
@@ -709,6 +733,9 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     let attempt = 0;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     loadedRef.current = false;
+    genRef.current++;
+    inFlightRef.current  = null;
+    saveAgainRef.current = false;
 
     // Fresh page context — a previous pageId's strokes/tombstones must never
     // merge into (or delete from) this page's set.
@@ -804,7 +831,26 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     }
     load();
 
-    return () => { alive = false; if (retryTimer) clearTimeout(retryTimer); };
+    /* Leaving this page's ink, for another page, the other board, Notes, or
+       anywhere else in the app. The save waiting on its debounce used to be
+       cancelled here and never sent: the stroke stayed only in this
+       browser's outbox, so on every other device it was missing. Whatever is
+       unconfirmed now goes at once, and stays in the outbox until the server
+       says it has it. */
+    return () => {
+      alive = false;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (saveTimerRef.current)  { clearTimeout(saveTimerRef.current);  saveTimerRef.current  = null; }
+      if (retryTimerRef.current) { clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
+      const strokes = allMyStrokesRef.current.filter((st) => dirtyRef.current.has(st.id));
+      const unsavedDeletes = deleteSeqRef.current !== savedDeleteSeqRef.current;
+      if (!strokes.length && !unsavedDeletes) return;
+      const deletedIds = [...tombstonesRef.current];
+      const at = writeInkOutbox(pageId, "canvas", strokes, unsavedDeletes ? deletedIds : []);
+      saveInk(pageId, JSON.stringify({ strokes, surface: "canvas", deletedIds }), true)
+        .then((r) => { if (r.ok) clearInkOutboxIf(pageId, "canvas", at); })
+        .catch(() => { /* kept in the outbox: sent the next time this page opens */ });
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId]);
 
@@ -998,11 +1044,14 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     }
 
     setSaveState("saving");
+    const gen  = genRef.current;
     const body = JSON.stringify({ strokes, surface: "canvas", deletedIds, base: inkSeenRef.current.mine });
     return saveInk(pageId, body, keepalive).then((r) => {
       // A rejected save (413, 500, an expired session) is a FAILURE: throw so
       // the caller retries. It used to be counted as done.
       if (!r.ok) throw new Error("save failed: " + r.status);
+      // The page was left meanwhile: these refs now hold another page's ink.
+      if (gen !== genRef.current) return r;
       // Up to date with our own row again, without reading it back (see the route).
       r.clone().json().then((j: { mine?: string }) => noteInkVersions(inkSeenRef.current, j)).catch(() => {});
       const t = Date.now();
@@ -1019,7 +1068,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     }).catch((err) => {
       // .catch, not then's second argument: a refused save throws INSIDE the
       // handler above, which a sibling rejection handler would never see.
-      setSaveState("failed");
+      if (gen === genRef.current) setSaveState("failed");
       throw err;
     });
   }, [pageId, setSaveState, hasUnsaved, writeOutbox]);
@@ -1044,20 +1093,23 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     if (retryTimerRef.current) { clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
     saveTimerRef.current = setTimeout(() => {
       saveTimerRef.current = null;
-      // Back off 3s, 6s, 12s, 24s, 48s. Anything still dirty after that goes
-      // with the next edit, or with the flush when the tab is hidden.
+      /* Back off 3s, 6s, 12s, 24s, 48s, then once a minute for as long as
+         anything is unsaved. Retries used to stop after the fifth, and ink
+         drawn last then waited for another stroke that might never come.
+         Coming back online, or back to the tab, tries again at once. */
+      const gen = genRef.current;
       const attempt = (n: number) => {
         putStrokes().catch(() => {
-          if (n >= 5) return;
+          if (gen !== genRef.current) return;   // that page was left; its outbox has the ink
           retryTimerRef.current = setTimeout(() => {
             retryTimerRef.current = null;
-            attempt(n + 1);
-          }, 3000 * 2 ** n);
+            if (gen === genRef.current && hasUnsaved()) attempt(n + 1);
+          }, Math.min(60_000, 3000 * 2 ** n));
         });
       };
       attempt(0);
     }, SAVE_DEBOUNCE);
-  }, [putStrokes, setSaveState, writeOutbox]);
+  }, [putStrokes, setSaveState, writeOutbox, hasUnsaved]);
   useEffect(() => { scheduleSaveRef.current = scheduleSave; }, [scheduleSave]);
 
   // Flush pending saves before the tab suspends; refresh peers on refocus.
@@ -1069,15 +1121,29 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     function flushPending() {
       // Flush whenever anything is unsaved -- including strokes whose save
       // failed and are waiting on a retry, not only a pending debounce.
-      if (!saveTimerRef.current && !dirtyRef.current.size) return;
+      if (!saveTimerRef.current && !hasUnsaved()) return;
       if (saveTimerRef.current) { clearTimeout(saveTimerRef.current); saveTimerRef.current = null; }
       if (retryTimerRef.current) { clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
       putStrokes(true).catch(() => {});
+    }
+    /* Back online, or back to the tab: anything unsaved goes now rather
+       than at the next retry, up to a minute away. */
+    function retryNow() {
+      if (hasUnsaved() && loadedRef.current) scheduleSaveRef.current();
+    }
+    /* Closing the tab while the server keeps refusing: the browser's own
+       "Leave site?" question. The ink is kept on this device either way,
+       but the person should know it has not reached their other devices. */
+    function onBeforeUnload(e: BeforeUnloadEvent) {
+      if (saveStateRef.current !== "failed" || !hasUnsaved()) return;
+      e.preventDefault();
+      e.returnValue = "";
     }
     function onVisibility() {
       if (document.visibilityState === "hidden") {
         flushPending();
       } else {
+        retryNow();
         // Back from suspension — don't wait up to 15 s for the poll.
         readPage(inkSeenRef.current)
           .then(({ d, page }) => {
@@ -1091,12 +1157,16 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     }
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", flushPending);
+    window.addEventListener("online", retryNow);
+    window.addEventListener("beforeunload", onBeforeUnload);
     return () => {
       live = false;
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", flushPending);
+      window.removeEventListener("online", retryNow);
+      window.removeEventListener("beforeunload", onBeforeUnload);
     };
-  }, [pageId, putStrokes, readPage, syncMyStrokes]);
+  }, [pageId, putStrokes, readPage, syncMyStrokes, hasUnsaved]);
 
   useEffect(() => () => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -1868,6 +1938,16 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
         }}
         aria-hidden
       />
+
+      {typeof document !== "undefined" && createPortal(
+        <Toast
+          tone="error"
+          autoDismissMs={12000}
+          message={stuck ? "Your handwriting hasn’t reached the server yet. It’s kept on this device and will keep trying." : null}
+          onDismiss={() => setStuck(false)}
+        />,
+        document.body,
+      )}
     </div>
   );
 });

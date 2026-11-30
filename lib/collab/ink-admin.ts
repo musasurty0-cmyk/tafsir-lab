@@ -66,6 +66,20 @@ export function resetDocs(pages: string[]) {
   return call<Record<string, "reset" | "busy">>({ op: "doc-reset", pages });
 }
 
+/** What each page's recycle bin holds (erased and wiped ink, kept 30 days): counts only. */
+export function inkTrash(pages: string[]) {
+  return call<Record<string, { author: string; why: string; strokes: number; from: number; to: number }[]>>({ op: "trash", pages });
+}
+
+/**
+ * Put ink back from a page's recycle bin: one author's or everyone's, removed
+ * at or after `since` (ms), for `why` ("erase" or "wipe"), or all of it.
+ * A stroke already on the page is left alone.
+ */
+export function restoreInk(page: string, opts: { author?: string; since?: number; why?: "erase" | "wipe" } = {}) {
+  return call<{ restored: number; skipped: number }>({ op: "restore", page, ...opts });
+}
+
 /** What the rooms hold, per author: count, version and stroke ids in order. */
 export function inkSummary(pages: string[]) {
   return call<Record<string, { author: string; count: number; updated: number; ids: string }[]>>({ op: "summary", pages });

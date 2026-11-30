@@ -32,7 +32,7 @@ import { YServer } from "y-partyserver";
 import * as Y from "yjs";
 import { jwtVerify } from "jose";
 import type { IncomingMessage, PresenceData } from "./types";
-import { ensureInk, importInk, inkStats, inkSummary, loadInk, readInk, saveInk, strokesOf, wipeInk, type InkCache } from "./ink";
+import { TRASH_DAYS, ensureInk, importInk, inkStats, inkSummary, loadInk, purgeTrash, readInk, restoreTrash, saveInk, strokesOf, trashSummary, wipeInk, type InkCache } from "./ink";
 
 /** The worker's bindings (worker-configuration.d.ts, from `wrangler types`)
  *  plus the secret shared with the Vercel app, which mints the tokens
@@ -144,13 +144,16 @@ export class TafsirRoom extends YServer {
       try { body = JSON.parse(await req.text()); } catch { return new Response("Bad JSON", { status: 400 }); }
       // All of one save, or none of it.
       const cache = this.inkCache();
+      let res: Response;
       try {
         strokesOf(sql, cache, this.txn);   // loaded (and moved to buckets) before the save's own transaction
-        return this.ctx.storage.transactionSync(() => saveInk(sql, cache, me, body));
+        res = this.ctx.storage.transactionSync(() => saveInk(sql, cache, me, body));
       } catch (e) {
         this.inkMem = null;   // storage rolled back; the copy may not have, so read it again
         throw e;
       }
+      if (cache.trashed) await this.armTrashPurge(cache);
+      return res;
     }
     return new Response("Method not allowed", { status: 405 });
   }
@@ -182,12 +185,42 @@ export class TafsirRoom extends YServer {
     }
     catch (e) { this.inkMem = null; throw e; }
   }
-  /** Admin: remove one author's ink, or all of it (a deleted page). */
+  /** Admin: remove one author's ink, or all of it (a deleted page). Into the bin, not gone (party/ink.ts). */
   async inkWipe(author?: string): Promise<void> {
     const sql = this.inkSql();
     const cache = this.inkCache();
     try { this.ctx.storage.transactionSync(() => wipeInk(sql, cache, author)); }
     catch (e) { this.inkMem = null; throw e; }
+    if (cache.trashed) await this.armTrashPurge(cache);
+  }
+  /** Admin: what is in the bin, counts only. */
+  async inkTrash() {
+    return trashSummary(this.inkSql());
+  }
+  /** Admin: put strokes from the bin back (an author's, removed since a time, for a reason). */
+  async inkRestore(opts: { author?: string; since?: number; why?: string }) {
+    const sql = this.inkSql();
+    const cache = this.inkCache();
+    try {
+      strokesOf(sql, cache, this.txn);
+      return this.ctx.storage.transactionSync(() => restoreTrash(sql, cache, opts));
+    } catch (e) { this.inkMem = null; throw e; }
+  }
+
+  /* The bin's clear-out. One alarm per room, set when something first goes
+     in and re-set for the next item due; a room that is never opened again
+     (a deleted page) still wakes once to empty it. */
+  private async armTrashPurge(cache: InkCache): Promise<void> {
+    cache.trashed = false;
+    try {
+      if ((await this.ctx.storage.getAlarm()) === null) {
+        await this.ctx.storage.setAlarm(Date.now() + (TRASH_DAYS + 1) * 86_400_000);
+      }
+    } catch (e) { console.error("[ink] could not set the bin's alarm", e); }
+  }
+  async onAlarm(): Promise<void> {
+    const next = purgeTrash(this.inkSql());
+    if (next !== null) await this.ctx.storage.setAlarm(next);
   }
   /** Admin: aggregate numbers only (party/ink.ts inkStats). */
   async inkStats() {
@@ -332,6 +365,8 @@ function withCors(res: Response, origin: string | null): Response {
  *   { op: "summary", pages: string[] }  what is stored, to check the copy
  *   { op: "doc-reset", pages: string[] }  forget the live text, to re-seed from the database
  *   { op: "ids",     pages: string[] }  each room's Durable Object id (to read usage reports)
+ *   { op: "trash",   pages: string[] }  what each room's recycle bin holds, counts only
+ *   { op: "restore", page, author?, since?, why? }  put erased or wiped ink back
  */
 async function inkAdmin(req: Request, env: RoomEnv): Promise<Response> {
   const secret = env.COLLAB_SECRET || env.SESSION_SECRET;
@@ -344,7 +379,7 @@ async function inkAdmin(req: Request, env: RoomEnv): Promise<Response> {
     return new Response("invalid or expired token", { status: 401 });
   }
   const b = await req.json() as {
-    op?: string; pages?: string[]; page?: string; author?: string; name?: string; updated?: number;
+    op?: string; pages?: string[]; page?: string; author?: string; name?: string; updated?: number; since?: number; why?: string;
     strokes?: { id: string; surface?: string }[];
   };
   const room = (id: string) => getServerByName(env.Main, id);
@@ -368,6 +403,15 @@ async function inkAdmin(req: Request, env: RoomEnv): Promise<Response> {
   }
   if (b.op === "stats" && typeof b.page === "string") {
     return Response.json(await (await room(b.page)).inkStats());
+  }
+  // The bin (party/ink.ts): counts only, and putting strokes back.
+  if (b.op === "trash" && Array.isArray(b.pages)) {
+    const out: Record<string, unknown> = {};
+    for (const id of b.pages) out[id] = await (await room(id)).inkTrash();
+    return Response.json(out);
+  }
+  if (b.op === "restore" && typeof b.page === "string") {
+    return Response.json(await (await room(b.page)).inkRestore({ author: b.author || undefined, since: Number(b.since) || 0, why: b.why || undefined }));
   }
   if (b.op === "summary" && Array.isArray(b.pages)) {
     const out: Record<string, unknown> = {};

@@ -74,6 +74,17 @@ const BUCKET_CHARS = 400_000;        // stays far below SQLite's 2 MB value limi
 const STROKE_MAX = 1_000_000;        // one stroke's JSON, beyond any real stroke
 const ROOM_MAX = 400_000_000;        // a page's ink in storage; a runaway guard only
 
+/* ── The recycle bin ─────────────────────────────────────────────────────────
+   Nothing a person drew is destroyed outright. A stroke erased (eraser, undo,
+   clear) and a page's ink wiped (the page, its workspace or the account was
+   deleted) are moved to ink_trash first, in chunks of lines like a bucket's,
+   and kept TRASH_DAYS. Within that time an admin can put any of it back
+   (restoreTrash, the "restore" op in server.ts); after it, the room's alarm
+   clears it out. The bin is never read by a save or a poll, so it costs
+   nothing until it is needed. */
+export const TRASH_DAYS = 30;
+const DAY_MS = 86_400_000;
+
 export function ensureInk(sql: InkSql): void {
   // The old per-stroke table: only read, to move a room's ink into buckets.
   sql.exec(`CREATE TABLE IF NOT EXISTS ink_stroke (
@@ -95,6 +106,88 @@ export function ensureInk(sql: InkSql): void {
     data    TEXT NOT NULL,                      -- lines of "id\tsurface\tstroke json"
     PRIMARY KEY (author, n)
   )`);
+  sql.exec(`CREATE TABLE IF NOT EXISTS ink_trash (
+    seq     INTEGER PRIMARY KEY AUTOINCREMENT,
+    at      INTEGER NOT NULL,                   -- ms; when it was removed
+    author  TEXT NOT NULL,
+    name    TEXT NOT NULL DEFAULT '',
+    why     TEXT NOT NULL,                      -- "erase" | "wipe"
+    data    TEXT NOT NULL                       -- lines, as in ink_bucket
+  )`);
+  sql.exec(`CREATE INDEX IF NOT EXISTS ink_trash_at ON ink_trash (at)`);
+}
+
+/** Moves removed strokes into the bin, in chunks no bigger than a bucket. */
+function trashLines(sql: InkSql, author: string, name: string, why: string, lines: Line[], at = Date.now()): void {
+  let chunk: Line[] = [], size = 0;
+  const flush = () => {
+    if (chunk.length) sql.exec(`INSERT INTO ink_trash (at, author, name, why, data) VALUES (?, ?, ?, ?, ?)`, at, author, name, why, linesText(chunk));
+    chunk = []; size = 0;
+  };
+  for (const l of lines) {
+    if (chunk.length && size + l.data.length > BUCKET_CHARS) flush();
+    chunk.push(l); size += l.data.length;
+  }
+  flush();
+}
+
+/** Empties the bin of everything older than TRASH_DAYS; returns when the oldest left falls due, or null. */
+export function purgeTrash(sql: InkSql, now = Date.now()): number | null {
+  sql.exec(`DELETE FROM ink_trash WHERE at < ?`, now - TRASH_DAYS * DAY_MS);
+  const row = sql.exec<{ at: number }>(`SELECT at FROM ink_trash ORDER BY at LIMIT 1`).toArray()[0];
+  return row ? row.at + TRASH_DAYS * DAY_MS + 60_000 : null;
+}
+
+/** Admin: what the bin holds, as counts only (never the ink). */
+export function trashSummary(sql: InkSql): { author: string; why: string; strokes: number; from: number; to: number }[] {
+  const out = new Map<string, { author: string; why: string; strokes: number; from: number; to: number }>();
+  for (const r of sql.exec<{ author: string; why: string; at: number; data: string }>(`SELECT author, why, at, data FROM ink_trash ORDER BY seq`)) {
+    const k = r.author + "\t" + r.why;
+    const e = out.get(k) ?? out.set(k, { author: r.author, why: r.why, strokes: 0, from: r.at, to: r.at }).get(k)!;
+    e.strokes += parseLines(r.data).length;
+    e.from = Math.min(e.from, r.at); e.to = Math.max(e.to, r.at);
+  }
+  return [...out.values()];
+}
+
+/**
+ * Admin: put strokes from the bin back where they were, at the end of their
+ * author's drawing order. Only what matches (an author, removed at or after
+ * `since`, and removed for `why`); a stroke already on the page is left as
+ * it is. Restored rows leave the bin. Inside a transaction, index loaded.
+ */
+export function restoreTrash(sql: InkSql, c: InkCache, opts: { author?: string; since?: number; why?: string } = {}): { restored: number; skipped: number } {
+  const idx = strokesOf(sql, c);
+  const rows = sql.exec<{ seq: number; author: string; name: string; why: string; data: string }>(
+    `SELECT seq, author, name, why, data FROM ink_trash WHERE at >= ? ORDER BY seq`, opts.since ?? 0).toArray()
+    .filter((r) => (!opts.author || r.author === opts.author) && (!opts.why || r.why === opts.why));
+  let restored = 0, skipped = 0;
+  const touched = new Map<string, { name: string; open: Map<Bucket, Line[]> }>();
+  for (const r of rows) {
+    const a = authorOf(idx, r.author);
+    const t = touched.get(r.author) ?? touched.set(r.author, { name: r.name, open: new Map() }).get(r.author)!;
+    for (const l of parseLines(r.data)) {
+      if (a.strokes.has(l.id)) { skipped++; continue; }
+      const bk = lastBucketFor(a, l.data.length);
+      const lines = t.open.get(bk) ?? t.open.set(bk, readBucket(sql, r.author, bk.n)).get(bk)!;
+      lines.push(l);
+      bk.ids.push(l.id); bk.size += l.data.length; c.size += l.data.length;
+      a.strokes.set(l.id, { b: bk, size: l.data.length, surface: l.surface, page: pageOf(l.data) });
+      restored++;
+    }
+    sql.exec(`DELETE FROM ink_trash WHERE seq = ?`, r.seq);
+  }
+  for (const [author, t] of touched) {
+    for (const [bk, lines] of t.open) writeBucket(sql, author, bk.n, lines);
+    // A new version, so every open copy of the page reads the restored ink.
+    const prev = c.heads.get(author);
+    const updated = Math.max(Date.now(), (prev?.updated ?? 0) + 1);
+    const name = prev?.name || t.name;
+    sql.exec(`INSERT INTO ink_head (author, updated, name) VALUES (?, ?, ?)
+              ON CONFLICT (author) DO UPDATE SET updated = excluded.updated, name = excluded.name`, author, updated, name);
+    c.heads.set(author, { author, updated, name });
+  }
+  return { restored, skipped };
 }
 
 type Head = { author: string; updated: number; name: string };
@@ -109,6 +202,8 @@ export class InkCache {
   heads = new Map<string, Head>();
   idx: Map<string, AuthorIdx> | null = null;
   size = 0;
+  /** Set when something went into the bin: the room makes sure its clear-out alarm is set. */
+  trashed = false;
 }
 
 export function loadInk(sql: InkSql): InkCache {
@@ -325,10 +420,13 @@ export function saveInk(sql: InkSql, c: InkCache, me: InkUser, body: unknown): R
   const open = new Map<Bucket, Line[]>();
   const linesOf = (bk: Bucket) => open.get(bk) ?? open.set(bk, readBucket(sql, me.uid, bk.n)).get(bk)!;
 
+  const erased: Line[] = [];
   for (const id of deleted) {
     const e = a.strokes.get(id);
     if (!e) continue;
     const lines = linesOf(e.b);
+    const gone = lines.find((l) => l.id === id);
+    if (gone) erased.push(gone);
     open.set(e.b, lines.filter((l) => l.id !== id));
     e.b.ids = e.b.ids.filter((x) => x !== id);
     e.b.size -= e.size;
@@ -361,6 +459,8 @@ export function saveInk(sql: InkSql, c: InkCache, me: InkUser, body: unknown): R
     writeBucket(sql, me.uid, bk.n, lines);
     if (!lines.length) a.buckets = a.buckets.filter((x) => x !== bk);
   }
+  // Erased, not destroyed: into the bin for TRASH_DAYS.
+  if (erased.length) { trashLines(sql, me.uid, me.name, "erase", erased); c.trashed = true; }
 
   // Strictly later than the last version, even within one millisecond.
   const now = Math.max(Date.now(), prev + 1);
@@ -396,6 +496,17 @@ export function importInk(sql: InkSql, c: InkCache, author: string, name: string
 
 /** Remove ink: one author's (a departing account), or everyone's (a deleted page). */
 export function wipeInk(sql: InkSql, c: InkCache, author?: string): void {
+  /* Into the bin first, every bucket as it is (a room still in the old
+     one-row-per-stroke table is moved to buckets so its ink is kept too). */
+  migrate(sql);
+  const at = Date.now();
+  const binned = sql.exec<{ n: number }>(
+    `INSERT INTO ink_trash (at, author, name, why, data)
+     SELECT ?, b.author, COALESCE(h.name, ''), 'wipe', b.data
+     FROM ink_bucket b LEFT JOIN ink_head h ON h.author = b.author
+     ${author ? "WHERE b.author = ?" : ""} ORDER BY b.author, b.n RETURNING 1 AS n`,
+    ...(author ? [at, author] : [at])).toArray().length;
+  if (binned) c.trashed = true;
   if (author) {
     sql.exec(`DELETE FROM ink_bucket WHERE author = ?`, author);
     sql.exec(`DELETE FROM ink_stroke WHERE author = ?`, author);
