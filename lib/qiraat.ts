@@ -24,7 +24,7 @@
  * hour: without it a fix (78:19's shadda) stayed invisible to anyone who had
  * looked at the āyah before it shipped.
  */
-export const QIRAAT_VERSION = 2;
+export const QIRAAT_VERSION = 3;
 
 export interface QiraatSeg {
   text: string;
@@ -78,9 +78,23 @@ interface UpReading { qiraa_text?: string; rewayat?: UpRewaya[] }
 export interface UpWord { ayah_word?: string; qiraat?: UpReading[] }
 export interface BaseWord { text: string }  // one word of the āyah in Ḥafṣ (text_qpc_hafs)
 
-/** Only Quranpedia's own file host is passed on as a recitation. */
-const safeAudio = (u: unknown): string | null =>
-  typeof u === "string" && /^https:\/\/files\.quranpedia\.net\/[\w./-]+\.mp3$/.test(u) ? u : null;
+/**
+ * Listen plays Shaykh ʿAbd al-Rashīd Ṣūfī only (the owner's choice), from his
+ * āyah-by-āyah recordings on Quranpedia's file host, keyed by reader|narrator.
+ * Upstream names a different reciter per narrator (al-Ḥuṣarī for Warsh, Mufṭāḥ
+ * al-Sulṭanī for Hishām...), so its links are not used. A narrator he did not
+ * record has no Listen.
+ */
+const SUFI: Record<string, number> = {
+  "أبو عمرو|الدوري": 271, "أبو عمرو|السوسي": 272, "عاصم|شعبة": 275,
+  "حمزة|خلف": 277, "الكسائي|أبو الحارث": 279, "الكسائي|الدوري": 280,
+};
+const sufiAudio = (key: string, verseKey: string): string | null => {
+  const id = SUFI[key];
+  if (!id) return null;
+  const [s, a] = verseKey.split(":").map(Number);
+  return `https://files.quranpedia.net/recitations/${id}/${String(s).padStart(3, "0")}${String(a).padStart(3, "0")}.mp3`;
+};
 
 /** How alike two bare words are, 0 to 1 (longest common subsequence over the longer). */
 function alike(a: string, b: string): number {
@@ -171,7 +185,7 @@ function shaddaWords(words: string[], note: string | null, hafsNote: string | nu
   return changed ? out : null;
 }
 
-interface Entry { at: number; len: number; skip: number; readings: { words: string[] | null; note: string | null; who: Set<string>; audio: Map<string, string | null> }[] }
+interface Entry { at: number; len: number; skip: number; readings: { words: string[] | null; note: string | null; who: Set<string> }[] }
 
 /**
  * The āyah's cards. `words` are this āyah's entries; `prev` the āyah before's,
@@ -211,13 +225,12 @@ export function buildCards(verseKey: string, base: BaseWord[], words: UpWord[], 
       const text = String(r.qiraa_text ?? "").slice(0, 300);
       if (!text || !Array.isArray(r.rewayat)) continue;
       const p = parseReading(text, all);
-      const who = new Set<string>(), audio = new Map<string, string | null>();
+      const who = new Set<string>();
       for (const w of r.rewayat) {
         const k = narratorKey(String(w.rawi?.qiraa?.short_name ?? ""), String(w.rawi?.name ?? ""));
         who.add(k);
-        audio.set(k, safeAudio(w.audio));
       }
-      readings.push({ words: p.words ? p.words.slice(skip, keep) : null, note: p.note, who, audio });
+      readings.push({ words: p.words ? p.words.slice(skip, keep) : null, note: p.note, who });
     }
     if (readings.length > 1) entries.push({ at, len: run.length, skip, readings });
   };
@@ -277,13 +290,12 @@ export function buildCards(verseKey: string, base: BaseWord[], words: UpWord[], 
     const keys = rd.narrators.map(([ar]) => narratorKey(rd.ar, ar));
     const picks = keys.map(pick);
     const same = picks[0].every((p, j) => p === picks[1][j]);
-    const audioOf = (k: string) => { for (const e of entries) for (const r of e.readings) { const a = r.audio.get(k); if (a) return a; } return null; };
     const make = (which: number[]) => {
       const { segs, differs } = segsFor(picks[which[0]]);
       cards.push({
         reader: { n: i + 1, ar: rd.ar, en: rd.en },
         narrators: which.map((w) => ({ ar: rd.narrators[w][0], en: rd.narrators[w][1] })),
-        segs, differs, audio: audioOf(keys[which[0]]),
+        segs, differs, audio: which.map((w) => sufiAudio(keys[w], verseKey)).find(Boolean) ?? null,
       });
     };
     if (same) make([0, 1]); else { make([0]); make([1]); }

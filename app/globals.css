@@ -4207,6 +4207,12 @@ input, textarea { font: inherit; color: inherit; }
   opacity: 0.28;
   cursor: not-allowed;
 }
+/* Dark mode: mid-grey 1.75px glyphs on the dark rail were too faint to find
+   on an iPad (the owner's report). The tools are drawn in white, a touch
+   heavier, and the resting Undo/Redo keep enough to be seen. */
+[data-theme="dark"] .ctr-btn:not([data-active="true"]):not(.ctr-btn--danger):not([data-save="saving"]):not([data-save="failed"]) { color: #fff; }
+[data-theme="dark"] .ctr-btn svg { stroke-width: 2.1; }
+[data-theme="dark"] .ctr-btn:disabled { opacity: 0.42; }
 .ctr-btn--danger {
   color: oklch(0.5 0.18 20);
 }
