@@ -40,7 +40,7 @@ export function loadChapters(): Promise<ChapterLite[]> {
 
 /** Which sūrahs of a book have timings (or subtitles) yet: one small index file per book and kind. */
 const indexCache = new Map<string, Promise<Set<number>>>();
-function readySurahs(book: string, kind: "times" | "captions"): Promise<Set<number>> {
+function readySurahs(book: string, kind: "times" | "captions" | "words"): Promise<Set<number>> {
   const k = `${book}/${kind}`;
   let p = indexCache.get(k);
   if (!p) {
@@ -55,6 +55,9 @@ function readySurahs(book: string, kind: "times" | "captions"): Promise<Set<numb
 }
 const timedSurahs = (book: string) => readySurahs(book, "times");
 
+/** When each word of the commentary is said: per group (keyed by its first āyah), seconds per word (-1: not said), with the parts' real lengths. */
+interface WordTimes { v: 1; durs: number[]; groups: Record<string, number[]> }
+
 /** Subtitles of a sūrah: the commentary line by line ([part, start, end, Arabic, English]) and the āyāt in English. */
 interface Subtitles { v: 1; lines: [number, number, number, string, string][]; ayahEn: (string | null)[] }
 
@@ -67,7 +70,7 @@ const fmt = (s: number) => {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = Math.floor(s % 60);
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
 };
-function mediaUrl(book: string, kind: "times" | "captions", surah: number | "index") {
+function mediaUrl(book: string, kind: "times" | "captions" | "words", surah: number | "index") {
   const local = /^(localhost|127\.0\.0\.1)(:|$)/.test(PARTYKIT_HOST);
   const name = surah === "index" ? "index" : String(surah).padStart(3, "0");
   return `${local ? "http" : "https"}://${PARTYKIT_HOST}/media/library/${book}/${kind}/${name}.json`;
@@ -182,6 +185,34 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
     return () => { live = false; };
   }, [book, bookId, surah, parts.length]);
 
+  const [wordData, setWordData] = useState<WordTimes | null>(null);
+  useEffect(() => {
+    let live = true;
+    setWordData(null);
+    if (!book.audio || !parts.length) return;
+    readySurahs(bookId, "words")
+      .then((done) => (done.has(surah) ? fetch(mediaUrl(bookId, "words", surah)).then((r) => (r.ok ? r.json() : null)) : null))
+      .then((w: WordTimes | null) => { if (live && w && w.groups) setWordData(w); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [book, bookId, surah, parts.length]);
+  /* The word times on the player's own timeline: the pipeline measured each
+     part's real length, the player counts by the manifest's, so a time is
+     moved to its part first. */
+  const wordTimes = useMemo(() => {
+    if (!wordData) return null;
+    const m = new Map<number, number[]>();
+    for (const [from, secs] of Object.entries(wordData.groups)) {
+      m.set(Number(from), secs.map((t) => {
+        if (t < 0) return -1;
+        let p = 0, b = 0;
+        while (p < wordData.durs.length - 1 && t >= b + wordData.durs[p]) { b += wordData.durs[p]; p++; }
+        return (offsets[p] ?? 0) + (t - b);
+      }));
+    }
+    return m;
+  }, [wordData, offsets]);
+
   const startOf = useCallback((ayah: number): number | null => {
     const at = times?.ayah[ayah];
     return at ? (offsets[at[0]] ?? 0) + at[1] : null;
@@ -268,8 +299,52 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
     return null;
   }, [subs, capsOn, now, lineStarts, offsets, activeAyah, startOf, data, surah]);
 
-  // Keep it in view, unless the reader has just scrolled away themselves.
   const touchedAt = useRef(0);
+  /* The word being said. The audio's own clock ticks about four times a
+     second, slower than speech, so while playing this reads the position on
+     every frame and re-renders only when the word changes. */
+  const [activeWord, setActiveWord] = useState(-1);
+  const activeGroupRef = useRef(activeGroup);
+  activeGroupRef.current = activeGroup;
+  useEffect(() => {
+    if (!playing || !wordTimes || !data) { if (!playing) return; setActiveWord(-1); return; }
+    let raf = 0, last = -2;
+    const tick = () => {
+      const a = audioRef.current;
+      const gi = activeGroupRef.current;
+      const g = gi >= 0 ? data.groups[gi] : null;
+      const times = g ? wordTimes.get(g.from) : undefined;
+      let w = -1;
+      if (a && times) {
+        const t = offsets[part] + a.currentTime;
+        // Last word started; and not after the commentary has ended (the next āyah's recitation).
+        for (let k = 0; k < times.length; k++) if (times[k] >= 0 && times[k] <= t + 0.05) w = k;
+        if (w >= 0) {
+          let nextT = -1;
+          for (let k = w + 1; k < times.length; k++) if (times[k] >= 0) { nextT = times[k]; break; }
+          if (nextT < 0 && t - times[w] > 2.5) w = -1;   // the last word was a while ago
+        }
+      }
+      if (w !== last) { last = w; setActiveWord(w); }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, wordTimes, data, offsets, part]);
+
+  // Keep the word being said on screen in a long passage.
+  useEffect(() => {
+    if (activeWord < 0 || activeGroup < 0 || !playing || Date.now() - touchedAt.current < 6000) return;
+    const el = bodyRef.current?.querySelector(`[data-group="${activeGroup}"] [data-w="${activeWord}"]`);
+    const box = bodyRef.current?.getBoundingClientRect();
+    if (!el || !box) return;
+    const r = el.getBoundingClientRect();
+    if (r.top < box.top + box.height * 0.12 || r.bottom > box.top + box.height * 0.6) {
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [activeWord, activeGroup, playing]);
+
+  // Keep it in view, unless the reader has just scrolled away themselves.
   useEffect(() => {
     if (activeGroup < 0 || !playing || Date.now() - touchedAt.current < 6000) return;
     bodyRef.current?.querySelector(`[data-group="${activeGroup}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -389,6 +464,8 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
               surah={surah}
               ayat={data.ayat}
               active={i === activeGroup}
+              timed={!!wordTimes?.has(g.from)}
+              word={i === activeGroup ? activeWord : -1}
               start={starts[i] ?? null}
               embed={embed}
               done={embedded === i}
@@ -547,8 +624,8 @@ function SurahPicker({ chapters, current, onPick, onClose, hasAudio, audioBook }
 }
 
 /** One passage: its āyāt, its reference (and Embed), its commentary. */
-const Passage = memo(function Passage({ g, i, surah, ayat, active, start, embed, done, onSeek, onEmbed }: {
-  g: LibraryGroup; i: number; surah: number; ayat: string[]; active: boolean; start: number | null;
+const Passage = memo(function Passage({ g, i, surah, ayat, active, timed, word, start, embed, done, onSeek, onEmbed }: {
+  g: LibraryGroup; i: number; surah: number; ayat: string[]; active: boolean; timed: boolean; word: number; start: number | null;
   embed: boolean; done: boolean; onSeek: (t: number) => void; onEmbed: (i: number) => void;
 }) {
   const playable = start !== null;
@@ -581,10 +658,27 @@ const Passage = memo(function Passage({ g, i, surah, ayat, active, start, embed,
         <div className="lr-ref">{g.from === g.to ? `${surah}:${g.from}` : `${surah}:${g.from}–${g.to}`}</div>
       </div>
       {g.paras.length > 0 && (
-        <div className="lr-comm" lang="ar" dir="rtl">
-          {g.paras.map((p, k) => <p key={k}>{p}</p>)}
+        <div className="lr-comm" lang="ar" dir="rtl" data-reading={active && word >= 0 ? "true" : "false"}>
+          {timed ? <TimedParas paras={g.paras} word={word} /> : g.paras.map((p, k) => <p key={k}>{p}</p>)}
         </div>
       )}
     </section>
   );
 });
+
+/** The commentary as words, numbered as the pipeline numbers them (whitespace, across paragraphs), the one being said lit. */
+function TimedParas({ paras, word }: { paras: string[]; word: number }) {
+  let k = 0;
+  return (
+    <>
+      {paras.map((p, pi) => (
+        <p key={pi}>
+          {p.split(/\s+/).map((w) => {
+            const n = k++;
+            return <span key={n} className="lr-w" data-w={n} data-on={n === word ? "true" : undefined} data-said={word >= 0 && n < word ? "true" : undefined}>{w} </span>;
+          })}
+        </p>
+      ))}
+    </>
+  );
+}

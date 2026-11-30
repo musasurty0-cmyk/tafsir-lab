@@ -17223,3 +17223,11 @@ body {
   .lr-cc { grid-area: cc; }
 }
 @media (pointer: coarse) { .lr-cc { width: 44px; height: 44px; } }
+
+/* Word by word, in the passage being read: the word being said lit, the
+   words still to come a step quieter. The light is a shadow, so lines do
+   not reflow as it moves. */
+.lr-w { border-radius: 6px; transition: background-color 120ms linear, box-shadow 120ms linear, color 120ms linear; }
+.lr-comm[data-reading="true"] .lr-w { color: var(--ink-3); }
+.lr-comm[data-reading="true"] .lr-w[data-said="true"] { color: var(--ink); }
+.lr-comm .lr-w[data-on="true"] { color: var(--ink); background: color-mix(in oklch, var(--accent) 34%, transparent); box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 34%, transparent); }
