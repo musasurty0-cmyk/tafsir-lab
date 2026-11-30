@@ -18,6 +18,7 @@ import { db } from "@/lib/db";
 import WorkspacePageView from "@/components/workspace/WorkspacePageView";
 import type { CanvasViewport } from "@/components/workspace/ModeBPage";
 import { fetchChapter, fetchVerses } from "@/lib/quran-api";
+import { markPageOpened } from "@/lib/services/last-opened";
 
 export default async function PageViewPage({
   params,
@@ -143,6 +144,7 @@ export default async function PageViewPage({
       (activePage.status === "archived" && isAdmin(role));
 
     if (visible) {
+      markPageOpened(pageId, userId);   // "Continue studying" on /home
       normalizedPage = {
         ...activePage,
         userPrefs: userPrefs

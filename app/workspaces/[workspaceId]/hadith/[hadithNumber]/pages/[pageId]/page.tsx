@@ -13,6 +13,7 @@ import { db } from "@/lib/db";
 import { getWorkspaceWithRole } from "@/lib/services/workspaces.service";
 import { getHadith, HADITH_COUNT } from "@/lib/hadith";
 import HadithShell from "@/components/workspace/HadithShell";
+import { markPageOpened } from "@/lib/services/last-opened";
 
 export default async function HadithPageView({
   params,
@@ -45,6 +46,7 @@ export default async function HadithPageView({
       || page.workspaceSurah.surahNumber !== n) {
     notFound();
   }
+  markPageOpened(page.id, userId);   // "Continue studying" on /home
 
   return (
     <HadithShell

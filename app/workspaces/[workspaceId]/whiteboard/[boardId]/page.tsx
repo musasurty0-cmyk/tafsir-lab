@@ -11,6 +11,7 @@ import * as WorkspacesService from "@/lib/services/workspaces.service";
 import * as PagesService from "@/lib/services/pages.service";
 import WhiteboardShell from "@/components/workspace/WhiteboardShell";
 import { gatePage } from "@/lib/services/page-gate";
+import { markPageOpened } from "@/lib/services/last-opened";
 
 export default async function BoardRoute({
   params,
@@ -27,6 +28,7 @@ export default async function BoardRoute({
   ]));
 
   if (!board) notFound();
+  markPageOpened(board.id, userId);   // "Continue studying" on /home
 
   // A board that holds an Arabic lesson's notes goes back to that lesson.
   const lesson = workspace.kind === "arabic"

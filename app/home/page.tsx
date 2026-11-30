@@ -3,7 +3,7 @@
  *
  * Fetches in parallel:
  *   1. All workspaces (with surah counts + role)
- *   2. Most recently created page (resume card)
+ *   2. The page the reader last opened (resume card)
  *   3. User profile (name + avatar)
  *   4. Latest-started surah per workspace (card subtitles + last-studied date)
  *   5. Chapter list (surah names for display)
@@ -20,6 +20,42 @@ import HomeClient from "./HomeClient";
 
 export const dynamic = "force-dynamic";
 
+/* What a resume card needs to know about a page. `kind` is what makes the
+   number meaningful: 7 is al-Aʿrāf in a Qurʾān workspace and the seventh
+   hadith in a Nawawi one. Without it the card resolved every number through
+   the sūrah list and told a reader studying hadith that they were in
+   al-Fātiḥah. */
+const RESUME_SELECT = {
+  id: true,
+  title: true,
+  workspaceSurah: {
+    select: {
+      surahNumber: true,
+      workspace: { select: { id: true, name: true, kind: true } },
+    },
+  },
+} as const;
+
+/* "Continue studying" is the page this reader last OPENED (stamped by the page
+   routes, sql 031). It used to be the newest page CREATED in any workspace
+   they belong to, so a page someone else made in a shared workspace, or the
+   hadith page made the first time a hadith was opened, held the card long
+   after the reader had moved on. Readers with no stamp yet fall back to the
+   newest page they made themselves, then to the newest page anywhere. */
+async function findLastPage(userId: string) {
+  const inMyWorkspaces = { workspaceSurah: { workspace: { members: { some: { userId } } } } };
+  const opened = await db.pageUserPrefs.findFirst({
+    where:   { userId, openedAt: { not: null }, page: inMyWorkspaces },
+    orderBy: { openedAt: "desc" },
+    select:  { page: { select: RESUME_SELECT } },
+  });
+  if (opened) return opened.page;
+  return (
+    (await db.page.findFirst({ where: { ...inMyWorkspaces, createdById: userId }, orderBy: { createdAt: "desc" }, select: RESUME_SELECT })) ??
+    (await db.page.findFirst({ where: inMyWorkspaces, orderBy: { createdAt: "desc" }, select: RESUME_SELECT }))
+  );
+}
+
 export default async function HomePage() {
   let userId: string;
   try {
@@ -32,28 +68,7 @@ export default async function HomePage() {
   const [workspaces, lastPage, user, latestSurahs, chapters] = await Promise.all([
     listForUser(userId).catch((e) => { console.error("[home] listForUser failed:", e); throw e; }),
 
-    db.page.findFirst({
-      where: {
-        workspaceSurah: {
-          workspace: { members: { some: { userId } } },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        title: true,
-        workspaceSurah: {
-          select: {
-            surahNumber: true,
-            /* `kind` is what makes the number meaningful: 7 is al-Aʿrāf in a
-               Qurʾān workspace and the seventh hadith in a Nawawi one. Without
-               it the card resolved every number through the sūrah list and
-               told a reader studying hadith that they were in al-Fātiḥah. */
-            workspace: { select: { id: true, name: true, kind: true } },
-          },
-        },
-      },
-    }).catch((e) => { console.error("[home] lastPage query failed:", e); throw e; }),
+    findLastPage(userId).catch((e) => { console.error("[home] lastPage query failed:", e); throw e; }),
 
     db.user.findUnique({
       where:  { id: userId },

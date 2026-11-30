@@ -424,11 +424,14 @@ model PageUserPrefs {
   collapsedAyahs Int[]  @default([])
   // { x: number, y: number, zoom: number } — Mode B only
   canvasViewport Json?
+  // When this user last opened the page: what "Continue studying" resumes (sql 031).
+  openedAt       DateTime? @db.Timestamptz(6)
 
   page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([pageId, userId])
+  @@index([userId, openedAt(sort: Desc)])
 }
 
 // ─────────────────────────────────────────────────────────────
