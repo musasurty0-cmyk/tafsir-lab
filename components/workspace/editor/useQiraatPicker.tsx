@@ -14,7 +14,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 import { ayahCount } from "@/lib/quran-meta";
-import type { QiraatAyah, QiraatCard } from "@/lib/qiraat";
+import { QIRAAT_VERSION, type QiraatAyah, type QiraatCard } from "@/lib/qiraat";
 import QiraatText, { QiraatNotes } from "./QiraatText";
 
 type Range = { from: number; to: number };
@@ -26,7 +26,7 @@ function load(verseKey: string): Promise<QiraatAyah> {
   let p = cache.get(verseKey);
   if (!p) {
     const [s, a] = verseKey.split(":");
-    p = fetch(`/api/qiraat/${s}/${a}`)
+    p = fetch(`/api/qiraat/${s}/${a}?v=${QIRAAT_VERSION}`)
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.error || "The readings could not be fetched. Try again.");

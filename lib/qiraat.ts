@@ -18,6 +18,14 @@
  * two narrators read this āyah differently.
  */
 
+/**
+ * Bump whenever buildCards changes what it returns. The picker puts it in the
+ * request (?v=), because /api/qiraat answers are cached in the browser for an
+ * hour: without it a fix (78:19's shadda) stayed invisible to anyone who had
+ * looked at the āyah before it shipped.
+ */
+export const QIRAAT_VERSION = 2;
+
 export interface QiraatSeg {
   text: string;
   /** Read differently from Ḥafṣ here. */
