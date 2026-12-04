@@ -45,10 +45,19 @@
   -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
 }
 .um-bar-in { max-width: 880px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.um-plans { display: flex; gap: 4px; padding: 3px; border-radius: 13px; background: var(--um-tile); overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.um-plans::-webkit-scrollbar { display: none; }
+.um-plans button {
+  flex: none; display: flex; flex-direction: column; align-items: flex-start; padding: 5px 14px; border-radius: 10px; min-height: 44px;
+  font-size: 13px; color: var(--ink-3); transition: background 180ms ease, color 180ms ease; text-align: left;
+}
+.um-plans button span { font-weight: 500; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.um-plans button b { font-size: 16px; font-weight: 700; color: inherit; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.um-plans button[aria-selected="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px oklch(0 0 0 / 0.1); }
 .um-total { display: flex; align-items: baseline; gap: 10px; font-variant-numeric: tabular-nums; }
 .um-total b { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
 .um-total span { font-size: 14px; color: var(--ink-3); }
-.um-bar-tools { display: flex; gap: 8px; }
+.um-bar-tools { display: flex; gap: 8px; flex: none; }
 .um-tool {
   min-height: 36px; padding: 0 14px; border-radius: 10px; font-size: 14px; font-weight: 500; color: var(--ink-2);
   background: var(--um-tile); transition: background 160ms ease;
@@ -64,7 +73,17 @@
 .um-note button { color: var(--accent-ink); font-weight: 600; min-height: 36px; }
 
 /* ── Who's going ── */
-.um-who { max-width: 880px; margin: 18px auto 0; padding: 0 20px; display: flex; flex-wrap: wrap; gap: 10px; }
+.um-who { max-width: 880px; margin: 22px auto 0; padding: 0 20px; display: flex; flex-direction: column; gap: 10px; }
+.um-who-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.um-name input {
+  width: 100%; border: 0; background: transparent; padding: 0 2px; color: var(--ink);
+  font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.2;
+}
+.um-name input:hover { background: color-mix(in oklch, var(--ink) 4%, transparent); border-radius: 10px; }
+.um-who-tools { margin-left: auto; display: flex; gap: 18px; }
+.um-who-tools button { min-height: 36px; font-size: 15px; font-weight: 600; color: var(--accent-ink); }
+.um-who-tools button:last-child { color: var(--ink-3); }
+.um-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .um-stepper, .um-rate {
   display: inline-flex; align-items: center; gap: 4px; height: 48px; padding: 0 6px 0 16px; border-radius: 14px;
   background: var(--um-tile); font-size: 15px; color: var(--ink-3);
@@ -169,7 +188,31 @@
 .um-sum-total span { font-size: 18px; font-weight: 600; }
 .um-sum-total b { font-size: 40px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .um-sum-each { margin-top: 4px; font-size: 15px; opacity: 0.72; text-align: right; }
-.um-fine { margin-top: 18px; font-size: 13px; opacity: 0.55; }
+.um-fine { max-width: 840px; margin: 22px auto 0; padding: 0 20px; font-size: 13px; color: var(--ink-4); text-align: center; }
+
+/* ── Compare ── */
+.um-cmp { max-width: 880px; margin: 34px auto 0; padding: 0 20px; }
+.um-cmp h2 { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 14px; }
+.um-cmp-scroll { overflow-x: auto; border-radius: 22px; background: var(--um-tile); }
+.um-cmp table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.um-cmp th, .um-cmp td { padding: 13px 16px; text-align: left; vertical-align: top; }
+.um-cmp tbody tr + tr th, .um-cmp tbody tr + tr td { box-shadow: 0 -1px 0 var(--line); }
+.um-cmp tbody th { font-size: 14px; font-weight: 500; color: var(--ink-3); white-space: nowrap; width: 1%; }
+.um-cmp td { font-size: 15px; font-weight: 600; min-width: 170px; }
+.um-cmp td small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--ink-3); }
+.um-cmp thead button {
+  min-height: 36px; padding: 0 12px; margin-left: -12px; border-radius: 10px; font-size: 16px; font-weight: 700; color: var(--ink-3);
+}
+.um-cmp thead button[aria-pressed="true"] { color: var(--ink); background: var(--bg); }
+.um-cmp-total td b { font-size: 22px; letter-spacing: -0.02em; margin-right: 8px; }
+.um-cmp-total td[data-best] b { color: var(--accent-ink); }
+.um-dim { color: var(--ink-4); font-weight: 400; }
+.um-cmp-empty { text-align: center; padding: 34px 20px 8px; }
+.um-cmp-empty p { max-width: 460px; margin: 0 auto 18px; color: var(--ink-3); font-size: 17px; text-wrap: balance; }
+.um-primary {
+  min-height: 44px; padding: 0 22px; border-radius: 12px; background: var(--accent); color: oklch(0.99 0 0) !important;
+  font-size: 16px; font-weight: 600;
+}
 
 .um-toast {
   position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 9999;
@@ -191,5 +234,11 @@
   .um-pick { grid-row: 1; margin-top: 18px; }
   .um-total b { font-size: 22px; }
   .um-sum { margin: 26px 16px 0; padding: 24px 20px 22px; }
+  .um-bar-in { flex-wrap: wrap; }
+  .um-plans { width: 100%; }
+  .um-bar-tools { width: 100%; }
+  .um-bar-tools .um-tool { flex: 1; }
+  .um-name input { font-size: 26px; }
+  .um-who-tools { margin-left: 0; }
   .um-sum-total b { font-size: 34px; }
 }

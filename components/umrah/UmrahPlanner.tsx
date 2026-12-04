@@ -1,46 +1,57 @@
 "use client";
 
 /**
- * /umrah: plan an ʿumrah from London, step by step, in the order you travel:
- * fly to Madinah, stay, the Haramain train to Makkah, stay, fly home.
+ * /umrah: plan an ʿumrah from London and compare ways of doing it.
+ *
+ * You keep several plans, each a whole trip in the order you travel: fly in,
+ * stay in the first city, the Haramain train, stay in the second, fly home.
+ * A plan can go Madinah first or Makkah first, fly into Madinah or Jeddah and
+ * home from either. "Duplicate" copies a plan so one thing can be changed
+ * (a hotel, a date, the route) and the two compared in the table at the end.
  *
  * Nothing is fetched or booked. Each step builds the search for its dates
  * (Skyscanner for flights, Booking.com for hotels, the Haramain site for the
- * train). You write in the prices you find, pick one option per step, and the
- * trip adds itself up. Dates follow from each other: the Madinah nights decide
- * the train day, the Makkah nights decide the day home.
+ * train). You write in the prices you find; within a step the cheapest day is
+ * used unless you pick another. Dates follow from each other: the nights in
+ * the first city decide the train day, the nights in the second the day home.
  *
- * The plan is kept in this browser (localStorage). "Copy link" puts the whole
- * plan in the link's #fragment, which never reaches the server, so a plan can
- * go to a travelling companion without an account.
+ * Plans are kept in this browser (localStorage). "Copy link" puts the plan on
+ * screen in the link's #fragment, which never reaches the server; opening such
+ * a link adds that plan beside your own.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 type Cur = "GBP" | "SAR";
+type City = "med" | "mak";
+type Airport = "med" | "jed";
 type Flight = { id: string; date: string; price: string; note: string };
 type Hotel = { id: string; name: string; price: string; cur: Cur };
 type Stay = { nights: number; opts: Hotel[]; pick: string | null };
 type Plan = {
-  v: 1;
+  id: string;
+  name: string;
+  first: City;                                   // which city you stay in first
   travellers: number;
   rooms: number;
   sar: number;                                   // riyals to the pound
-  out: { month: string; opts: Flight[]; pick: string | null; nextDay: boolean };
+  out: { to: Airport; month: string; opts: Flight[]; pick: string | null; nextDay: boolean };
   med: Stay;
   train: { time: string; cls: "economy" | "business"; price: string; cur: Cur };
   mak: Stay;
-  back: { from: "jed" | "med"; month: string; opts: Flight[]; pick: string | null };
+  back: { from: Airport; month: string; opts: Flight[]; pick: string | null };
 };
+type Store = { v: 2; active: string; plans: Plan[] };
 
-const KEY = "tl-umrah:v1";
-const BEFORE_SHARE = "tl-umrah:before-shared-link";
-const SHARED_FLAG = "tl-umrah:opened-shared";
+const KEY = "tl-umrah:v2";
+const OLD_KEY = "tl-umrah:v1";
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 const flight = (date = ""): Flight => ({ id: uid(), date, price: "", note: "" });
 const hotel = (): Hotel => ({ id: uid(), name: "", price: "", cur: "SAR" });
+const CITY = { med: "Madinah", mak: "Makkah" } as const;
+const AIRPORT = { med: "Madinah", jed: "Jeddah" } as const;
 
 function nextMonth(): string {
   const d = new Date();
@@ -48,17 +59,46 @@ function nextMonth(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-function fresh(): Plan {
+function fresh(name = "Plan A"): Plan {
   const m = nextMonth();
   return {
-    v: 1, travellers: 1, rooms: 1, sar: 4.75,
-    out: { month: m, opts: [flight(), flight()], pick: null, nextDay: false },
+    id: uid(), name, first: "med", travellers: 1, rooms: 1, sar: 4.75,
+    out: { to: "med", month: m, opts: [flight(), flight()], pick: null, nextDay: false },
     med: { nights: 4, opts: [hotel()], pick: null },
     train: { time: "", cls: "economy", price: "", cur: "SAR" },
     mak: { nights: 5, opts: [hotel()], pick: null },
     back: { from: "jed", month: m, opts: [flight()], pick: null },
   };
 }
+/** Fills in anything an older or shared plan lacks. */
+function normalise(p: Partial<Plan>, name = "Plan A"): Plan {
+  const f = fresh(name);
+  return {
+    ...f, ...p,
+    id: p.id || f.id, name: p.name || name, first: p.first === "mak" ? "mak" : "med",
+    out: { ...f.out, ...p.out, to: p.out?.to === "jed" ? "jed" : "med" },
+    back: { ...f.back, ...p.back, from: p.back?.from === "med" ? "med" : "jed" },
+    med: { ...f.med, ...p.med }, mak: { ...f.mak, ...p.mak }, train: { ...f.train, ...p.train },
+  } as Plan;
+}
+/** A copy with fresh ids, so its options can be picked apart from the original. */
+function duplicate(p: Plan, name: string): Plan {
+  const re = <T extends { id: string }>(xs: T[], pick: string | null) => {
+    const map = new Map<string, string>();
+    const out = xs.map((x) => { const id = uid(); map.set(x.id, id); return { ...x, id }; });
+    return { opts: out, pick: pick ? map.get(pick) ?? null : null };
+  };
+  const o = re(p.out.opts, p.out.pick), b = re(p.back.opts, p.back.pick), md = re(p.med.opts, p.med.pick), mk = re(p.mak.opts, p.mak.pick);
+  return {
+    ...structuredClone(p), id: uid(), name,
+    out: { ...p.out, opts: o.opts, pick: o.pick }, back: { ...p.back, opts: b.opts, pick: b.pick },
+    med: { ...p.med, opts: md.opts, pick: md.pick }, mak: { ...p.mak, opts: mk.opts, pick: mk.pick },
+  };
+}
+const nextName = (plans: Plan[]) => {
+  for (let i = 0; i < 26; i++) { const n = `Plan ${String.fromCharCode(65 + i)}`; if (!plans.some((p) => p.name === n)) return n; }
+  return `Plan ${plans.length + 1}`;
+};
 
 /* ── Dates: ISO days only, all arithmetic in UTC so no clock can shift a day ── */
 const addDays = (iso: string, n: number) => {
@@ -86,13 +126,13 @@ const skyDay = (from: string, to: string, iso: string, n: number) =>
   `${SKY}/${from}/${to}/${yymmdd(iso)}/?adultsv2=${n}&cabinclass=economy&rtn=0`;
 const skyMonth = (from: string, to: string, ym: string, n: number) =>
   `${SKY}/${from}/${to}/?adultsv2=${n}&cabinclass=economy&rtn=0&oym=${ym.slice(2, 4)}${ym.slice(5, 7)}&selectedoday=01`;
-const skyBoth = (dep: string, back: string, home: string, n: number) =>
-  `https://www.skyscanner.net/transport/d/lond/${dep}/med/${home}/${back}/lond/?adultsv2=${n}&cabinclass=economy`;
+const skyBoth = (dep: string, into: string, home: string, back: string, n: number) =>
+  `https://www.skyscanner.net/transport/d/lond/${dep}/${into}/${home}/${back}/lond/?adultsv2=${n}&cabinclass=economy`;
 const booking = (city: string, a: string, b: string, n: number, rooms: number) =>
   `https://www.booking.com/searchresults.en-gb.html?ss=${encodeURIComponent(city)}&checkin=${a}&checkout=${b}&group_adults=${n}&no_rooms=${rooms}&group_children=0`;
 const HHR = "https://sar.hhr.sa/";
 
-const HOTELS = {
+const HOTELS: Record<City, string[]> = {
   med: ["Anwar Al Madinah Mövenpick", "Pullman Zamzam Madinah", "Dar Al Taqwa", "Shaza Al Madina", "The Oberoi Madina", "Madinah Hilton", "Crowne Plaza Madinah", "Elaf Taiba", "Frontel Al Harithia", "Al Aqeeq Madinah"],
   mak: ["Swissôtel Makkah", "Pullman Zamzam Makkah", "Fairmont Makkah Clock Royal Tower", "Raffles Makkah Palace", "Mövenpick Hajar Tower Makkah", "Conrad Makkah", "Hilton Suites Makkah", "Hyatt Regency Makkah", "Le Méridien Makkah", "Anjum Makkah"],
 };
@@ -105,112 +145,147 @@ function chosenFlight(opts: Flight[], pick: string | null) {
   return { chosen: picked ?? cheapest ?? opts.find((o) => o.date) ?? null, cheapest };
 }
 function chosenHotel(s: Stay) {
-  return s.opts.find((o) => o.id === s.pick) ?? s.opts.find((o) => !Number.isNaN(num(o.price))) ?? null;
+  return s.opts.find((o) => o.id === s.pick) ?? cheapestHotel(s) ?? null;
+}
+function cheapestHotel(s: Stay) {
+  return s.opts.filter((o) => !Number.isNaN(num(o.price))).reduce<Hotel | null>((a, o) => (!a || perNightGbp(o, 4.75) < perNightGbp(a, 4.75) ? o : a), null);
+}
+const perNightGbp = (h: Hotel, sar: number) => { const v = num(h.price); return Number.isNaN(v) ? NaN : h.cur === "GBP" ? v : v / (sar || 4.75); };
+
+/** Everything a plan adds up to, for its own page and for the comparison. */
+function trip(plan: Plan) {
+  const n = plan.travellers;
+  const second: City = plan.first === "med" ? "mak" : "med";
+  const out = chosenFlight(plan.out.opts, plan.out.pick);
+  const dep = out.chosen?.date ?? "";
+  const arrive = dep ? addDays(dep, plan.out.nextDay ? 1 : 0) : "";
+  const trainDay = arrive ? addDays(arrive, plan[plan.first].nights) : "";
+  const homeDay = trainDay ? addDays(trainDay, plan[second].nights) : "";
+  const back = chosenFlight(plan.back.opts, plan.back.pick);
+  const toGbp = (v: number, cur: Cur) => (cur === "GBP" ? v : v / (plan.sar || 4.75));
+  const medH = chosenHotel(plan.med), makH = chosenHotel(plan.mak);
+  const stayCost = (s: Stay, h: Hotel | null) => (h ? (toGbp(num(h.price), h.cur) || 0) * s.nights * plan.rooms : 0);
+  const parts = {
+    out: (num(out.chosen?.price ?? "") || 0) * n,
+    back: (num(back.chosen?.price ?? "") || 0) * n,
+    med: stayCost(plan.med, medH),
+    train: (toGbp(num(plan.train.price), plan.train.cur) || 0) * n,
+    mak: stayCost(plan.mak, makH),
+  };
+  const total = parts.out + parts.back + parts.med + parts.train + parts.mak;
+  const stayFrom: Record<City, string> = { [plan.first]: arrive, [second]: trainDay } as Record<City, string>;
+  return { n, second, out, dep, arrive, trainDay, homeDay, back, medH, makH, parts, total, stayFrom };
 }
 
-/* ── Share links: the plan as base64url JSON in the fragment ── */
+/* ── Share links: one plan as base64url JSON in the fragment ── */
 function encodePlan(p: Plan) {
-  const bytes = new TextEncoder().encode(JSON.stringify(p));
+  const bytes = new TextEncoder().encode(JSON.stringify({ v: 2, plan: p }));
   let s = ""; bytes.forEach((b) => { s += String.fromCharCode(b); });
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 function decodePlan(s: string): Plan | null {
   try {
     const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
-    const p = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
-    return p && p.v === 1 ? { ...fresh(), ...p } : null;
+    const j = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+    if (j?.v === 2 && j.plan) return normalise(j.plan, "Shared plan");
+    if (j?.v === 1) return normalise(j, "Shared plan");
+    return null;
   } catch { return null; }
 }
 
-export default function UmrahPlanner() {
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-  const [shared, setShared] = useState(false);
+function load(): Store {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const s = JSON.parse(raw) as Store;
+      if (s?.v === 2 && Array.isArray(s.plans) && s.plans.length) {
+        const plans = s.plans.map((p, i) => normalise(p, `Plan ${String.fromCharCode(65 + i)}`));
+        return { v: 2, plans, active: plans.some((p) => p.id === s.active) ? s.active : plans[0].id };
+      }
+    }
+    const old = localStorage.getItem(OLD_KEY);                 // the first version kept one plan
+    if (old) { const p = normalise(JSON.parse(old)); return { v: 2, active: p.id, plans: [p] }; }
+  } catch { /* private mode or a damaged entry: start fresh */ }
+  const p = fresh();
+  return { v: 2, active: p.id, plans: [p] };
+}
+function save(s: Store) {
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: still works this visit */ }
+}
 
-  // The plan lives in this browser; a shared link opens the plan it carries.
+export default function UmrahPlanner() {
+  const [store, setStore] = useState<Store | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Plans live in this browser; a shared link adds the plan it carries.
   useEffect(() => {
     const m = location.hash.match(/p=([A-Za-z0-9_-]+)/);
     const fromLink = m ? decodePlan(m[1]) : null;
-    const stored = (): Plan | null => {
-      try { const raw = localStorage.getItem(KEY); return raw ? { ...fresh(), ...JSON.parse(raw) } : null; } catch { return null; }
-    };
-    /* A shared plan is saved at once, with the reader's own put aside, so the
-       page reads the same plan however many times this runs. */
+    let s = load();
     if (fromLink) {
-      const mine = stored();
-      try {
-        if (mine) { localStorage.setItem(BEFORE_SHARE, JSON.stringify(mine)); sessionStorage.setItem(SHARED_FLAG, "1"); }
-        localStorage.setItem(KEY, JSON.stringify(fromLink));
-      } catch { /* private mode: still shown this visit */ }
+      /* Saved at once, so however many times this runs it is added only once. */
+      if (!s.plans.some((p) => p.id === fromLink.id)) s = { ...s, plans: [...s.plans, fromLink] };
+      s = { ...s, active: fromLink.id };
+      save(s);
       history.replaceState(null, "", location.pathname);
     }
-    let flagged = false;
-    try { flagged = sessionStorage.getItem(SHARED_FLAG) === "1"; } catch { /* no session storage */ }
     /* eslint-disable react-hooks/set-state-in-effect */
-    setShared(flagged);
-    setPlan(fromLink ?? stored() ?? fresh());
+    setStore(s);
+    if (fromLink) setToast(`Added “${fromLink.name}” from the link, beside your own plans.`);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
-  useEffect(() => {
-    if (!plan) return;
-    try { localStorage.setItem(KEY, JSON.stringify(plan)); } catch { /* private mode: still works this visit */ }
-  }, [plan]);
-
+  useEffect(() => { if (store) save(store); }, [store]);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 2600);
+    const t = setTimeout(() => setToast(null), 3200);
     return () => clearTimeout(t);
   }, [toast]);
 
-  const up = useCallback((f: (p: Plan) => Plan) => setPlan((p) => (p ? f(p) : p)), []);
+  const plan = store ? store.plans.find((p) => p.id === store.active) ?? store.plans[0] : null;
+  const up = useCallback((f: (p: Plan) => Plan) => setStore((s) => {
+    if (!s) return s;
+    return { ...s, plans: s.plans.map((p) => (p.id === s.active ? f(p) : p)) };
+  }), []);
+  const trips = useMemo(() => (store ? store.plans.map((p) => ({ plan: p, t: trip(p) })) : []), [store]);
 
-  const derived = useMemo(() => {
-    if (!plan) return null;
-    const n = plan.travellers;
-    const out = chosenFlight(plan.out.opts, plan.out.pick);
-    const dep = out.chosen?.date ?? "";
-    const arrive = dep ? addDays(dep, plan.out.nextDay ? 1 : 0) : "";
-    const trainDay = arrive ? addDays(arrive, plan.med.nights) : "";
-    const homeDay = trainDay ? addDays(trainDay, plan.mak.nights) : "";
-    const back = chosenFlight(plan.back.opts, plan.back.pick);
-    const toGbp = (v: number, cur: Cur) => (cur === "GBP" ? v : v / (plan.sar || 4.75));
-
-    const medH = chosenHotel(plan.med), makH = chosenHotel(plan.mak);
-    const parts = {
-      flights: ((num(out.chosen?.price ?? "") || 0) + (num(back.chosen?.price ?? "") || 0)) * n,
-      madinah: medH ? (toGbp(num(medH.price), medH.cur) || 0) * plan.med.nights * plan.rooms : 0,
-      train: (toGbp(num(plan.train.price), plan.train.cur) || 0) * n,
-      makkah: makH ? (toGbp(num(makH.price), makH.cur) || 0) * plan.mak.nights * plan.rooms : 0,
-    };
-    const total = parts.flights + parts.madinah + parts.train + parts.makkah;
-    return { n, out, dep, arrive, trainDay, homeDay, back, medH, makH, parts, total, toGbp };
-  }, [plan]);
-
-  if (!plan || !derived) return <main className="um" aria-busy="true" />;
-  const d = derived;
+  if (!store || !plan) return <main className="um" aria-busy="true" />;
+  const d = trip(plan);
   const n = plan.travellers;
+  const first = plan.first, second = d.second;
 
+  const setActive = (id: string) => setStore((s) => (s ? { ...s, active: id } : s));
+  const addPlan = (copy: boolean) => setStore((s) => {
+    if (!s) return s;
+    const name = nextName(s.plans);
+    const p = copy ? duplicate(plan, name) : fresh(name);
+    return { ...s, plans: [...s.plans, p], active: p.id };
+  });
+  const removePlan = () => {
+    if (!window.confirm(`Delete “${plan.name}”?`)) return;
+    setStore((s) => {
+      if (!s) return s;
+      const rest = s.plans.filter((p) => p.id !== s.active);
+      const plans = rest.length ? rest : [fresh()];
+      return { ...s, plans, active: plans[Math.max(0, s.plans.findIndex((p) => p.id === s.active) - 1)]?.id ?? plans[0].id };
+    });
+  };
   const copyLink = async () => {
     const url = `${location.origin}/umrah#p=${encodePlan(plan)}`;
-    try { await navigator.clipboard.writeText(url); setToast("Link copied. Whoever opens it sees this plan."); }
+    try { await navigator.clipboard.writeText(url); setToast(`Link copied. Whoever opens it gets “${plan.name}”.`); }
     catch { window.prompt("Copy this link", url); }
   };
-  const startAgain = () => {
-    if (!window.confirm("Clear this plan and start again?")) return;
-    setPlan(fresh()); setShared(false);
-  };
-  const undoShared = () => {
-    try { const raw = localStorage.getItem(BEFORE_SHARE); if (raw) setPlan({ ...fresh(), ...JSON.parse(raw) }); } catch { /* gone */ }
-    keepShared();
-  };
-  const keepShared = () => {
-    try { sessionStorage.removeItem(SHARED_FLAG); } catch { /* nothing to clear */ }
-    setShared(false);
-  };
 
-  const backHome = plan.back.from;
   const backMismatch = d.back.chosen?.date && d.homeDay && d.back.chosen.date !== d.homeDay;
+  const cheapestTotal = trips.filter((x) => x.t.total > 0).reduce((a, x) => Math.min(a, x.t.total), Infinity);
+
+  const stayStep = (city: City, k: number) => (
+    <StayStep
+      key={city} n={k} city={CITY[city]} stay={plan[city]} from={d.stayFrom[city]} people={n} rooms={plan.rooms}
+      suggestions={HOTELS[city]} chosen={city === "med" ? d.medH : d.makH} cost={d.parts[city]} sarRate={plan.sar}
+      onChange={(st) => up((p) => ({ ...p, [city]: st }))}
+    />
+  );
 
   return (
     <main className="um">
@@ -221,54 +296,64 @@ export default function UmrahPlanner() {
       <section className="um-hero">
         <p className="um-hero-ar" lang="ar" dir="rtl">لَبَّيْكَ اللَّهُمَّ عُمْرَةً</p>
         <h1 className="um-title">Plan your ʿumrah.</h1>
-        <p className="um-sub">London to Madinah, the train to Makkah, and home. Find the cheapest days on Skyscanner, write in the prices you see, and the trip adds itself up.</p>
+        <p className="um-sub">London to Madinah and Makkah, and home. Find the cheapest days on Skyscanner, write in the prices you see, and compare whole trips side by side.</p>
       </section>
 
       <div className="um-bar">
         <div className="um-bar-in">
-          <div className="um-total">
-            <b>{d.total ? gbp(d.total) : "£0"}</b>
-            <span>{n > 1 && d.total ? `${gbp(d.total / n)} each` : "so far"}</span>
+          <div className="um-plans" role="tablist" aria-label="Your plans">
+            {trips.map(({ plan: p, t }) => (
+              <button key={p.id} type="button" role="tab" aria-selected={p.id === plan.id} onClick={() => setActive(p.id)}>
+                <span>{p.name}</span>
+                <b>{t.total ? gbp(t.total) : "£0"}</b>
+              </button>
+            ))}
           </div>
           <div className="um-bar-tools">
-            <button type="button" className="um-tool" onClick={copyLink}>Copy link</button>
-            <button type="button" className="um-tool" onClick={startAgain}>Start again</button>
+            <button type="button" className="um-tool" onClick={() => addPlan(true)}>Duplicate</button>
+            <button type="button" className="um-tool" onClick={() => addPlan(false)}>New plan</button>
           </div>
         </div>
       </div>
 
-      {shared && (
-        <div className="um-note">
-          <span>You opened a shared plan. Your own is kept aside.</span>
-          <span className="um-note-act">
-            <button type="button" onClick={keepShared}>Keep this one</button>
-            <button type="button" onClick={undoShared}>Go back to mine ›</button>
+      <section className="um-who">
+        <label className="um-name">
+          <span className="um-sr">Plan name</span>
+          <input value={plan.name} maxLength={40} onChange={(e) => up((p) => ({ ...p, name: e.target.value }))} />
+        </label>
+        <div className="um-who-row">
+          <Stepper label="Travellers" value={plan.travellers} min={1} max={9} onChange={(v) => up((p) => ({ ...p, travellers: v }))} />
+          <Stepper label="Rooms" value={plan.rooms} min={1} max={9} onChange={(v) => up((p) => ({ ...p, rooms: v }))} />
+          <label className="um-rate">
+            <span>£1 =</span>
+            <RateInput value={plan.sar} onChange={(v) => up((p) => ({ ...p, sar: v }))} />
+            <span>SAR</span>
+          </label>
+        </div>
+        <div className="um-who-row">
+          <Seg label="Which city first" value={plan.first} options={[["med", "Madinah first"], ["mak", "Makkah first"]]}
+            onChange={(v) => up((p) => ({ ...p, first: v, out: { ...p.out, to: v === "med" ? "med" : "jed" }, back: { ...p.back, from: v === "med" ? "jed" : "med" } }))} />
+          <span className="um-who-tools">
+            <button type="button" onClick={copyLink}>Copy link</button>
+            <button type="button" onClick={removePlan}>Delete plan</button>
           </span>
         </div>
-      )}
-
-      <section className="um-who">
-        <Stepper label="Travellers" value={plan.travellers} min={1} max={9} onChange={(v) => up((p) => ({ ...p, travellers: v }))} />
-        <Stepper label="Rooms" value={plan.rooms} min={1} max={9} onChange={(v) => up((p) => ({ ...p, rooms: v }))} />
-        <label className="um-rate">
-          <span>£1 =</span>
-          <RateInput value={plan.sar} onChange={(v) => up((p) => ({ ...p, sar: v }))} />
-          <span>SAR</span>
-        </label>
       </section>
 
       <ol className="um-steps">
-        {/* 1. Fly to Madinah */}
+        {/* 1. Fly in */}
         <li className="um-step">
-          <StepHead n={1} title="Fly to Madinah" when={d.dep ? `${fmtDay(d.dep)}${plan.out.nextDay ? `, landing ${fmtDay(d.arrive)}` : ""}` : "Choose a day"} cost={(num(d.out.chosen?.price ?? "") || 0) * n} />
+          <StepHead n={1} title={`Fly to ${AIRPORT[plan.out.to]}`} when={d.dep ? `${fmtDay(d.dep)}${plan.out.nextDay ? `, landing ${fmtDay(d.arrive)}` : ""}` : "Choose a day"} cost={d.parts.out} />
+          <Seg label="Fly into" value={plan.out.to} options={[["med", "Into Madinah"], ["jed", "Into Jeddah"]]}
+            onChange={(v) => up((p) => ({ ...p, out: { ...p.out, to: v } }))} />
           <div className="um-find">
             <input type="month" value={plan.out.month} onChange={(e) => up((p) => ({ ...p, out: { ...p.out, month: e.target.value } }))} aria-label="Month to search" />
-            <a href={skyMonth("lond", "med", plan.out.month, n)} target="_blank" rel="noopener noreferrer">Cheapest days in {fmtMonth(plan.out.month)} on Skyscanner ›</a>
+            <a href={skyMonth("lond", plan.out.to, plan.out.month, n)} target="_blank" rel="noopener noreferrer">Cheapest days in {fmtMonth(plan.out.month)} on Skyscanner ›</a>
           </div>
-          <p className="um-hint">Every London airport to Madinah, one way. Write the best few days below, per person.</p>
+          <p className="um-hint">Every London airport to {AIRPORT[plan.out.to]}, one way. Write the best few days below, per person.</p>
           <FlightRows
-            name="out" opts={plan.out.opts} pick={d.out.chosen?.id ?? null} cheapest={d.out.cheapest?.id ?? null}
-            link={(o) => skyDay("lond", "med", o.date, n)}
+            name={`out-${plan.id}`} opts={plan.out.opts} pick={d.out.chosen?.id ?? null} cheapest={d.out.cheapest?.id ?? null}
+            link={(o) => skyDay("lond", plan.out.to, o.date, n)}
             onPick={(id) => up((p) => ({ ...p, out: { ...p.out, pick: id } }))}
             onChange={(opts) => up((p) => ({ ...p, out: { ...p.out, opts } }))}
             fresh={() => flight()}
@@ -279,24 +364,15 @@ export default function UmrahPlanner() {
           </label>
         </li>
 
-        {/* 2. Madinah */}
-        <StayStep
-          n={2} city="Madinah" stay={plan.med} from={d.arrive} nights={plan.med.nights} people={n} rooms={plan.rooms}
-          suggestions={HOTELS.med} chosen={d.medH} cost={d.parts.madinah} sarRate={plan.sar}
-          onChange={(med) => up((p) => ({ ...p, med }))}
-        />
+        {stayStep(first, 2)}
 
         {/* 3. Train */}
         <li className="um-step">
-          <StepHead n={3} title="Train to Makkah" when={d.trainDay ? `${fmtDay(d.trainDay)}${plan.train.time ? `, ${plan.train.time}` : ""}` : "After your nights in Madinah"} cost={d.parts.train} />
-          <p className="um-hint">The Haramain high-speed train, Madinah station to Makkah station. Times and fares are on the railway&rsquo;s own site.</p>
+          <StepHead n={3} title={`Train to ${CITY[second]}`} when={d.trainDay ? `${fmtDay(d.trainDay)}${plan.train.time ? `, ${plan.train.time}` : ""}` : `After your nights in ${CITY[first]}`} cost={d.parts.train} />
+          <p className="um-hint">The Haramain high-speed train, {CITY[first]} station to {CITY[second]} station. Times and fares are on the railway&rsquo;s own site.</p>
           <div className="um-train">
-            <div className="um-seg" role="radiogroup" aria-label="Class">
-              {(["economy", "business"] as const).map((c) => (
-                <button key={c} type="button" role="radio" aria-checked={plan.train.cls === c}
-                  onClick={() => up((p) => ({ ...p, train: { ...p.train, cls: c } }))}>{c === "economy" ? "Economy" : "Business"}</button>
-              ))}
-            </div>
+            <Seg label="Class" value={plan.train.cls} options={[["economy", "Economy"], ["business", "Business"]]}
+              onChange={(v) => up((p) => ({ ...p, train: { ...p.train, cls: v } }))} />
             <label className="um-field um-field-time"><span>Leaves</span>
               <input type="time" value={plan.train.time} onChange={(e) => up((p) => ({ ...p, train: { ...p.train, time: e.target.value } }))} />
             </label>
@@ -307,69 +383,133 @@ export default function UmrahPlanner() {
           <a className="um-link" href={HHR} target="_blank" rel="noopener noreferrer">Times and tickets on sar.hhr.sa ›</a>
         </li>
 
-        {/* 4. Makkah */}
-        <StayStep
-          n={4} city="Makkah" stay={plan.mak} from={d.trainDay} nights={plan.mak.nights} people={n} rooms={plan.rooms}
-          suggestions={HOTELS.mak} chosen={d.makH} cost={d.parts.makkah} sarRate={plan.sar}
-          onChange={(mak) => up((p) => ({ ...p, mak }))}
-        />
+        {stayStep(second, 4)}
 
         {/* 5. Home */}
         <li className="um-step">
-          <StepHead n={5} title="Fly home" when={d.back.chosen?.date ? fmtDay(d.back.chosen.date) : d.homeDay ? `${fmtDay(d.homeDay)}, when your Makkah stay ends` : "Choose a day"} cost={(num(d.back.chosen?.price ?? "") || 0) * n} />
-          <div className="um-seg um-seg-from" role="radiogroup" aria-label="Fly home from">
-            {(["jed", "med"] as const).map((a) => (
-              <button key={a} type="button" role="radio" aria-checked={backHome === a}
-                onClick={() => up((p) => ({ ...p, back: { ...p.back, from: a } }))}>{a === "jed" ? "From Jeddah" : "From Madinah"}</button>
-            ))}
-          </div>
+          <StepHead n={5} title="Fly home" when={d.back.chosen?.date ? `${fmtDay(d.back.chosen.date)}, from ${AIRPORT[plan.back.from]}` : d.homeDay ? `${fmtDay(d.homeDay)}, when your ${CITY[second]} stay ends` : "Choose a day"} cost={d.parts.back} />
+          <Seg label="Fly home from" value={plan.back.from} options={[["jed", "From Jeddah"], ["med", "From Madinah"]]}
+            onChange={(v) => up((p) => ({ ...p, back: { ...p.back, from: v } }))} />
           <div className="um-find">
             <input type="month" value={plan.back.month} onChange={(e) => up((p) => ({ ...p, back: { ...p.back, month: e.target.value } }))} aria-label="Month to search" />
-            <a href={skyMonth(backHome, "lond", plan.back.month, n)} target="_blank" rel="noopener noreferrer">Cheapest days in {fmtMonth(plan.back.month)} on Skyscanner ›</a>
+            <a href={skyMonth(plan.back.from, "lond", plan.back.month, n)} target="_blank" rel="noopener noreferrer">Cheapest days in {fmtMonth(plan.back.month)} on Skyscanner ›</a>
           </div>
           <FlightRows
-            name="back" opts={plan.back.opts} pick={d.back.chosen?.id ?? null} cheapest={d.back.cheapest?.id ?? null}
-            link={(o) => skyDay(backHome, "lond", o.date, n)}
+            name={`back-${plan.id}`} opts={plan.back.opts} pick={d.back.chosen?.id ?? null} cheapest={d.back.cheapest?.id ?? null}
+            link={(o) => skyDay(plan.back.from, "lond", o.date, n)}
             onPick={(id) => up((p) => ({ ...p, back: { ...p.back, pick: id } }))}
             onChange={(opts) => up((p) => ({ ...p, back: { ...p.back, opts } }))}
             fresh={() => flight(d.homeDay)}
           />
           {backMismatch && (
-            <p className="um-warn">Your Makkah stay ends {fmtDay(d.homeDay)}, but this flight leaves {fmtDay(d.back.chosen!.date)}. Change the nights in Makkah or pick another day.</p>
+            <p className="um-warn">Your {CITY[second]} stay ends {fmtDay(d.homeDay)}, but this flight leaves {fmtDay(d.back.chosen!.date)}. Change the nights or pick another day.</p>
           )}
           {d.dep && d.back.chosen?.date && (
-            <a className="um-link" href={skyBoth(d.dep, d.back.chosen.date, backHome, n)} target="_blank" rel="noopener noreferrer">
+            <a className="um-link" href={skyBoth(d.dep, plan.out.to, plan.back.from, d.back.chosen.date, n)} target="_blank" rel="noopener noreferrer">
               Price both flights together on Skyscanner ›
             </a>
           )}
         </li>
       </ol>
 
-      <section className="um-sum" aria-label="The whole trip">
-        <h2>The whole trip.</h2>
+      <section className="um-sum" aria-label={plan.name}>
+        <h2>{plan.name}, the whole trip.</h2>
         <dl>
-          <Row k="Flights" v={d.parts.flights} sub={n > 1 ? `${n} travellers` : undefined} />
-          <Row k={`Madinah, ${plan.med.nights} ${plan.med.nights === 1 ? "night" : "nights"}`} v={d.parts.madinah} sub={d.medH?.name || undefined} />
-          <Row k="Train" v={d.parts.train} sub={plan.train.cls === "business" ? "Business" : "Economy"} />
-          <Row k={`Makkah, ${plan.mak.nights} ${plan.mak.nights === 1 ? "night" : "nights"}`} v={d.parts.makkah} sub={d.makH?.name || undefined} />
+          <Row k={`Flight to ${AIRPORT[plan.out.to]}`} v={d.parts.out} sub={d.out.chosen?.note || (d.dep ? fmtDay(d.dep) : undefined)} />
+          <Row k={`${CITY[first]}, ${nights(plan[first].nights)}`} v={d.parts[first]} sub={(first === "med" ? d.medH : d.makH)?.name || undefined} />
+          <Row k={`Train to ${CITY[second]}`} v={d.parts.train} sub={plan.train.cls === "business" ? "Business" : "Economy"} />
+          <Row k={`${CITY[second]}, ${nights(plan[second].nights)}`} v={d.parts[second]} sub={(second === "med" ? d.medH : d.makH)?.name || undefined} />
+          <Row k={`Flight home from ${AIRPORT[plan.back.from]}`} v={d.parts.back} sub={d.back.chosen?.note || (d.back.chosen?.date ? fmtDay(d.back.chosen.date) : undefined)} />
         </dl>
         <div className="um-sum-total">
-          <span>Total</span>
+          <span>Total{n > 1 ? `, ${n} travellers` : ""}</span>
           <b>{gbp(d.total)}</b>
         </div>
         {n > 1 && <p className="um-sum-each">{gbp(d.total / n)} each, or {sarFmt(d.total * plan.sar)} in all.</p>}
-        {d.dep && d.back.chosen?.date && (
-          <p className="um-sum-each">{fmtDay(d.dep)} to {fmtDay(d.back.chosen.date)}.</p>
-        )}
-        <p className="um-fine">Planning only. Prices are the ones you typed; nothing is booked or saved anywhere but this browser.</p>
+        {d.dep && d.back.chosen?.date && <p className="um-sum-each">{fmtDay(d.dep)} to {fmtDay(d.back.chosen.date)}.</p>}
       </section>
+
+      {trips.length > 1 ? (
+        <section className="um-cmp" aria-label="Compare your plans">
+          <h2>Compare your plans.</h2>
+          <div className="um-cmp-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col"><span className="um-sr">Detail</span></th>
+                  {trips.map(({ plan: p }) => (
+                    <th key={p.id} scope="col">
+                      <button type="button" aria-pressed={p.id === plan.id} onClick={() => { setActive(p.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{p.name}</button>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="um-cmp-total">
+                  <th scope="row">Total</th>
+                  {trips.map(({ plan: p, t }) => (
+                    <td key={p.id} data-best={t.total > 0 && t.total === cheapestTotal || undefined}>
+                      <b>{t.total ? gbp(t.total) : "Not yet"}</b>
+                      {t.total > 0 && t.total === cheapestTotal && <span className="um-tag">Cheapest</span>}
+                      {t.total > 0 && t.n > 1 && <small>{gbp(t.total / t.n)} each</small>}
+                    </td>
+                  ))}
+                </tr>
+                <CmpRow label="Route" trips={trips} cell={({ plan: p }) => `${AIRPORT[p.out.to]} in, ${CITY[p.first]} first, home from ${AIRPORT[p.back.from]}`} />
+                <CmpRow label="Dates" trips={trips} cell={({ t }) => (t.dep && t.back.chosen?.date ? `${fmtDay(t.dep)} to ${fmtDay(t.back.chosen.date)}` : "")} />
+                <CmpRow label="Flights" trips={trips} cell={({ t }) => (t.parts.out + t.parts.back ? gbp(t.parts.out + t.parts.back) : "")}
+                  sub={({ t }) => [t.out.chosen?.note, t.back.chosen?.note].filter(Boolean).join(" · ")} />
+                <CmpRow label="Madinah" trips={trips} cell={({ t }) => (t.parts.med ? gbp(t.parts.med) : "")}
+                  sub={({ plan: p, t }) => [t.medH?.name, nights(p.med.nights)].filter(Boolean).join(", ")} />
+                <CmpRow label="Makkah" trips={trips} cell={({ t }) => (t.parts.mak ? gbp(t.parts.mak) : "")}
+                  sub={({ plan: p, t }) => [t.makH?.name, nights(p.mak.nights)].filter(Boolean).join(", ")} />
+                <CmpRow label="Train" trips={trips} cell={({ t }) => (t.parts.train ? gbp(t.parts.train) : "")}
+                  sub={({ plan: p }) => (p.train.cls === "business" ? "Business" : "Economy")} />
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : (
+        <section className="um-cmp um-cmp-empty">
+          <h2>Compare another way.</h2>
+          <p>Duplicate this plan, then change a hotel, the dates or the route. Both appear here side by side.</p>
+          <button type="button" className="um-primary" onClick={() => addPlan(true)}>Duplicate {plan.name}</button>
+        </section>
+      )}
+
+      <p className="um-fine">Planning only. Prices are the ones you typed; nothing is booked or saved anywhere but this browser.</p>
 
       {toast && <div className="um-toast" role="status">{toast}</div>}
     </main>
   );
 }
 
+const nights = (k: number) => `${k} ${k === 1 ? "night" : "nights"}`;
+
 /* ── Pieces ── */
+
+type TripRow = { plan: Plan; t: ReturnType<typeof trip> };
+function CmpRow({ label, trips, cell, sub }: { label: string; trips: TripRow[]; cell: (x: TripRow) => string; sub?: (x: TripRow) => string }) {
+  return (
+    <tr>
+      <th scope="row">{label}</th>
+      {trips.map((x) => {
+        const c = cell(x), s = sub?.(x);
+        return <td key={x.plan.id}>{c || (s ? "" : <span className="um-dim">Not yet</span>)}{s && <small>{s}</small>}</td>;
+      })}
+    </tr>
+  );
+}
+
+function Seg<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="um-seg" role="radiogroup" aria-label={label}>
+      {options.map(([v, text]) => (
+        <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}>{text}</button>
+      ))}
+    </div>
+  );
+}
 
 function StepHead({ n, title, when, cost }: { n: number; title: string; when: string; cost: number }) {
   return (
@@ -455,36 +595,39 @@ function FlightRows({ name, opts, pick, cheapest, link, onPick, onChange, fresh 
   );
 }
 
-function StayStep({ n, city, stay, from, nights, people, rooms, suggestions, chosen, cost, sarRate, onChange }: {
-  n: number; city: string; stay: Stay; from: string; nights: number; people: number; rooms: number;
+function StayStep({ n, city, stay, from, people, rooms, suggestions, chosen, cost, sarRate, onChange }: {
+  n: number; city: string; stay: Stay; from: string; people: number; rooms: number;
   suggestions: string[]; chosen: Hotel | null; cost: number; sarRate: number; onChange: (s: Stay) => void;
 }) {
-  const to = from ? addDays(from, nights) : "";
+  const nightsN = stay.nights;
+  const to = from ? addDays(from, nightsN) : "";
   const set = (id: string, patch: Partial<Hotel>) => onChange({ ...stay, opts: stay.opts.map((o) => (o.id === id ? { ...o, ...patch } : o)) });
-  const listId = `um-hotels-${n}`;
+  const listId = `um-hotels-${city}`;
+  const cheap = stay.opts.length > 1 ? cheapestHotel(stay) : null;
   return (
     <li className="um-step">
       <StepHead n={n} title={`Stay in ${city}`} when={from ? `${fmtDay(from)} to ${fmtDay(to)}` : `Nights in ${city}`} cost={cost} />
       <div className="um-find">
-        <Stepper label="Nights" value={nights} min={1} max={30} onChange={(v) => onChange({ ...stay, nights: v })} />
+        <Stepper label="Nights" value={nightsN} min={1} max={30} onChange={(v) => onChange({ ...stay, nights: v })} />
         {from && <a href={booking(city, from, to, people, rooms)} target="_blank" rel="noopener noreferrer">Hotels for these nights on Booking.com ›</a>}
       </div>
       <datalist id={listId}>{suggestions.map((h) => <option key={h} value={h} />)}</datalist>
       <div className="um-rows">
         {stay.opts.map((o) => {
-          const each = num(o.price);
-          const gb = Number.isNaN(each) ? 0 : (o.cur === "GBP" ? each : each / (sarRate || 4.75)) * nights * rooms;
+          const each = perNightGbp(o, sarRate);
+          const gb = Number.isNaN(each) ? 0 : each * nightsN * rooms;
           return (
             <div key={o.id} className="um-row um-row-hotel" data-picked={o.id === chosen?.id || undefined}>
               <label className="um-pick" title="Stay here">
-                <input type="radio" name={`stay-${n}`} checked={o.id === chosen?.id} onChange={() => onChange({ ...stay, pick: o.id })} aria-label="Stay here" />
+                <input type="radio" name={`stay-${city}`} checked={o.id === chosen?.id} onChange={() => onChange({ ...stay, pick: o.id })} aria-label="Stay here" />
               </label>
               <label className="um-field um-field-hotel"><span>Hotel</span>
                 <input list={listId} value={o.name} placeholder={suggestions[0]} maxLength={80} onChange={(e) => set(o.id, { name: e.target.value })} />
               </label>
               <Money value={o.price} cur={o.cur} label="A night, per room" onValue={(v) => set(o.id, { price: v })} onCur={(c) => set(o.id, { cur: c })} />
               <div className="um-row-end">
-                {gb > 0 && <span className="um-sub-cost">{gbp(gb)} for {nights} {nights === 1 ? "night" : "nights"}</span>}
+                {cheap?.id === o.id && <span className="um-tag">Cheapest</span>}
+                {gb > 0 && <span className="um-sub-cost">{gbp(gb)} for {nights(nightsN)}</span>}
                 {stay.opts.length > 1 && (
                   <button type="button" className="um-x" aria-label="Remove this hotel" onClick={() => onChange({ ...stay, opts: stay.opts.filter((x) => x.id !== o.id) })}>×</button>
                 )}
