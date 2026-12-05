@@ -45,6 +45,13 @@ async function isBlocked(userId: string): Promise<boolean> {
   }
 }
 
+/** The Youth Majlis way in, remembering where the visitor was going. */
+function toJoin(req: NextRequest, next: string): URL {
+  const url = new URL("/youth-majlis/join", req.url);
+  url.searchParams.set("next", next);
+  return url;
+}
+
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
@@ -57,10 +64,17 @@ export async function proxy(req: NextRequest) {
     const hasSession = !!req.cookies.get(SESSION_COOKIE)?.value;
     const hasBeta    = verifyBetaCookie(req.cookies.get(BETA_COOKIE)?.value);
     if (!hasSession && !hasBeta) {
+      // On the way to Youth Majlis: their password, not the access code.
+      const next = req.nextUrl.searchParams.get("next") ?? "";
+      if (/^\/youth-majlis(\/|\?|$)/.test(next)) return NextResponse.redirect(toJoin(req, next));
       return NextResponse.redirect(new URL("/", req.url));
     }
     return NextResponse.next();
   }
+
+  /* The Youth Majlis way in (app/youth-majlis/join) is public: it is where a
+     signed-out visitor types the Youth Majlis password. */
+  if (pathname === "/youth-majlis/join") return NextResponse.next();
 
   const AUTH_PATHS = [
     "/home", "/workspaces", "/workspace",
@@ -83,6 +97,13 @@ export async function proxy(req: NextRequest) {
   };
 
   if (!token) {
+    /* A Youth Majlis link, opened before signing in, without the access-code
+       cookie: the cohort is asked for the Youth Majlis password instead of the
+       private-beta code (it lets them sign in too), then sent on to sign in. */
+    if ((pathname === "/youth-majlis" || pathname.startsWith("/youth-majlis/"))
+        && !verifyBetaCookie(req.cookies.get(BETA_COOKIE)?.value)) {
+      return NextResponse.redirect(toJoin(req, pathname + req.nextUrl.search));
+    }
     return NextResponse.redirect(toLogin());
   }
 

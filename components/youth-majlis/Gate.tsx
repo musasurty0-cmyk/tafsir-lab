@@ -13,12 +13,15 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 export default function Gate({
-  area = "majlis", title, subtitle, mark,
+  area = "majlis", title, subtitle, mark, joinNext,
 }: {
   area?: "majlis" | "ilmi";
   title: string;
   subtitle: string;
   mark?: React.ReactNode;
+  /** Before sign-in (/youth-majlis/join): the password also unlocks sign-in,
+   *  then this page goes on to sign in and back to `joinNext`. */
+  joinNext?: string;
 }) {
   const router = useRouter();
   const [value, setValue] = useState("");
@@ -29,12 +32,20 @@ export default function Gate({
     e.preventDefault();
     if (!value.trim() || busy) return;
     setBusy(true); setError(null);
-    const r = await fetch("/api/youth-majlis/unlock", {
+    const r = await fetch(joinNext !== undefined ? "/api/youth-majlis/join" : "/api/youth-majlis/unlock", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ area, password: value }),
+      body: JSON.stringify(joinNext !== undefined ? { password: value, next: joinNext } : { area, password: value }),
     }).catch(() => null);
-    if (r?.ok) { router.refresh(); return; }
+    if (r?.ok) {
+      if (joinNext !== undefined) {
+        const d = await r.json().catch(() => null) as { to?: string } | null;
+        window.location.assign(d?.to ?? "/login");
+        return;
+      }
+      router.refresh();
+      return;
+    }
     const d = await r?.json().catch(() => null) as { error?: string } | null;
     setError(d?.error ?? "Couldn’t reach the server. Check your connection.");
     setBusy(false);
