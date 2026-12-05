@@ -48,7 +48,6 @@ import { createPortal } from "react-dom";
 import type { CanvasViewport } from "./ModeBPage";
 import Toast from "@/components/Toast";
 import { clearInkOutboxIf, inkOutboxKey, readInkOutbox, writeInkOutbox } from "@/lib/ink-outbox";
-import { inkCacheKey, readInkCache, writeInkCache } from "@/lib/ink-cache";
 import { shouldPoll } from "@/lib/idle";
 import { readInk, saveInk } from "@/lib/collab/ink-client";
 import {
@@ -297,34 +296,6 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
      strokes, 68 MB), and downloading all of it to show one page made it
      crawl. Resolves with the page asked for, so a reply that arrives after
      the page was turned can be told apart and dropped. */
-  /* ── This device's picture of a page's ink (lib/ink-cache) ────────────
-     A page with a lot of handwriting used to show nothing until its whole
-     download landed, and on a slow or waking connection that could take a
-     minute or more. The last ink read of each Mushaf page is kept on the
-     device and painted at once, only until the server's reply for that page
-     arrives (serverPageRef). It is never merged into the strokes this canvas
-     saves, so it cannot bring back erased ink or be sent anywhere. */
-  const previewRef    = useRef<{ page: number; strokes: Stroke[] } | null>(null);
-  const renderRef     = useRef<() => void>(() => {});
-  const serverPageRef = useRef<number | null>(null);
-  const showCachedInk = useCallback((page: number) => {
-    readInkCache<Stroke>(inkCacheKey(pageId, page)).then((strokes) => {
-      if (!strokes?.length || serverPageRef.current === page || mushafPageRef.current !== page) return;
-      previewRef.current = { page, strokes };
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = requestAnimationFrame(() => renderRef.current());
-    });
-  }, [pageId]);
-  /** The server's reply for `page` is in: the picture gives way, and is refreshed for next time. */
-  const serverInkArrived = useCallback((page: number, others: DrawingLayer[] | undefined) => {
-    serverPageRef.current = page;
-    if (previewRef.current?.page === page) previewRef.current = null;
-    const mine = allMyStrokesRef.current.filter((s) =>
-      strokeSurface(s) === "canvas" && (s.mushafPage === undefined || s.mushafPage === page));
-    const theirs = (others ?? otherLayersRef.current).flatMap((l) => l.strokes);
-    writeInkCache(inkCacheKey(pageId, page), [...theirs, ...mine]);
-  }, [pageId]);
-
   const readPage = useCallback((seen: InkSeen | null) => {
     const page = mushafPageRef.current;
     return readInk(pageId, seen, { surface: "canvas", mushafPage: page })
@@ -561,12 +532,6 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     // must look identical on every device and to every collaborator.
     ctx.save(); applyVP(ctx);
     const curPage = mushafPageRef.current;
-    const preview = previewRef.current;
-    if (preview && preview.page === curPage) {
-      for (const s of preview.strokes) {
-        if (strokeSurface(s) === "canvas" && anchorVisible(s.anchor)) paintStroke(ctx, s);
-      }
-    }
     for (const layer of otherLayersRef.current) {
       for (const s of layer.strokes) {
         if (strokeSurface(s) === "canvas" &&
@@ -723,8 +688,6 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     }
   }, []); // empty deps — reads only from refs, never stale
 
-  useEffect(() => { renderRef.current = render; }, [render]);
-
   // scheduleRender: deduplicates; at most one paint per animation frame
   const scheduleRender = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
@@ -804,9 +767,6 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     }
 
     inkSeenRef.current = { mine: null, others: null };
-    previewRef.current = null;
-    serverPageRef.current = null;
-    showCachedInk(mushafPageRef.current);
     function load() {
       readPage(null)
         .then(({ d, page }) => {
@@ -858,7 +818,6 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
           }
 
           if (d.otherLayers && page === mushafPageRef.current) setOtherLayers(d.otherLayers);
-          if (page === mushafPageRef.current) serverInkArrived(page, d.otherLayers);
           // Anything restored from the outbox goes to the server now.
           if (dirtyRef.current.size || deleteSeqRef.current !== savedDeleteSeqRef.current) scheduleSave();
         })
@@ -866,11 +825,8 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
           // A failed initial load must NOT be silent — without the server
           // copy in memory, later behaviour degrades. Retry with backoff.
           if (!alive) return;
-          /* Never give up: a load that stopped after six tries left this
-             person's own ink unloaded until the page was reopened. Short
-             waits, because someone is looking at an empty page. */
           attempt++;
-          retryTimer = setTimeout(load, Math.min(8000, 1000 * 2 ** attempt));
+          if (attempt <= 6) retryTimer = setTimeout(load, Math.min(15000, 1000 * 2 ** attempt));
         });
     }
     load();
@@ -917,18 +873,16 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     shownPageRef.current = mushafPage;
     let live = true;
     const issuedAt = Date.now();
-    showCachedInk(mushafPage);
     readPage(null)
       .then(({ d, page }) => {
         if (!live || !d || page !== mushafPageRef.current) return;
         noteInkVersions(inkSeenRef.current, d);
         if (d.otherLayers) setOtherLayers(d.otherLayers);
         if (d.myStrokes) syncMyStrokes(d.myStrokes, issuedAt, page);
-        serverInkArrived(page, d.otherLayers);
       })
       .catch(() => {});
     return () => { live = false; };
-  }, [mushafPage, readPage, syncMyStrokes, showCachedInk, serverInkArrived]);
+  }, [mushafPage, readPage, syncMyStrokes]);
 
   // ── Reconciliation poll (slow) ────────────────────────────────────────
   // Live additions arrive via the socket, but erasures / undo / clear by
@@ -952,12 +906,11 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
           noteInkVersions(inkSeenRef.current, d);
           if (d.otherLayers) setOtherLayers(d.otherLayers);
           if (d.myStrokes && loadedRef.current) syncMyStrokes(d.myStrokes, issuedAt, page);
-          if (loadedRef.current && (d.otherLayers || d.myStrokes)) serverInkArrived(page, d.otherLayers);
         })
         .catch(() => {});
     }, 15000);
     return () => { live = false; clearInterval(id); };
-  }, [pageId, readPage, syncMyStrokes, serverInkArrived]);
+  }, [pageId, readPage, syncMyStrokes]);
 
   // ── Real-time remote strokes via PartyKit socket ──────────────────────
   // • stroke-segment: peer is actively drawing — update remoteActiveRef

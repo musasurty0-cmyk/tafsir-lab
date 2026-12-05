@@ -46,11 +46,7 @@ export async function getCollabToken(pageId: string): Promise<string> {
     try {
       // A private Mushaf board's room ("<pageId>.u.<userId>") is asked for by its page.
       const [page, board] = pageId.split(".u.");
-      /* A stuck request (a waking laptop, a dropped connection) fails after
-         15 seconds instead of holding up every read and save behind it. */
-      const r = await fetch(`/api/pages/${page}/collab-token${board ? `?board=${encodeURIComponent(board)}` : ""}`, {
-        credentials: "include", signal: AbortSignal.timeout(15_000),
-      });
+      const r = await fetch(`/api/pages/${page}/collab-token${board ? `?board=${encodeURIComponent(board)}` : ""}`, { credentials: "include" });
       if (!r.ok) return "";
       const { token } = await r.json() as { token?: string };
       return token ?? "";
