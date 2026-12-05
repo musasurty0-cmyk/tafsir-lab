@@ -48,6 +48,7 @@ import { createPortal } from "react-dom";
 import type { CanvasViewport } from "./ModeBPage";
 import Toast from "@/components/Toast";
 import InkDebug from "./InkDebug";
+import { pencilWrote } from "@/lib/pencil-mode";
 import { clearInkOutboxIf, inkOutboxKey, readInkOutbox, writeInkOutbox } from "@/lib/ink-outbox";
 import { shouldPoll } from "@/lib/idle";
 import { readInk, saveInk } from "@/lib/collab/ink-client";
@@ -1568,6 +1569,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
       parent!.dataset.penActive = "1"; // suppress Android compat-touch panning
       e.preventDefault();
       e.stopPropagation();
+      pencilWrote();   // on an iPad, text boxes stop being Scribble targets (lib/pencil-mode)
 
       const eff = penTool();
       const [wx, wy] = toWorld(e.clientX, e.clientY);

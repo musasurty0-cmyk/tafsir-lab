@@ -22,6 +22,7 @@
  *   ✕ button     → delete
  */
 
+import { onPencilMode, pencilMode } from "@/lib/pencil-mode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Table from "@tiptap/extension-table";
 import TableRow from "@tiptap/extension-table-row";
@@ -594,6 +595,14 @@ function RichBody({
       });
   }, [posRef, flush]);
 
+  /* Pencil mode (lib/pencil-mode): while someone writes on the board with an
+     Apple Pencil, this box is not a text field, so iPadOS Scribble cannot
+     take the Pencil when a stroke passes near it. Tapping the box, with
+     anything, makes it editable for as long as it has the caret. */
+  const [pencil, setPencil] = useState(false);
+  const tappedRef = useRef(startEditing);
+  useEffect(() => { setPencil(pencilMode()); return onPencilMode(() => setPencil(pencilMode())); }, []);
+
   const editor = useEditor({
     extensions: [
       /* The shared set. History stays ON here — these boxes are standalone,
@@ -677,6 +686,9 @@ function RichBody({
       if (rel?.closest?.(".slash-palette-anchor, .verse-picker")) return;
       cbRef.current.onFocusChange(false);
       commit(editor);
+      // Done with this box: while the Pencil is writing, it stops being a Scribble target again.
+      tappedRef.current = false;
+      if (pencilMode()) editor.setEditable(false, false);
     },
 
     editorProps: {
@@ -694,6 +706,12 @@ function RichBody({
   });
 
   useEffect(() => { onEditor?.(editor); return () => onEditor?.(null); }, [editor, onEditor]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const want = !pencil || tappedRef.current || editor.isFocused;
+    if (editor.isEditable !== want) editor.setEditable(want, false);
+  }, [editor, pencil]);
 
   /* /link, from the shared hook — same four-step flow, same rules, as the main
      editor. It was written twice before, which is how the canvas ended up with
@@ -928,7 +946,14 @@ function RichBody({
           <StaticDoc content={note.content} />
         </div>
       )}
-      <EditorContent editor={editor} />
+      <EditorContent
+        editor={editor}
+        onPointerDownCapture={() => {
+          // A tap on the box: it takes text again, even mid-Pencil.
+          tappedRef.current = true;
+          if (editor && !editor.isDestroyed && !editor.isEditable) editor.setEditable(true, false);
+        }}
+      />
 
       {/* Same floating formatting toolbar as the main editor */}
       <SelectionToolbar editor={editor} />
