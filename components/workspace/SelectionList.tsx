@@ -30,6 +30,11 @@ interface Props {
   title?: string;
   onOpen: (id: string) => void;
   onClose: () => void;
+  /** Choices offered ABOVE the Selections (the tap chooser: "This word",
+   *  "Āyah 5"). onOpen receives their id. */
+  extras?: { id: string; label: string; detail?: string }[];
+  /** The search field. Off for the tap chooser, which is a short question. */
+  search?: boolean;
   /** Management. Omitted by the overlap chooser, which is only a question. */
   onRename?:  (id: string, name: string) => void;
   onRecolour?: (id: string, color: string) => void;
@@ -49,6 +54,7 @@ const ARROW = "–";
 
 export default function SelectionList({
   workspaceId, rows, surahName, title = "Selections", onOpen, onClose,
+  extras = [], search = true,
   onRename, onRecolour, onDelete,
 }: Props) {
   /* What the pending deletion would destroy. Fetched when the confirmation
@@ -68,7 +74,7 @@ export default function SelectionList({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef  = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  useEffect(() => { if (search) inputRef.current?.focus(); }, [search]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -138,7 +144,17 @@ export default function SelectionList({
     <div className="sellist-scrim">
       <div className="sellist" ref={ref} role="dialog" aria-modal="true" aria-label="Selections">
         <div className="sellist-head">{title}</div>
-        <input
+        {extras.length > 0 && (
+          <div className="sellist-extras">
+            {extras.map((x) => (
+              <button key={x.id} type="button" className="sellist-row sellist-extra" onClick={() => onOpen(x.id)}>
+                <span className="sellist-extra-label">{x.label}</span>
+                {x.detail && <span className="sellist-extra-detail">{x.detail}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+        {search && <input
           ref={inputRef}
           className="sellist-input"
           value={q}
@@ -147,7 +163,7 @@ export default function SelectionList({
           placeholder="Search by name or verse…"
           dir="auto"
           aria-label="Search Selections"
-        />
+        />}
         <div className="sellist-rows" ref={listRef}>
           {ordered.length === 0 && (
             <div className="sellist-empty">

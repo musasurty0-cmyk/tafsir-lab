@@ -37,6 +37,8 @@ const AYAH_ALONE_TEXT_GAP = 24;
 /** The most the framing may enlarge the English to, in screen pixels. */
 const AYAH_ALONE_TEXT_MAX_PX = 21;
 const MUSHAF_PAGE_KEY = (pageId: string) => `tl-mushaf-page:${pageId}`;
+/** Outside Study the page gets no Selections; one stable empty list keeps QCFMushafPage's memo. */
+const NO_SEGMENTS: { id: string; name: string; startAyah: number; endAyah: number; color?: string | null }[] = [];
 import type { Verse, Chapter, QCFVerse } from "@/lib/types";
 import type { ProgressStatus } from "@/lib/services/progress.service";
 import type { NoteData } from "./NoteCard";
@@ -216,7 +218,9 @@ export default function ModeBPage({
   const [listOpen, setListOpen] = useState(false);
   /* Set when a tap lands on overlapping Selections: the tap alone does not
      say which one is meant, so the user picks. */
-  const [chooser,  setChooser]  = useState<string[] | null>(null);
+  /* A tap inside a saved Selection: which Selections cover it, and the word
+     or āyah tapped, so the chooser can offer all of them. */
+  const [chooser,  setChooser]  = useState<{ ids: string[]; at: { verseKey: string; wordPos: number | null } } | null>(null);
   /* The object whose Connections are on screen. A Connection is stored once,
      so this panel is how the SAME record becomes visible from whichever end
      the user happens to be studying. */
@@ -1758,13 +1762,12 @@ export default function ModeBPage({
           workspaceId={workspaceId}
           rangeSelection={range}
           onRangeChange={handleRangeChange}
-          segments={segments}
+          /* Selections tint the page only in Study, like note highlights:
+             outside it the Mushaf is just the Mushaf, and a tap opens the
+             word or āyah. */
+          segments={studyVisible ? segments : NO_SEGMENTS}
           activeSegmentId={activeSegment}
-          onSegmentClick={(ids) => {
-            if (ids.length > 1) { setChooser(ids); return; }
-            const sg = segments.find((x) => x.id === ids[0]);
-            if (sg) openSegment(sg);
-          }}
+          onSegmentClick={(ids, at) => setChooser({ ids, at })}
           wordStatus={arabic && colourWords ? pageWords.status : undefined}
           /* Note-derived highlights belong to the study layer, not the page */
           notedWordColors={studyVisible ? notedWordColors : undefined}
@@ -2026,12 +2029,20 @@ export default function ModeBPage({
 
       {chooser && (
         <SelectionList
-          rows={segments.filter((s) => chooser.includes(s.id))}
+          rows={segments.filter((s) => chooser.ids.includes(s.id))}
           surahName={chapter.name_simple}
-          title="Which Selection?"
+          title="Open which?"
+          search={false}
+          extras={[
+            ...(chooser.at.wordPos != null ? [{ id: "__word", label: "This word", detail: `Āyah ${chooser.at.verseKey.split(":")[1]}` }] : []),
+            { id: "__ayah", label: `Āyah ${chooser.at.verseKey.split(":")[1]}`, detail: "The whole āyah" },
+          ]}
           onOpen={(id) => {
-            const sg = segments.find((x) => x.id === id);
+            const at = chooser.at;
             setChooser(null);
+            if (id === "__word") { openFocus(at.verseKey, at.wordPos); return; }
+            if (id === "__ayah") { openFocus(at.verseKey, null); return; }
+            const sg = segments.find((x) => x.id === id);
             if (sg) openSegment(sg);
           }}
           onClose={() => setChooser(null)}

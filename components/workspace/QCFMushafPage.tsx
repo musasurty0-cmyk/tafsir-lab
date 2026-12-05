@@ -70,7 +70,7 @@ interface Props {
   activeSegmentId?:  string | null;
   /** Receives every Selection covering the tapped ayah, innermost last. More
    *  than one means the tap is ambiguous and the caller should ask. */
-  onSegmentClick?:   (ids: string[]) => void;
+  onSegmentClick?:   (ids: string[], at: { verseKey: string; wordPos: number | null }) => void;
   /** "Ayah alone": every other ayah, the surah header and the page number
    *  fade out, leaving this one (an ayah number in this surah). It is hidden
    *  in place rather than re-laid-out, so the ayah keeps its exact position on
@@ -586,22 +586,31 @@ function QCFMushafPage({
                     ? (e) => {
                         e.stopPropagation();
                         if (dragEndedRef.current) { dragEndedRef.current = false; return; }
+                        /* A word inside a saved Selection: the tap could mean
+                           the word, its āyah or the Selection, so the reader
+                           is asked (ModeBPage's chooser) rather than sent into
+                           the Selection. */
+                        const cover = segments.filter(
+                          (sg) => word.ayahNum >= sg.startAyah && word.ayahNum <= sg.endAyah);
+                        if (cover.length && onSegmentClick) {
+                          onSegmentClick(cover.map((c) => c.id), { verseKey: word.verseKey, wordPos: word.position });
+                          return;
+                        }
                         onOpenFocus(word.verseKey, word.position);
                       }
                     : isEnd
                     ? (e) => {
                         e.stopPropagation();
                         if (dragEndedRef.current) { dragEndedRef.current = false; return; }
-                        // An ayah inside a saved Selection opens that Selection
-                        // rather than its own note — the highlight IS the
-                        // affordance, so clicking it must do what it looks like.
+                        /* An āyah inside a saved Selection: ask whether the
+                           āyah or the Selection is meant (owner, 5 Dec 2026:
+                           opening the Selection outright left no way to reach
+                           the āyah). All covering Selections are offered:
+                           with overlaps the tap does not identify one. */
                         const cover = segments.filter(
                           (sg) => word.ayahNum >= sg.startAyah && word.ayahNum <= sg.endAyah);
                         if (cover.length && onSegmentClick) {
-                          // Hand over ALL of them: with overlapping Selections
-                          // the tap does not identify one, and silently
-                          // choosing would open the wrong whiteboard.
-                          onSegmentClick(cover.map((c) => c.id));
+                          onSegmentClick(cover.map((c) => c.id), { verseKey: word.verseKey, wordPos: null });
                           return;
                         }
                         onOpenFocus(word.verseKey, null);
