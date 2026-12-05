@@ -47,6 +47,7 @@ import {
 import { createPortal } from "react-dom";
 import type { CanvasViewport } from "./ModeBPage";
 import Toast from "@/components/Toast";
+import InkDebug from "./InkDebug";
 import { clearInkOutboxIf, inkOutboxKey, readInkOutbox, writeInkOutbox } from "@/lib/ink-outbox";
 import { shouldPoll } from "@/lib/idle";
 import { readInk, saveInk } from "@/lib/collab/ink-client";
@@ -1889,6 +1890,15 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     commitActiveStroke();
   }
 
+  /* What the canvas makes of the pen, for the diagnostics panel (InkDebug), which shows only when switched on at /inkdebug. */
+  const inkDebugState = useCallback(() => ({
+    tool: toolRef.current,
+    drawing: isDrawingRef.current,
+    penActive: containerRef.current?.parentElement?.dataset.penActive ?? "",
+    mine: allMyStrokesRef.current.length,
+    save: saveStateRef.current,
+  }), []);
+
   return (
     <div
       ref={containerRef}
@@ -1938,6 +1948,8 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
         }}
         aria-hidden
       />
+
+      {typeof document !== "undefined" && createPortal(<InkDebug state={inkDebugState} />, document.body)}
 
       {typeof document !== "undefined" && createPortal(
         <Toast

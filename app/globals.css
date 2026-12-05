@@ -17231,3 +17231,11 @@ body {
 .lr-comm[data-reading="true"] .lr-w { color: var(--ink-3); }
 .lr-comm[data-reading="true"] .lr-w[data-said="true"] { color: var(--ink); }
 .lr-comm .lr-w[data-on="true"] { color: var(--ink); background: color-mix(in oklch, var(--accent) 34%, transparent); box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 34%, transparent); }
+
+/* Pen diagnostics panel (components/workspace/InkDebug), only when switched on at /inkdebug. */
+.ink-debug {
+  position: fixed; left: 8px; bottom: 8px; z-index: 9998; pointer-events: none;
+  max-width: min(560px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 10px;
+  background: rgba(0, 0, 0, 0.82); color: #e8ffe8; font: 11px/1.35 ui-monospace, Menlo, Consolas, monospace;
+}
+.ink-debug pre { margin: 4px 0 0; white-space: pre-wrap; font: inherit; }
