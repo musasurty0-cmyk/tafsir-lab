@@ -89,6 +89,11 @@ interface Props {
   arabic?:       boolean;
   /** Private Mushaf boards (Workspace.privateBoards); see ModeBPage. */
   boards?:       BoardsInfo | null;
+  /** The sūrah's one Mushaf board (lib/services/mushaf-board): the page whose
+   *  Mushaf ink and text boxes every channel shows. */
+  mushafPageId?: string;
+  /** That page's Mushaf text boxes, when it is not the page open. */
+  mushafNotes?:  NoteData[] | null;
 }
 
 // ── Tweaks helpers ────────────────────────────────────────────────────────
@@ -118,6 +123,8 @@ function isPhone() {
 
 export default function WorkspacePageView({
   boards = null,
+  mushafPageId: mushafPageIdProp,
+  mushafNotes: mushafNotesProp = null,
   workspaceId,
   workspace,
   role,
@@ -345,6 +352,29 @@ export default function WorkspacePageView({
     setNotes((prev) => prev.filter((n) => n.id !== noteId));
   }, []);
 
+  /* ── The sūrah's one Mushaf ────────────────────────────────────────────
+     Every channel shows the Mushaf of the sūrah's board page. On that page
+     its text boxes are this page's own notes; on any other channel they are
+     the board page's, kept here and polled on their own. */
+  const mushafPageId = mushafPageIdProp ?? activePageId;
+  const mushafElsewhere = mushafPageId !== activePageId;
+  const [mushafNotes, setMushafNotes] = useState<NoteData[]>(mushafNotesProp ?? []);
+  const mushafPageRef = useRef(mushafPageId + "|" + activePageId);
+  useEffect(() => {
+    const k = mushafPageId + "|" + activePageId;
+    if (k !== mushafPageRef.current) { mushafPageRef.current = k; setMushafNotes(mushafNotesProp ?? []); }
+  }, [mushafPageId, activePageId, mushafNotesProp]);
+  const mushafCreated = useCallback((note: NoteData) => {
+    recentCreatedRef.current.set(note.id, Date.now());
+    setMushafNotes((prev) => [...prev, note]);
+  }, []);
+  const mushafUpdated = useCallback((updated: NoteData) => {
+    setMushafNotes((prev) => prev.map((n) => (n.id === updated.id ? { ...n, ...updated } : n)));
+  }, []);
+  const mushafDeleted = useCallback((noteId: string) => {
+    setMushafNotes((prev) => prev.filter((n) => n.id !== noteId));
+  }, []);
+
   // ── Split-view sync state ─────────────────────────────────────────────
   // Mode B → Mode A: when an ayah/word focus opens in canvas, flash + scroll
   // the matching verse block in the document pane.
@@ -423,15 +453,15 @@ export default function WorkspacePageView({
   }, [activePageId]);
 
   // ── Live sync polling ─────────────────────────────────────────────────────
-  const lastPollRef = useRef<{ notes: number; progress: number }>({
-    notes: Date.now(), progress: Date.now(),
+  const lastPollRef = useRef<{ notes: number; progress: number; mushaf: number }>({
+    notes: Date.now(), progress: Date.now(), mushaf: 0,
   });
 
   useEffect(() => {
     if (!activePageId) return;
     /* What the last reply was (lib/poll-version). Sent back with each poll, so
        an unchanged page costs a few bytes rather than every note again. */
-    const seen: { notes: string | null; progress: string | null } = { notes: null, progress: null };
+    const seen: { notes: string | null; progress: string | null; mushaf: string | null } = { notes: null, progress: null, mushaf: null };
 
     function poll() {
       if (!shouldPoll()) return;   // hidden, or nobody at the page (lib/idle)
@@ -464,6 +494,24 @@ export default function WorkspacePageView({
           .catch(() => {});
       }
 
+      // The sūrah's Mushaf text boxes, when they live on another channel.
+      if (mushafElsewhere && (mode === "canvas" || mode === "split") && now - last.mushaf >= 10000) {
+        last.mushaf = now;
+        fetch(withVersion(`/api/pages/${mushafPageId}/notes`, seen.mushaf))
+          .then((r) => r.ok ? r.json() : null)
+          .then((data: { notes?: NoteData[]; version?: string } | null) => {
+            if (data?.version) seen.mushaf = data.version;
+            if (!data?.notes) return;
+            const server = data.notes.filter((n) => n.anchorType === "page" || n.anchorType === "ayah" || n.anchorType === "word");
+            setMushafNotes((prev) => {
+              const ids = new Set(server.map((n) => n.id));
+              const keep = prev.filter((n) => !ids.has(n.id) && (n.id.startsWith("temp-") || recentCreatedRef.current.has(n.id)));
+              return [...server, ...keep];
+            });
+          })
+          .catch(() => {});
+      }
+
       // Poll group progress every 20s: it changes when someone marks an āyah
       if (now - last.progress >= 20000) {
         last.progress = now;
@@ -484,7 +532,7 @@ export default function WorkspacePageView({
       clearInterval(interval);
       document.removeEventListener("visibilitychange", poll);
     };
-  }, [activePageId]);
+  }, [activePageId, mushafPageId, mushafElsewhere, mode]);
 
   // ── Tour event listeners (TourBubble → WorkspacePageView) ─────────────────
   useEffect(() => {
@@ -673,18 +721,19 @@ export default function WorkspacePageView({
         <ModeBPage
           verses={verses}
           pageId={activePageId}
+          mushafPageId={mushafPageId}
           workspaceId={workspaceId}
           surahNumber={surahNumber}
           chapter={chapter}
           userPrefs={page.userPrefs}
           personalProgress={personalProgress}
           groupProgress={groupProgress}
-          notes={notes}
+          notes={mushafElsewhere ? mushafNotes : notes}
           roomSocket={room.socket}
           onOpenTafsir={openTafsir}
-          onNoteCreated={handleNoteCreated}
-          onNoteUpdated={handleNoteUpdated}
-          onNoteDeleted={handleNoteDeleted}
+          onNoteCreated={mushafElsewhere ? mushafCreated : handleNoteCreated}
+          onNoteUpdated={mushafElsewhere ? mushafUpdated : handleNoteUpdated}
+          onNoteDeleted={mushafElsewhere ? mushafDeleted : handleNoteDeleted}
           onAyahSelect={handleAyahSelect}
           scrollToNoteId={selectedNoteId}
           arabic={arabic}

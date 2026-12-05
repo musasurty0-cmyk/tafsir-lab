@@ -19,6 +19,7 @@ import WorkspacePageView from "@/components/workspace/WorkspacePageView";
 import type { CanvasViewport } from "@/components/workspace/ModeBPage";
 import { fetchChapter, fetchVerses } from "@/lib/quran-api";
 import { markPageOpened } from "@/lib/services/last-opened";
+import { mushafPageFor } from "@/lib/services/mushaf-board";
 
 export default async function PageViewPage({
   params,
@@ -162,6 +163,18 @@ export default async function PageViewPage({
     ])
   );
 
+  /* One Mushaf per sūrah (lib/services/mushaf-board): every channel shows the
+     ink and Mushaf text boxes of the sūrah's board page. From another
+     channel, that page's Mushaf boxes are loaded here too. */
+  const mushafPageId = (await mushafPageFor(workspaceSurah.id)) ?? pageId;
+  const mushafNotes = mushafPageId !== pageId
+    ? await db.structuredNote.findMany({
+        where:   { pageId: mushafPageId, anchorType: { in: ["page", "ayah", "word"] } },
+        orderBy: [{ zIndex: "asc" }, { createdAt: "asc" }],
+        include: { author: { select: { id: true, name: true, avatarUrl: true } } },
+      })
+    : null;
+
   /* Private Mushaf boards: everyone has their own, and admins can open any
      member's (ModeBPage). The list is only loaded for an admin. */
   const boards = workspace.privateBoards ? {
@@ -178,6 +191,8 @@ export default async function PageViewPage({
   return (
     <WorkspacePageView
       boards={boards}
+      mushafPageId={mushafPageId}
+      mushafNotes={mushafNotes}
       workspaceId={workspaceId}
       workspace={workspace}
       role={role}

@@ -131,6 +131,9 @@ const TOOL_HOTKEYS: Record<string, DrawTool> = {
 interface Props {
   verses:           Verse[];
   pageId:           string;
+  /** The sūrah's one Mushaf board (lib/services/mushaf-board): the page whose
+   *  Mushaf ink and text boxes this channel shows and writes. Defaults to pageId. */
+  mushafPageId?:    string;
   workspaceId:      string;
   surahNumber:      number;
   chapter:          Chapter;
@@ -167,7 +170,7 @@ export interface BoardsInfo {
 // ── Component ─────────────────────────────────────────────────────────────
 
 export default function ModeBPage({
-  verses, pageId, workspaceId, chapter,
+  verses, pageId, mushafPageId: mushafPageIdProp, workspaceId, chapter,
   userPrefs,
   notes,
   roomSocket,
@@ -188,7 +191,10 @@ export default function ModeBPage({
      live socket: strokes broadcast on the page's socket reach everyone on
      the page, and a private board's must not. */
   const [board, setBoard] = useState<string>(() => (boards && !boards.admin ? boards.me : "shared"));
-  const inkRoom = !boards || board === "shared" ? pageId : boardRoom(pageId, board);
+  /* One Mushaf per sūrah: every channel reads and writes the board page's ink
+     and Mushaf text boxes, so a new channel never opens on a blank Mushaf. */
+  const mushafPageId = mushafPageIdProp ?? pageId;
+  const inkRoom = !boards || board === "shared" ? mushafPageId : boardRoom(mushafPageId, board);
   const boardReadOnly = !!boards && (board === "shared" ? !boards.admin : board !== boards.me);
   // Text on the Mushaf belongs to the shared board, and only admins add it.
   const boardText = !boards || (board === "shared" && boards.admin);
@@ -422,7 +428,7 @@ export default function ModeBPage({
 
   // Sync from localStorage once on mount, and validate against available pages
   useEffect(() => {
-    const stored = localStorage.getItem(MUSHAF_PAGE_KEY(pageId));
+    const stored = localStorage.getItem(MUSHAF_PAGE_KEY(mushafPageId));
     if (stored) {
       const n = Number(stored);
       if (!isNaN(n)) { setCurrentMushafahPage(n); return; }
@@ -997,7 +1003,7 @@ export default function ModeBPage({
   const persistTextBoxTemp = useCallback((tempId: string, content: object, at: { x: number; y: number }) => {
     const anchorFields = tempAnchorsRef.current.get(tempId) ?? { anchorType: "page" };
     const post = () =>
-      fetch(`/api/pages/${pageId}/notes`, {
+      fetch(`/api/pages/${mushafPageId}/notes`, {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
         body:    JSON.stringify({
@@ -1022,7 +1028,7 @@ export default function ModeBPage({
 
     post().then((d) => { if (!swap(d)) setTimeout(() => post().then(swap).catch(() => {}), 3000); })
           .catch(() => { /* temp stays visible */ });
-  }, [pageId, onNoteCreated, onNoteDeleted]);
+  }, [mushafPageId, onNoteCreated, onNoteDeleted]);
 
   // Ref for the native touch handlers (stable effect) — a direct closure
   // would capture the mount-time focusAnchor and place boxes on the wrong
@@ -1200,7 +1206,7 @@ export default function ModeBPage({
   // ── Page navigation callbacks (after patchViewport to avoid TDZ) ──────
   const goToPage = useCallback((p: number) => {
     setCurrentMushafahPage(p);
-    localStorage.setItem(MUSHAF_PAGE_KEY(pageId), String(p));
+    localStorage.setItem(MUSHAF_PAGE_KEY(mushafPageId), String(p));
     setFocusAnchor(null);
     // Centre the new page (fix #2), at the reader's zoom. The ayah alone's zoom
     // is the framing's, and the next page would run off the screen at it.
@@ -1335,7 +1341,7 @@ export default function ModeBPage({
     setAloneTextAt(null);
     if (verse.page_number !== currentMushafahPage) {
       setCurrentMushafahPage(verse.page_number);
-      localStorage.setItem(MUSHAF_PAGE_KEY(pageId), String(verse.page_number));
+      localStorage.setItem(MUSHAF_PAGE_KEY(mushafPageId), String(verse.page_number));
     }
     setFocusAnchor({ verseKey: key, wordPos: null });
     onAyahSelect?.(key);

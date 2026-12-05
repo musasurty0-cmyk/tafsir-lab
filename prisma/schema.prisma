@@ -188,6 +188,9 @@ model WorkspaceSurah {
   surahNumber Int
   templateId  String?  @db.Uuid
   startedAt   DateTime @default(now()) @db.Timestamptz(6)
+  /// The page whose Mushaf (ink and Mushaf text boxes) every page of this sūrah shows (sql 032,
+  /// lib/services/mushaf-board.ts). A plain id: the FK (on delete set null) is in the SQL.
+  mushafPageId String? @db.Uuid
 
   workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   template  PageTemplate? @relation(fields: [templateId], references: [id])
