@@ -1186,8 +1186,9 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     el.addEventListener("copy",        prevent);
 
     // Prevent finger touches from generating pointer events (which could
-    // accidentally trigger draw).  Apple Pencil fires touchType:"stylus" —
-    // skip preventDefault for those so their companion PointerEvents still fire.
+    // accidentally trigger draw). Stylus touches are cancelled separately, on
+    // the board itself, in the pen's native handlers (stylusTouch): cancelling
+    // a touch does not stop the pen's pointer events.
     const preventFingerTouch = (e: TouchEvent) => {
       // A pen is in contact: kill its Android compat-touches (no touchType
       // there) so the browser can't claim the stylus for panning.
@@ -1649,11 +1650,35 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
       commitActiveStroke();
     }
 
+    /* iPadOS hands an Apple Pencil touch to its own handwriting features
+       (Scribble, text selection) unless the page cancels the touch. Once it
+       has, the Pencil's pointer events stop reaching the page entirely: you
+       write a letter, then the board refuses the Pencil while fingers and
+       taps still work (5 Dec 2026, seen in the pen diagnostics). Cancelling
+       the TOUCH does not stop the POINTER events the pen draws with -- they
+       are separate streams -- so every stylus touch on the drawing surface is
+       cancelled here, before anything else sees it. Over the controls and
+       text boxes it is left alone, so Scribble still writes into a box. */
+    const PEN_FREE = 'button, a, input, select, textarea, [contenteditable="true"], [role="button"], .anc-note, .free-textbox, .canvas-tool-rail, .mode-b-zoom-controls, .fa-toolbar';
+    function stylusTouch(e: TouchEvent) {
+      let stylus = false;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if ((e.changedTouches[i] as Touch & { touchType?: string }).touchType === "stylus") { stylus = true; break; }
+      }
+      if (!stylus || !e.cancelable) return;
+      if ((e.target as HTMLElement).closest?.(PEN_FREE)) return;
+      e.preventDefault();
+    }
+
     parent.addEventListener("pointerdown",   down, { capture: true });
     parent.addEventListener("pointermove",   move, { capture: true });
     parent.addEventListener("pointerup",     up,   { capture: true });
     parent.addEventListener("pointercancel", up,   { capture: true });
+    parent.addEventListener("touchstart",    stylusTouch, { capture: true, passive: false });
+    parent.addEventListener("touchmove",     stylusTouch, { capture: true, passive: false });
     return () => {
+      parent.removeEventListener("touchstart", stylusTouch, { capture: true } as EventListenerOptions);
+      parent.removeEventListener("touchmove",  stylusTouch, { capture: true } as EventListenerOptions);
       parent.removeEventListener("pointerdown",   down, { capture: true } as EventListenerOptions);
       parent.removeEventListener("pointermove",   move, { capture: true } as EventListenerOptions);
       parent.removeEventListener("pointerup",     up,   { capture: true } as EventListenerOptions);
