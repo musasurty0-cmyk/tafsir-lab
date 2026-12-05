@@ -2034,7 +2034,7 @@ export default function ModeBPage({
           title="Open which?"
           search={false}
           extras={[
-            ...(chooser.at.wordPos != null ? [{ id: "__word", label: "This word", detail: `Āyah ${chooser.at.verseKey.split(":")[1]}` }] : []),
+            ...(chooser.at.wordPos != null ? [{ id: "__word", label: "This word", detail: `Word ${chooser.at.wordPos} of the āyah` }] : []),
             { id: "__ayah", label: `Āyah ${chooser.at.verseKey.split(":")[1]}`, detail: "The whole āyah" },
           ]}
           onOpen={(id) => {
