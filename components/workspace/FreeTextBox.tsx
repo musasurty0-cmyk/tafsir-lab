@@ -22,7 +22,7 @@
  *   ✕ button     → delete
  */
 
-import { onPencilMode, pencilMode } from "@/lib/pencil-mode";
+import { isIPad } from "@/lib/pencil-mode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Table from "@tiptap/extension-table";
 import TableRow from "@tiptap/extension-table-row";
@@ -595,13 +595,12 @@ function RichBody({
       });
   }, [posRef, flush]);
 
-  /* Pencil mode (lib/pencil-mode): while someone writes on the board with an
-     Apple Pencil, this box is not a text field, so iPadOS Scribble cannot
-     take the Pencil when a stroke passes near it. Tapping the box, with
-     anything, makes it editable for as long as it has the caret. */
-  const [pencil, setPencil] = useState(false);
+  /* On an iPad this box is a text field only once tapped, and only until it
+     loses the caret: otherwise iPadOS Scribble takes the Pencil whenever a
+     stroke on the board passes near it (lib/pencil-mode). */
+  const [ipad, setIpad] = useState(false);
   const tappedRef = useRef(startEditing);
-  useEffect(() => { setPencil(pencilMode()); return onPencilMode(() => setPencil(pencilMode())); }, []);
+  useEffect(() => { setIpad(isIPad()); }, []);
 
   const editor = useEditor({
     extensions: [
@@ -686,9 +685,9 @@ function RichBody({
       if (rel?.closest?.(".slash-palette-anchor, .verse-picker")) return;
       cbRef.current.onFocusChange(false);
       commit(editor);
-      // Done with this box: while the Pencil is writing, it stops being a Scribble target again.
+      // Done with this box: on an iPad it stops being a Scribble target again.
       tappedRef.current = false;
-      if (pencilMode()) editor.setEditable(false, false);
+      if (isIPad()) editor.setEditable(false, false);
     },
 
     editorProps: {
@@ -709,9 +708,9 @@ function RichBody({
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    const want = !pencil || tappedRef.current || editor.isFocused;
+    const want = !ipad || tappedRef.current || editor.isFocused;
     if (editor.isEditable !== want) editor.setEditable(want, false);
-  }, [editor, pencil]);
+  }, [editor, ipad]);
 
   /* /link, from the shared hook — same four-step flow, same rules, as the main
      editor. It was written twice before, which is how the canvas ended up with
@@ -949,9 +948,16 @@ function RichBody({
       <EditorContent
         editor={editor}
         onPointerDownCapture={() => {
-          // A tap on the box: it takes text again, even mid-Pencil.
+          // A tap on the box: it takes text until it loses the caret.
           tappedRef.current = true;
           if (editor && !editor.isDestroyed && !editor.isEditable) editor.setEditable(true, false);
+        }}
+        onClick={(e: React.MouseEvent) => {
+          /* Made editable a moment ago by this same tap: put the caret where
+             it landed, as a tap on a text field would. */
+          if (!editor || editor.isDestroyed || editor.isFocused) return;
+          const at = editor.view.posAtCoords({ left: e.clientX, top: e.clientY });
+          editor.chain().focus().setTextSelection(at?.pos ?? editor.state.doc.content.size).run();
         }}
       />
 
