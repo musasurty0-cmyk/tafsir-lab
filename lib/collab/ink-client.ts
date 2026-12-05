@@ -44,8 +44,20 @@ export async function readInk(pageId: string, seen?: InkSeen | null, scope?: Ink
     q.set("surface", scope.surface);
     if (scope.surface === "canvas" && scope.mushafPage !== undefined) q.set("mp", String(scope.mushafPage));
   }
-  return fetch(roomUrl(pageId, q), { cache: "no-store" });
+  /* A read that has not even started answering in 15 seconds is stuck (a
+     waking laptop, a dropped connection), and without a limit the browser
+     could wait minutes before failing it. Only the wait for the first byte
+     is limited: a large page of ink still downloading on a slow line is
+     working and is left to finish. */
+  const ctl = new AbortController();
+  const stuck = setTimeout(() => ctl.abort(), READ_START_MS);
+  try {
+    return await fetch(roomUrl(pageId, q), { cache: "no-store", signal: ctl.signal });
+  } finally {
+    clearTimeout(stuck);
+  }
 }
+const READ_START_MS = 15_000;
 
 /**
  * Save strokes and erasures (`body` is the JSON the old route took). With
