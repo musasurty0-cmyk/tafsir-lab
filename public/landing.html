@@ -66,7 +66,7 @@
     </a>
     <nav class="nav-links" aria-label="Sections">
       <a href="#film">Film</a>
-      <a href="#features">Features</a>
+      <a href="#tour" data-tour="mushaf">Features</a>
       <a href="#free">Free</a>
       <a href="#questions">Questions</a>
     </nav>
@@ -92,6 +92,7 @@
   </p>
   <div class="hero-actions">
     <a href="#" class="btn btn-lg js-beta-gate">Open Tafsir Lab</a>
+    <a href="#tour" class="more" data-tour="mushaf">See every feature</a>
     <a href="#film" class="more">Watch the film</a>
   </div>
   <p class="hero-note">Free, for everyone. Used by the Youth Majlis study circle.</p>
@@ -123,49 +124,81 @@
 <section class="band" id="features">
   <div class="band-in">
     <h2 class="h2">Everything an āyah needs.</h2>
-    <p class="sub">One workspace for the whole of your study, from the first reading to the notes you come back to years later.</p>
+    <p class="sub">One workspace for the whole of your study, from the first reading to the notes you come back to years later. Every picture here is the app itself.</p>
 
     <div class="tiles">
-      <article class="tile tile-wide">
+      <button type="button" class="tile tile-wide tile-link" data-tour="mushaf">
         <div class="tile-copy">
-          <h3>The Mushaf, page by page.</h3>
-          <p>The Madinah Mushaf in its own page layout. Tap a word or an āyah and a note opens right there, tied to it.</p>
+          <h3>The Mushaf, in your own hand.</h3>
+          <p>The Madinah Mushaf in its own page fonts. Press Study and write on it, circle a word, and leave a note in the margin.</p>
+          <span class="more">How it works</span>
         </div>
-        <img class="tile-shot" src="/mushaf-annotations.png" width="1560" height="1100" loading="lazy" decoding="async"
-             alt="A page of the Mushaf, Sūrat al-Fātiḥah, with handwritten notes and highlights tied to individual words">
-      </article>
+        <img class="tile-shot" src="/features/mushaf.webp" width="1520" height="660" loading="lazy" decoding="async"
+             alt="Al-Fātiḥah in Study mode, with āyah 2 underlined, āyah 5 highlighted, and iyyāka circled with an arrow to a typed note">
+      </button>
 
-      <article class="tile">
-        <h3>Your own hand.</h3>
-        <p>Write on the page with an Apple Pencil, a stylus or a mouse. The ink stays with the āyah, on every device.</p>
-      </article>
+      <button type="button" class="tile tile-link" data-tour="ayah">
+        <span class="tile-thumb" style="--z:1.7;--o:36% 18%"><img src="/features/ayah.webp" width="1600" height="855" loading="lazy" decoding="async" alt=""></span>
+        <h3>A space for every āyah.</h3>
+        <p>Tap an āyah or a word and a note space opens for just that one.</p>
+      </button>
 
-      <article class="tile">
+      <button type="button" class="tile tile-link" data-tour="notes">
+        <span class="tile-thumb" style="--z:1.9;--o:14% 78%"><img src="/features/slash.webp" width="1600" height="833" loading="lazy" decoding="async" alt=""></span>
+        <h3>Notes that know the Qurʾān.</h3>
+        <p>Type / for an āyah, a tafsīr, a link between passages, and more.</p>
+      </button>
+
+      <button type="button" class="tile tile-link" data-tour="tafsir">
+        <span class="tile-thumb" style="--z:2.3;--o:92% 30%"><img src="/features/tafsir.webp" width="1600" height="1000" loading="lazy" decoding="async" alt=""></span>
         <h3>116 tafāsīr.</h3>
-        <p>Al-Ṭabarī, al-Qurṭubī, Ibn Kathīr, al-Saʿdī and many more, in 33 languages, a keystroke from the verse.</p>
-      </article>
+        <p>Al-Ṭabarī, al-Qurṭubī, Ibn Kathīr, al-Saʿdī and many more, in 33 languages.</p>
+      </button>
 
-      <article class="tile">
+      <button type="button" class="tile tile-link" data-tour="qiraat">
+        <span class="tile-thumb" style="--z:1.45;--o:38% 45%"><img src="/features/qiraat.webp" width="1600" height="938" loading="lazy" decoding="async" alt=""></span>
+        <h3>The ten readings.</h3>
+        <p>Each reader as a card, with the words that differ from Ḥafṣ marked.</p>
+      </button>
+
+      <button type="button" class="tile tile-link" data-tour="ai">
+        <span class="tile-thumb" style="--z:1.7;--o:22% 55%"><img src="/features/ai.webp" width="1600" height="741" loading="lazy" decoding="async" alt=""></span>
+        <h3>Lab AI.</h3>
+        <p>Answers from the classical tafsīr, with every source numbered.</p>
+      </button>
+
+      <button type="button" class="tile tile-link" data-tour="boards">
+        <span class="tile-thumb" style="--z:1.5;--o:28% 40%"><img src="/features/board.webp" width="1600" height="783" loading="lazy" decoding="async" alt=""></span>
+        <h3>Boards.</h3>
+        <p>An open canvas for a lesson, with āyāt, tafsīr and ink.</p>
+      </button>
+
+      <button type="button" class="tile tile-wide tile-link tile-night" data-tour="library">
+        <div class="tile-copy">
+          <h3>Tafsīr, read aloud.</h3>
+          <p>al-Muyassar and al-Mukhtaṣar, read in full, with the commentary lighting up word by word and English beneath it.</p>
+          <span class="more">Open the Library</span>
+        </div>
+        <img class="tile-shot" src="/features/library.webp" width="1600" height="1636" loading="lazy" decoding="async"
+             alt="al-Muyassar on Sūrat al-Qadr, playing, with the āyah and its English shown under the reading">
+      </button>
+
+      <button type="button" class="tile tile-link" data-tour="together">
         <h3>Study together.</h3>
         <p>Share a workspace with a halaqa or a class and see each other writing, live.</p>
-      </article>
+      </button>
 
-      <article class="tile">
-        <h3>Boards.</h3>
-        <p>An open board for a week’s lesson. Pull in any āyah with <span class="kbd">/ayah</span> or any tafsīr with <span class="kbd">/tafsir</span>.</p>
-      </article>
+      <button type="button" class="tile tile-link" data-tour="progress">
+        <h3>Progress.</h3>
+        <p>Reflections, pages covered, the days you studied, and your streak.</p>
+      </button>
 
-      <article class="tile">
-        <h3>Books.</h3>
-        <p>Study a matn as its PDF, with notes and ink around it, from your own shelf or ours.</p>
-      </article>
+      <button type="button" class="tile tile-link" data-tour="books">
+        <h3>Books and ḥadīth.</h3>
+        <p>A matn as its PDF, or an-Nawawī’s Forty, with the same tools.</p>
+      </button>
 
-      <article class="tile">
-        <h3>Ḥadīth.</h3>
-        <p>An-Nawawī’s Forty, each ḥadīth a page of its own to study.</p>
-      </article>
-
-      <article class="tile tile-wide tile-accent">
+      <button type="button" class="tile tile-wide tile-accent tile-link" data-tour="arabic">
         <div class="tile-copy">
           <h3>Arabic, as you learn it.</h3>
           <p>Bring your course’s vocabulary, practise it, and see the words you know coloured on the Mushaf as you read.</p>
@@ -176,7 +209,12 @@
           </p>
           <p class="tile-legend" aria-hidden="true"><span><i style="background:var(--known)"></i>Learnt</span><span><i style="background:var(--almost)"></i>Almost</span><span><i style="background:var(--learning)"></i>Learning</span></p>
         </div>
-      </article>
+      </button>
+    </div>
+
+    <div class="tour-cta">
+      <a href="#tour" class="btn btn-lg" data-tour="mushaf">Take the tour of every feature</a>
+      <p>Seventeen stops, about three minutes.</p>
     </div>
   </div>
 </section>
@@ -260,5 +298,6 @@
 </div>
 
 <script src="/landing.js"></script>
+<script src="/landing-tour.js"></script>
 </body>
 </html>
