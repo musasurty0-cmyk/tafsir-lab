@@ -1543,6 +1543,11 @@ export default function ModeBPage({
       );
     }
 
+    function ownsTouch(e: TouchEvent) {
+      for (const t of e.changedTouches) if (pts.has(t.identifier)) return true;
+      return false;
+    }
+
     function onTouchStart(e: TouchEvent) {
       if (isInteractive(e)) return; // let click fire normally
       // A pen is drawing (flag set by DrawingCanvas's capture handlers) —
@@ -1570,6 +1575,11 @@ export default function ModeBPage({
     }
 
     function onTouchMove(e: TouchEvent) {
+      /* A touch that began on a control is the control's. Cancelling its
+         moves is what stopped the pen-size slider dragging on iPad: iOS
+         moves a range input's thumb on touchmove, and this handler cancelled
+         every touchmove on the board, the rail's included. */
+      if (isInteractive(e) && !ownsTouch(e)) return;
       e.preventDefault();
       // Only update pts entries that were registered on touchstart (i.e. non-interactive)
       for (const t of e.changedTouches) {

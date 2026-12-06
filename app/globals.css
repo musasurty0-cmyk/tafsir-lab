@@ -9638,16 +9638,31 @@ input, textarea { font: inherit; color: inherit; }
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
+/* The input is a 28px-tall touch target with the 3px line drawn by the track.
+   It used to BE the 3px line: the thumb painted outside the input's box, and
+   a touch only lands on the box, so on iPad the slider was a strip three
+   pixels high that a Pencil tip all but never hit. touch-action: none keeps
+   the page from claiming a sideways drag as a scroll. */
 .ctr-size-slider {
   width: 100%;
-  margin: 6px 0 2px;
+  margin: 0;
   appearance: none;
   -webkit-appearance: none;
+  height: 28px;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+  touch-action: none;
+}
+.ctr-size-slider::-webkit-slider-runnable-track {
   height: 3px;
   border-radius: 99px;
   background: var(--line-strong, oklch(0.22 0.012 80 / 0.18));
-  outline: none;
-  cursor: pointer;
+}
+.ctr-size-slider::-moz-range-track {
+  height: 3px;
+  border-radius: 99px;
+  background: var(--line-strong, oklch(0.22 0.012 80 / 0.18));
 }
 /* Keyboard focus. A range input has no caret, so `appearance: none` plus the
    removed outline left it with NO focus indication at all — tab onto it and
@@ -9669,6 +9684,7 @@ input, textarea { font: inherit; color: inherit; }
   -webkit-appearance: none;
   width: 13px;
   height: 13px;
+  margin-top: -5px; /* centre on the 3px track: (3 - 13) / 2 */
   border-radius: 50%;
   background: var(--ink, #18181b);
   border: 2px solid #fff;
@@ -9681,6 +9697,11 @@ input, textarea { font: inherit; color: inherit; }
   background: var(--ink, #18181b);
   border: 2px solid #fff;
   box-shadow: 0 1px 3px oklch(0 0 0 / 0.25);
+}
+/* A finger or Pencil needs a handle it can see under the tip. */
+@media (pointer: coarse) {
+  .ctr-size-slider::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -8.5px; }
+  .ctr-size-slider::-moz-range-thumb     { width: 20px; height: 20px; }
 }
 
 /* ── Eraser size popover ─────────────────────────────────────────────────── */

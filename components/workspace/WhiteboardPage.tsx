@@ -303,6 +303,9 @@ export default function WhiteboardPage({
       } else { panStart = null; startPinch(); }
     }
     function onMove(e: TouchEvent) {
+      /* A touch that began on a control (the pen-size slider) is the
+         control's: cancelling its moves froze the slider on iPad. */
+      if (isInteractive(e) && ![...e.changedTouches].some((t) => pts.has(t.identifier))) return;
       e.preventDefault();
       for (const t of e.changedTouches) if (pts.has(t.identifier)) pts.set(t.identifier, { x: t.clientX, y: t.clientY });
       if (pts.size >= 2 && pinchStart) {
