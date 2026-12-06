@@ -1,7 +1,7 @@
 /* Tafsir Lab · the features tour.
 
    Every feature, one at a time, in the order a study session meets them. The
-   pictures are real screens of the app, taken from a demo workspace; nothing
+   clips and pictures are the real app, recorded in a demo workspace; nothing
    here describes a feature the app does not have. Opened by any element with
    data-tour (its value names the chapter to start on), and by a link to
    #tour or #tour-<chapter>. Arrows, the keyboard and a swipe move through it;
@@ -19,8 +19,8 @@
         "Text boxes anywhere, for the thought that needs more than a scribble.",
         "Saved as you write, and there on every device you sign in to.",
       ],
-      img: "mushaf", w: 1520, h: 660,
-      alt: "Al-Fātiḥah in Study mode: āyah 2 underlined, āyah 5 highlighted, and iyyāka circled with an arrow to a typed note.",
+      img: "mushaf", w: 1520, h: 660, vid: "draw", vw: 1280, vh: 694,
+      alt: "Al-Fātiḥah in Study mode: the pen underlines āyah 2, circles iyyāka, highlights āyah 5, draws an arrow and types a note.",
     },
     {
       id: "ayah", kicker: "Āyah and word notes",
@@ -44,8 +44,8 @@
         "Tap inside one and choose what you meant: the word, the āyah, or the section.",
         "Every section in a sūrah, found by name or verse, with Ctrl X.",
       ],
-      img: "selection", w: 1600, h: 800,
-      alt: "A tap inside the section al-Fātiḥah 5 to 7 asks: this word, āyah 6, or the section.",
+      img: "selection", w: 1600, h: 800, vid: "naba-section", vw: 900, vh: 640,
+      alt: "On Sūrat al-Nabaʾ, a tap inside the section an-Nabaʾ 4 to 5 asks which to open: this word, āyah 4, or the section.",
     },
     {
       id: "notes", kicker: "Notes",
@@ -58,8 +58,8 @@
         "Arabic lines run right to left and English left to right, in the same note.",
         "Paste from OneNote and it is tidied. Download any page as Markdown.",
       ],
-      img: "slash", w: 1600, h: 833,
-      alt: "The / menu open in a note: all commands, link a Qurʾānic passage, āyah block, tafsīr block, qirāʾāt and headings.",
+      img: "slash", w: 1600, h: 833, vid: "notes", vw: 1200, vh: 666,
+      alt: "Typing /ayah 1:5 in a note brings in the āyah in Uthmani script with its translation.",
     },
     {
       id: "tafsir", kicker: "Tafsīr",
@@ -70,7 +70,7 @@
         "Embed the passage you select, or the whole tafsīr, into your notes with its source.",
         "Change language or source without losing your place.",
       ],
-      img: "tafsir", w: 1600, h: 1000,
+      img: "tafsir", w: 1600, h: 1000, vid: "tafsir", vw: 1280, vh: 800,
       alt: "The tafsīr drawer open beside a note, showing Ibn Kathīr on al-Fātiḥah with tabs for commentary, word by word and sūrah info.",
     },
     {
@@ -82,8 +82,8 @@
         "Add any reading to your notes with a tap.",
         "Readings from Quranpedia.",
       ],
-      img: "qiraat", w: 1600, h: 938,
-      alt: "The ten readings of 1:4 as cards, with Nāfiʿ’s reading malik marked where it differs from Ḥafṣ.",
+      img: "qiraat", w: 1600, h: 938, vid: "qiraat", vw: 1200, vh: 704,
+      alt: "Typing /qiraat 1:4 opens the ten readings as cards, with Nāfiʿ’s reading malik marked where it differs from Ḥafṣ.",
     },
     {
       id: "split", kicker: "Split view",
@@ -93,8 +93,8 @@
         "Tap an āyah in one and the other finds it.",
         "Notes, Mushaf, Split and Board are one tap apart, from the bar at the top.",
       ],
-      img: "split", w: 1600, h: 1000,
-      alt: "A note on the names of al-Fātiḥah on the left, and the Mushaf page on the right.",
+      img: "split", w: 1600, h: 1000, vid: "split", vw: 1280, vh: 800,
+      alt: "Split opens the Mushaf page beside a note on the names of al-Fātiḥah.",
     },
     {
       id: "boards", kicker: "Boards",
@@ -105,8 +105,8 @@
         "Import a PDF or an image to write over. It stays on your device.",
         "Lab AI can lay an answer out on the board as a mind map.",
       ],
-      img: "board", w: 1600, h: 783,
-      alt: "A board with a title, āyah 1:6 brought in with its translation, and an arrow to a typed note.",
+      img: "board", w: 1600, h: 783, vid: "board", vw: 1200, vh: 588,
+      alt: "On a board: a title, āyah 1:6 brought in with /ayah, a typed note, and an arrow drawn to it.",
     },
     {
       id: "ai", kicker: "Lab AI",
@@ -128,8 +128,8 @@
         "The whole sūrah or one āyah.",
         "A choice of reciters.",
       ],
-      img: "recite", w: 1480, h: 840,
-      alt: "The recitation player for al-Fātiḥah, with whole sūrah or one āyah and a choice of reciter.",
+      img: "recite", w: 1480, h: 840, vid: "recite", vw: 1100, vh: 624,
+      alt: "The recitation player opening on al-Fātiḥah and playing the whole sūrah, with a choice of reciter.",
     },
     {
       id: "library", kicker: "Library, in preview",
@@ -276,7 +276,11 @@
   }
 
   function slideHTML(c) {
-    const visual = c.img
+    /* A feature that can be shown working is a short silent loop of the app,
+       with its last frame as the poster; the rest are still screens. */
+    const visual = c.vid
+      ? `<figure class="tour-shot"><video src="/features/clips/${c.vid}.mp4" poster="/features/clips/${c.vid}.webp" width="${c.vw}" height="${c.vh}" muted loop playsinline autoplay preload="auto" aria-label="${esc(c.alt)}"></video></figure>`
+      : c.img
       ? `<figure class="tour-shot"><img src="/features/${c.img}.webp" width="${c.w}" height="${c.h}" alt="${esc(c.alt)}" decoding="async"></figure>`
       : `<div class="tour-panel tour-panel-${c.panel}">${PANELS[c.panel] || ""}</div>`;
     return `
@@ -321,7 +325,8 @@
 
     // The next picture is fetched while this one is read.
     const n = CHAPTERS[idx + 1];
-    if (n?.img) { const im = new Image(); im.src = `/features/${n.img}.webp`; }
+    if (n?.vid) { const im = new Image(); im.src = `/features/clips/${n.vid}.webp`; }
+    else if (n?.img) { const im = new Image(); im.src = `/features/${n.img}.webp`; }
   }
 
   function go(i) {
@@ -367,6 +372,20 @@
     else if (e.key === "ArrowRight") { e.preventDefault(); go(idx + 1); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); go(idx - 1); }
   });
+
+  /* The tiles' clips play only while they are on screen, and load only when
+     they first come near it. */
+  const vids = document.querySelectorAll("video[data-inview]");
+  if (vids.length && "IntersectionObserver" in window) {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const v = e.target;
+        if (e.isIntersecting) { v.play().catch(() => {}); }
+        else if (!v.paused) v.pause();
+      }
+    }, { threshold: 0.35 });
+    vids.forEach((v) => io.observe(v));
+  }
 
   const m = location.hash.match(/^#tour(?:-([a-z]+))?$/);
   if (m) show(m[1] || "mushaf");
