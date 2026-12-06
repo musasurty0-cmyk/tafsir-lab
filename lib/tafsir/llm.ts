@@ -111,7 +111,8 @@ Keep the reader able to tell your teaching from the sources: "Ibn Kathīr says [
 Where the passages disagree, say so and cite both — disagreement between commentators is information, not a problem to settle.
 Arabic: give the meaning in English, then the phrase itself where it carries weight.
 Where you are unsure, or where scholars genuinely differ, say that plainly rather than choosing for the reader.
-No preamble, no "great question", no moralising. Do not pad, and do not perform certainty you do not have.`;
+No preamble, no "great question", no moralising. Do not pad, and do not perform certainty you do not have.
+Keep an answer to about 400 words. If there is more worth saying, finish your point and offer to go further on it, rather than trying to say everything at once.`;
 
 function buildPrompt(question: string, passages: Passage[], history: ChatTurn[]) {
   const context = passages.map((p) =>
@@ -152,7 +153,7 @@ async function* streamOpenAICompatible(
   const send = () => fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model, messages, stream: true, temperature: 0.2, max_tokens: 900 }),
+    body: JSON.stringify({ model, messages, stream: true, temperature: 0.2, max_tokens: 1200 }),
   });
   let res = await send();
   for (let waited = 0, tries = 0; res.status === 429 && tries < 4; tries++) {
@@ -183,6 +184,12 @@ async function* streamOpenAICompatible(
         const j = JSON.parse(payload);
         const piece = j.choices?.[0]?.delta?.content;
         if (piece) yield piece as string;
+        /* Out of room: the reply stopped mid-sentence ("while the second part
+           (wa iyy"), which read as the app breaking. Say it stopped. */
+        if (j.choices?.[0]?.finish_reason === "length") {
+          yield "…\n\n*That is as much as one answer holds. Ask me to go on.*";
+          return;
+        }
       } catch { /* keep-alive frame */ }
     }
   }
@@ -206,7 +213,7 @@ async function* streamGemini(
       body: JSON.stringify({
         contents,
         systemInstruction: { parts: [{ text: sys }] },
-        generationConfig: { temperature: 0.2, maxOutputTokens: 900 },
+        generationConfig: { temperature: 0.2, maxOutputTokens: 1200 },
       }),
     },
   );
