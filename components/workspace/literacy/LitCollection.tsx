@@ -16,6 +16,7 @@ import { ChevronDown, ExternalLink } from "lucide-react";
 import { LEVEL_LABEL, INTENTS, type LitSubject } from "@/lib/literacy/levels";
 import { PLACEMENTS, PLACEMENT_LABEL, type Placement } from "@/lib/literacy/placement";
 import { opening } from "@/lib/literacy/words";
+import LitTopicPicker from "./LitTopicPicker";
 
 export interface Row {
   ref: string; n: number; title: string; arabic: string; english: string | null; source: string; link: string | null;
@@ -178,6 +179,7 @@ export default function LitCollection({ workspaceId, name: _name, book = false, 
                       {r.level ? `Shown in review: ${LEVEL_LABEL[r.level].toLowerCase()}${r.established ? ", and holding" : ""}.` : ""}
                     </p>
                   </div>
+                  <LitTopicPicker workspaceId={workspaceId} refKey={r.ref} />
                   <label className="lit-field">
                     <span>Your meaning <em className="lit-optional">in your own words, if you want it on the card</em></span>
                     <textarea className="lit-input lit-area" defaultValue={r.meaning} rows={2} maxLength={4000}

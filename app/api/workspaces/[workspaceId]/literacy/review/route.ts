@@ -16,8 +16,12 @@ export async function GET(req: Request, { params }: Ctx) {
   try {
     const { workspaceId } = await params;
     const { userId } = await getSession();
-    const m = Number(new URL(req.url).searchParams.get("minutes"));
-    return NextResponse.json(await Review.reviewQueue(workspaceId, userId, { minutes: Number.isFinite(m) && m > 0 && m <= 240 ? m : undefined }));
+    const q = new URL(req.url).searchParams;
+    const m = Number(q.get("minutes"));
+    return NextResponse.json(await Review.reviewQueue(workspaceId, userId, {
+      minutes: Number.isFinite(m) && m > 0 && m <= 240 ? m : undefined,
+      topic: q.get("topic") ?? undefined,
+    }));
   } catch (err) { return apiError(err); }
 }
 

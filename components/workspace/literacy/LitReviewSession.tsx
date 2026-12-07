@@ -117,10 +117,42 @@ function prompt(c: Card): { ask: string; show: "arabic" | "opening" | "meaning" 
     case "topic_ayat":    return { ask: `Which āyāt speak of ${t.title}? Recite one if you can.`, show: null };
     case "narrative_where":   return { ask: `Where does the Qurʾān tell the story of ${t.title}?`, show: null };
     case "narrative_telling": return { ask: `${c.entry?.tellingSurah} (${c.entry?.tellingRange}): what does its telling of ${t.title} bring out?`, show: null };
+    case "topic_open": case "topic_cross": case "topic_all": case "situation_recall":
+      return { ask: c.entry?.prompt ?? t.title, show: null };
   }
 }
 
-export default function LitReviewSession({ workspaceId }: { workspaceId: string }) {
+const TICKED = new Set<CardKind>(["topic_open", "topic_cross", "topic_all", "situation_recall"]);
+const HELD_KIND: Record<string, string> = { ayah: "Āyah", hadith: "Hadith", dua: "Duʿāʾ", event: "Seerah", person: "Person", surah: "Sūrah" };
+interface HeldView { ref: string; kind: string; label: string; arabic: string; note: string }
+
+/** Everything held on the topic, to tick what was recalled. Graded on the server from the ticks. */
+function Ticks({ c, onDone }: { c: Card; onDone: (ticks: string[]) => void }) {
+  const held: HeldView[] = c.entry?.held ? JSON.parse(c.entry.held) : [];
+  const [ticks, setTicks] = useState<Set<string>>(new Set());
+  return (
+    <div className="lit-held">
+      <p className="lit-hint">Tick what you recalled. Anything here counts, whichever you had.</p>
+      <ul className="lit-list lit-ticks">
+        {held.map((h) => (
+          <li key={h.ref}>
+            <label className="lit-tick-row lit-held-row">
+              <input type="checkbox" checked={ticks.has(h.ref)} onChange={() => { const s = new Set(ticks); if (s.has(h.ref)) s.delete(h.ref); else s.add(h.ref); setTicks(s); }} />
+              <span className="lit-held-body">
+                <span className="lit-held-k">{HELD_KIND[h.kind] ?? h.kind} · <span dir="auto">{h.label}</span></span>
+                {h.arabic && <span className="lit-held-ar" lang="ar" dir="rtl">{h.arabic}</span>}
+                {h.note && <span className="lit-held-note" dir="auto">{h.note}</span>}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="lit-row"><button type="button" className="lit-primary" onClick={() => onDone([...ticks])}>Done, {ticks.size} of {held.length}</button></div>
+    </div>
+  );
+}
+
+export default function LitReviewSession({ workspaceId, topic }: { workspaceId: string; topic?: string }) {
   const [queue, setQueue] = useState<Card[] | null>(null);
   const [minutes, setMinutes] = useState(10);
   const [waiting, setWaiting] = useState(0);
@@ -137,13 +169,13 @@ export default function LitReviewSession({ workspaceId }: { workspaceId: string 
   const load = useCallback(async () => {
     setError(null);
     try {
-      const res = await fetch(`/api/workspaces/${workspaceId}/literacy/review`);
+      const res = await fetch(`/api/workspaces/${workspaceId}/literacy/review${topic ? `?topic=${encodeURIComponent(topic)}` : ""}`);
       const d = await res.json() as { cards?: Card[]; minutes?: number; waiting?: number; error?: string };
       if (!res.ok) { setError(d.error ?? "The review didn’t load."); return; }
       setQueue(d.cards ?? []); setMinutes(d.minutes ?? 10); setWaiting(d.waiting ?? 0);
       setI(0); setTimeUp(false); started.current = Date.now();
     } catch { setError("You seem to be offline."); }
-  }, [workspaceId]);
+  }, [workspaceId, topic]);
   useEffect(() => { void load(); }, [load]);
 
   const card = queue?.[i] ?? null;
@@ -159,6 +191,17 @@ export default function LitReviewSession({ workspaceId }: { workspaceId: string 
     };
     go(0);
   }
+
+  /* A ticked prompt: the server grades it from the ticks and credits each ticked item. */
+  const tickDone = useCallback((ticks: string[]) => {
+    if (!card) return;
+    const body = JSON.stringify({ cardId: card.cardId, ticks, key: newKey() });
+    fetch(`/api/workspaces/${workspaceId}/literacy/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body }).catch(() => {});
+    setDone((d) => ({ n: d.n + 1, right: ticks.length ? d.right + 1 : d.right }));
+    setRevealed(false); setHinted(false); setTyped("");
+    if (Date.now() - started.current >= minutes * 60_000) setTimeUp(true);
+    setI(i + 1);
+  }, [card, workspaceId, i, minutes]);
 
   const grade = useCallback((rating: Rating) => {
     if (!card || !queue) return;
@@ -184,7 +227,7 @@ export default function LitReviewSession({ workspaceId }: { workspaceId: string 
       if (!card || timeUp || typingInField(e.target)) return;
       if (!revealed && (e.key === " " || e.key === "Enter")) { e.preventDefault(); setRevealed(true); return; }
       const n = Number(e.key);
-      if (revealed && n >= 1 && n <= 4) { e.preventDefault(); grade((["again", "hard", "good", "easy"] as Rating[])[n - 1]); }
+      if (revealed && !TICKED.has(card.kind) && n >= 1 && n <= 4) { e.preventDefault(); grade((["again", "hard", "good", "easy"] as Rating[])[n - 1]); }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -232,7 +275,7 @@ export default function LitReviewSession({ workspaceId }: { workspaceId: string 
   return (
     <div className="lit-review lit-session">
       <div className="lit-session-top">
-        <p className="lit-k">{card.isNew ? "New" : KICKER[t.subject]} · {t.source}</p>
+        <p className="lit-k">{TICKED.has(card.kind) ? t.source : `${card.isNew ? "New" : KICKER[t.subject]} · ${t.source}`}</p>
         <div className="lit-bar lit-bar--thin" aria-hidden><i style={{ transform: `scaleX(${elapsed})` }} /></div>
       </div>
 
@@ -284,7 +327,7 @@ export default function LitReviewSession({ workspaceId }: { workspaceId: string 
           </p>
           </>)}
           {hinted && <p className="lit-hint">You used the opening, so this is scheduled as Hard and doesn’t count as recited from memory.</p>}
-          <GradeBar box={card.box} onGrade={grade} />
+          {TICKED.has(card.kind) ? <Ticks key={card.cardId} c={card} onDone={tickDone} /> : <GradeBar box={card.box} onGrade={grade} />}
         </div>
       )}
     </div>

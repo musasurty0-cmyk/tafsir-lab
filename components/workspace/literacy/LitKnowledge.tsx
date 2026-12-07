@@ -11,6 +11,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Trash2, RotateCcw } from "lucide-react";
 import { CAPTURE_LABEL, STATUS_LABEL, type CaptureKind, type SourceStatus } from "@/lib/literacy/status";
+import LitIndexSearch from "./LitIndexSearch";
 
 export interface CaptureView {
   id: string; status: SourceStatus; createdAt: string; text: string; kind: CaptureKind | null; processed: boolean;
@@ -59,7 +60,8 @@ export default function LitKnowledge({ workspaceId, captures: initial, showingDo
   return (
     <div className="lit-knowledge">
       <h1 className="lit-h1">Knowledge.</h1>
-      <p className="lit-lede">What you have captured, waiting to be checked, connected or kept.</p>
+      <p className="lit-lede">Everything you have studied, by theme and situation, and what you have captured.</p>
+      <LitIndexSearch workspaceId={workspaceId} />
 
       <div className="lit-tiles">
         <a href={`/workspaces/${workspaceId}/literacy/knowledge/people`} className="lit-tile">

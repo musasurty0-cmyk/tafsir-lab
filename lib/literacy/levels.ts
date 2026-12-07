@@ -48,7 +48,11 @@ export type CardKind =
   | "topic_what"     // what does the Qurʾān say about …?
   | "topic_ayat"     // which āyāt speak of …? (the Qurʾān, recalled from a theme)
   | "narrative_where"   // where does the Qurʾān tell the story of …?
-  | "narrative_telling"; // what does this sūrah's telling bring out?
+  | "narrative_telling" // what does this sūrah's telling bring out?
+  | "topic_open"     // what do you know about …? (any one thing linked counts)
+  | "topic_cross"    // an āyah and a hadith about …
+  | "topic_all"      // everything you hold on … (practise this topic)
+  | "situation_recall"; // a situation: what applies?
 
 export const LEVELS: Record<LitSubject, readonly string[]> = {
   hadith: ["encountered", "familiar", "recall", "memorised"],
@@ -80,7 +84,13 @@ const CARDS: Record<LitSubject, Record<string, CardKind[]>> = {
 
 /** Cards that are reviewed whenever they exist but do not decide a level
  *  (a sūrah without its divisions written can still be understood). */
-const EXTRA: Partial<Record<LitSubject, CardKind[]>> = { surah: ["surah_passage"] };
+const EXTRA: Partial<Record<LitSubject, CardKind[]>> = {
+  surah: ["surah_passage"],
+  topic: ["topic_open", "topic_cross", "situation_recall"],
+};
+
+/** Prompts answered by ticking what was recalled; graded by lib/literacy/prompts, not by the reader. */
+export const TICKED: ReadonlySet<CardKind> = new Set(["topic_open", "topic_cross", "topic_all", "situation_recall"]);
 
 /** Every card an intention puts in the queue: its levels' cards and the extras. */
 export function activeKinds(subject: LitSubject, intent: string): CardKind[] {
@@ -123,6 +133,7 @@ export const DEPENDS_ON: Record<CardKind, string[]> = {
   person_who: ["role", "why"], person_name: ["role"],
   surah_purpose: ["objective"], surah_explain: ["objective"], surah_passage: ["structure"],
   topic_what: ["summary"], topic_ayat: [], narrative_where: ["passages"], narrative_telling: ["passages"],
+  topic_open: [], topic_cross: [], topic_all: [], situation_recall: [],
 };
 
 export interface CardState {

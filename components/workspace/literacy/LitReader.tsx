@@ -16,6 +16,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { typingInField } from "./LitShell";
 import { LEVEL_LABEL } from "@/lib/literacy/levels";
+import LitTopicPicker from "./LitTopicPicker";
 
 interface Reading {
   book: { id: string; title: string; titleAr: string; total: number };
@@ -142,6 +143,7 @@ export default function LitReader({ workspaceId, initial, weekTarget }: { worksp
           <label className="lit-field"><span>Its meaning <em className="lit-optional">in your own words, optional</em></span>
             <textarea className="lit-input lit-area" rows={2} value={meaning} maxLength={4000} dir="auto" onChange={(e) => setMeaning(e.target.value)} onBlur={() => void saveNotes()} />
           </label>
+          <LitTopicPicker key={h.ref} workspaceId={workspaceId} refKey={h.ref} />
         </section>
       )}
       <p className="lit-hint lit-keys">Space or → to continue · ← back · S to save</p>

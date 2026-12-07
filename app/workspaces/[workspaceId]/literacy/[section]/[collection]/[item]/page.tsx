@@ -17,6 +17,8 @@ import LitCollection from "@/components/workspace/literacy/LitCollection";
 import * as Books from "@/lib/services/literacy-books.service";
 import * as Review from "@/lib/services/literacy-review.service";
 import { isBookId, chapterByKey } from "@/lib/literacy/books";
+import * as Topics from "@/lib/services/literacy-topics.service";
+import LitTopicView from "@/components/workspace/literacy/LitTopicView";
 import { shellData } from "@/components/workspace/literacy/server";
 
 export default async function LiteracySurahPage({ params, searchParams }: {
@@ -24,10 +26,22 @@ export default async function LiteracySurahPage({ params, searchParams }: {
   searchParams: Promise<{ drill?: string; at?: string }>;
 }) {
   const { workspaceId, section, collection, item } = await params;
-  if (section !== "study") notFound();
+  if (section !== "study" && section !== "knowledge") notFound();
   const { userId } = await getSession();
   const gate = await gatePage(WorkspacesService.getWorkspaceWithRole(workspaceId, userId));
   if (gate.workspace.kind !== "literacy") redirect(`/workspaces/${workspaceId}`);
+
+  /* A theme or situation, with everything held on it. */
+  if (section === "knowledge") {
+    if (collection !== "topic") notFound();
+    const [d, t] = await Promise.all([shellData(workspaceId, userId), Topics.topicView(workspaceId, userId, item).catch(() => null)]);
+    if (!t) notFound();
+    return (
+      <LitShell workspaceId={workspaceId} name={gate.workspace.name} section="knowledge" subject="other" resources={d.captureResources} inbox={d.inbox}>
+        <LitTopicView workspaceId={workspaceId} t={t} />
+      </LitShell>
+    );
+  }
 
   /* A hadith book: /read (reading mode) or /c-<part.chapter> (a chapter as a collection). */
   if (isBookId(collection)) {

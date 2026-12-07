@@ -17764,3 +17764,27 @@ body {
   .lit-sanad { font-size: 17px; }
   .lit-keys { display: none; }
 }
+
+/* ── Literacy slice 6: the knowledge index, links, recall by topic (7 Dec 2026) ── */
+.lit-index { margin-top: 26px; display: grid; gap: 12px; }
+.lit-index-search { max-width: none; margin: 0; height: 48px; }
+.lit-index-search input { font-size: 16px; }
+.lit-index-hits { gap: 4px; }
+.lit-index-hit { flex-direction: row-reverse; }
+.lit-index-name { font-size: 15.5px; font-weight: 600; }
+.lit-topic-summary { margin-top: 18px; max-width: 760px; }
+.lit-held-item { padding: 14px 16px; border-radius: 14px; background: var(--panel); display: grid; gap: 6px; }
+.lit-held-k { margin: 0; font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.lit-held-big { margin: 0; font-size: 23px; line-height: 1.95; }
+.lit-held-note { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-3); }
+.lit-held { display: grid; gap: 8px; }
+.lit-held-row { align-items: flex-start; }
+.lit-held-row input { margin-top: 3px; flex: none; }
+.lit-held-body { flex: 1; display: grid; gap: 4px; min-width: 0; }
+.lit-held-body .lit-held-k { font-size: 14px; }
+.lit-held-ar { font-family: "TL Uthmanic Hafs", var(--font-arabic); font-size: 20px; line-height: 1.9; text-align: right; color: var(--ink); }
+.lit-picker .lit-chips { align-items: center; }
+.lit-picker .lit-chip-add .lit-input { width: 220px; }
+.lit-picker-kind { height: 30px; font-size: 13px; }
+.lit-chip[data-situation="true"][aria-pressed="true"] { background: oklch(0.55 0.09 250); }
+[data-theme="dark"] .lit-chip[data-situation="true"][aria-pressed="true"] { background: oklch(0.72 0.09 250); }

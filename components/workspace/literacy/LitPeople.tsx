@@ -7,14 +7,15 @@
  * they took part in are listed from the timeline, where they are linked.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Plus } from "lucide-react";
 import { LEVEL_LABEL } from "@/lib/literacy/levels";
 import Saw from "./Saw";
+import LitTopicPicker from "./LitTopicPicker";
 
 export interface PersonView {
-  id: string; name: string; role: string; why: string; level: string | null;
+  id: string; ref: string; name: string; role: string; why: string; level: string | null;
   events: { ref: string; title: string }[];
 }
 
@@ -31,15 +32,18 @@ export default function LitPeople({ workspaceId, people: initial }: { workspaceI
     const res = await fetch(`/api/workspaces/${workspaceId}/literacy/people`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
-    const d = await res.json().catch(() => ({})) as { id?: string; error?: string };
+    const d = await res.json().catch(() => ({})) as { id?: string; ref?: string; error?: string };
     if (!res.ok) { setError(d.error ?? "That wasn’t saved."); return null; }
+    lastRef.current = d.ref ?? "";
     return d.id ?? null;
   }
+  const lastRef = useRef("");
 
   async function add() {
     const id = await post(draft);
     if (!id) return;
-    setPeople([...people, { id, ...draft, level: "encountered", events: [] }]);
+    setPeople([...people, { id, ref: lastRef.current, ...draft, level: "encountered", events: [] }]);
+    router.refresh();
     setDraft({ name: "", role: "", why: "" }); setAdding(false);
     router.refresh();
   }
@@ -97,7 +101,7 @@ export default function LitPeople({ workspaceId, people: initial }: { workspaceI
               <span className="lit-text-level" data-level={p.level ?? "none"}>{p.level && p.level !== "encountered" ? LEVEL_LABEL[p.level] : ""}</span>
               <ChevronDown size={16} aria-hidden className="lit-chev" />
             </button>
-            {open === p.id && <PersonEditor p={p} onSave={(n) => void update(p, n)} onRemove={() => void remove(p)} />}
+            {open === p.id && <PersonEditor p={p} workspaceId={workspaceId} onSave={(n) => void update(p, n)} onRemove={() => void remove(p)} />}
           </li>
         ))}
       </ul>
@@ -105,7 +109,7 @@ export default function LitPeople({ workspaceId, people: initial }: { workspaceI
   );
 }
 
-function PersonEditor({ p, onSave, onRemove }: { p: PersonView; onSave: (n: PersonView) => void; onRemove: () => void }) {
+function PersonEditor({ p, workspaceId, onSave, onRemove }: { p: PersonView; workspaceId: string; onSave: (n: PersonView) => void; onRemove: () => void }) {
   const [n, setN] = useState(p);
   return (
     <div className="lit-text-body">
@@ -115,6 +119,7 @@ function PersonEditor({ p, onSave, onRemove }: { p: PersonView; onSave: (n: Pers
         <label className="lit-field lit-field--wide"><span>Why they matter</span>
           <textarea className="lit-input lit-area" rows={3} value={n.why} maxLength={2000} onChange={(e) => setN({ ...n, why: e.target.value })} /></label>
       </div>
+      <LitTopicPicker workspaceId={workspaceId} refKey={p.ref} />
       {p.events.length > 0 && (
         <div className="lit-field"><span>On the timeline</span>
           <ul className="lit-plain">{p.events.map((e) => <li key={e.ref}><Saw text={e.title} /></li>)}</ul>

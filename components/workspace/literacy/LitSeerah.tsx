@@ -20,6 +20,7 @@ import { LEVEL_LABEL } from "@/lib/literacy/levels";
 import { STATUS_LABEL, type SourceStatus } from "@/lib/literacy/status";
 import { sequenceDrill, shuffled, checkOrder, span, narrativeSpan, type TimelineEvent } from "@/lib/literacy/seerah";
 import Saw from "./Saw";
+import LitTopicPicker from "./LitTopicPicker";
 
 interface Fields {
   title?: string; what?: string; why?: string; followed?: string; significance?: string; sources?: string;
@@ -332,6 +333,8 @@ function EventEditor({ e, people, workspaceId, onSave, onPeople, onDelete }: {
           </form>
         </div>
       </div>
+
+      <LitTopicPicker workspaceId={workspaceId} refKey={e.ref} />
 
       <div className="lit-form-grid">
         <label className="lit-field"><span>Year (CE)</span>

@@ -14,7 +14,7 @@ import { gate, idem, LiteracyError } from "@/lib/services/literacy.service";
 import { parsePlan } from "@/lib/literacy/plan";
 import { dayKey, addDays } from "@/lib/literacy/time";
 import {
-  INTENTS, applyAnswer, cardsForIntent, activeKinds, demonstratedLevel, levelEstablished, DEPENDS_ON,
+  INTENTS, applyAnswer, cardsForIntent, activeKinds, demonstratedLevel, TICKED, levelEstablished, DEPENDS_ON,
   type CardKind, type CardState, type LitSubject,
 } from "@/lib/literacy/levels";
 import { PLACEMENTS, startBox, startDue, type Placement } from "@/lib/literacy/placement";
@@ -23,6 +23,8 @@ import { COLLECTIONS, collectionTexts, chapterTexts, textFor, collectionOf, type
 import type { BookId } from "@/lib/literacy/books";
 import { ordered, previous, yearLabel, PERIODS, type OwnEvent } from "@/lib/literacy/seerah";
 import { cardEntry } from "@/lib/services/literacy-quran.service";
+import { heldFor, practiseCardIds, topicName, CREDIT_KIND } from "@/lib/services/literacy-topics.service";
+import { gradeTicks, askable, promptText, type PromptRule } from "@/lib/literacy/prompts";
 
 const SUBJECT_SOURCE: Partial<Record<LitSubject, string>> = { surah: "Qurʾān overview", topic: "Theme", narrative: "Story" };
 import type { Rating } from "@/lib/arabic/srs";
@@ -235,7 +237,9 @@ export interface ReviewCard {
   entry?: Record<string, string>;
 }
 
-async function activeCards(workspaceId: string, userId: string) {
+/** The reader's cards in this workspace that their intentions put in play.
+ *  `anyKind` keeps every card, for practising one topic in full. */
+async function activeCards(workspaceId: string, userId: string, anyKind = false) {
   const userItems = await db.litUserItem.findMany({
     where: { userId, intent: { not: null } }, select: { itemId: true, intent: true },
   });
@@ -252,18 +256,22 @@ async function activeCards(workspaceId: string, userId: string) {
     const item = itemById.get(c.itemId)!;
     const subject = SUBJECT_OF[item.type];
     if (!subject) return [];
-    if (!activeKinds(subject, intentOf.get(item.id)!).includes(c.kind as CardKind)) return [];
+    if (!anyKind && !activeKinds(subject, intentOf.get(item.id)!).includes(c.kind as CardKind)) return [];
     return [{ card: c, item, subject, state: stateOf(rev.get(c.id)) }];
   });
 }
 
-export async function reviewQueue(workspaceId: string, userId: string, opts: { minutes?: number } = {}) {
+export async function reviewQueue(workspaceId: string, userId: string, opts: { minutes?: number; topic?: string } = {}) {
   await gate(workspaceId, userId);
   const plan = await timezoneOf(workspaceId);
-  const all = await activeCards(workspaceId, userId);
+  /* "Practise this topic": that topic's prompts, due or not. */
+  const only = opts.topic ? new Set(await practiseCardIds(workspaceId, userId, opts.topic)) : null;
+  const all = (await activeCards(workspaceId, userId, !!only)).filter((a) => !only || only.has(a.card.id));
   const now = Date.now();
   const q: QueueCard[] = all.map((a) => ({ id: a.card.id, kind: a.card.kind as CardKind, ...a.state }));
-  const picked = buildQueue(q, now, { minutes: opts.minutes ?? plan.reviewMinutes, maxNew: MAX_NEW });
+  const picked = only
+    ? q.sort((a, b) => (a.kind === "topic_all" ? 1 : 0) - (b.kind === "topic_all" ? 1 : 0))
+    : buildQueue(q, now, { minutes: opts.minutes ?? plan.reviewMinutes, maxNew: MAX_NEW });
   const byId = new Map(all.map((a) => [a.card.id, a]));
   /* Seerah cards need the timeline (what came before) and people their names. */
   const needsTimeline = picked.some((p) => byId.get(p.id)?.subject === "seerah");
@@ -289,6 +297,18 @@ export async function reviewQueue(workspaceId: string, userId: string, opts: { m
           what: s("what"), why: s("why"), followed: s("followed"), significance: s("significance"), sources: s("sources"),
           prev: prev?.title ?? "", name: s("name"), role: s("role"), whyMatters: s("why"),
         },
+      });
+      continue;
+    }
+    if (TICKED.has(p.kind)) {
+      const held = await heldFor(workspaceId, a.item.id);
+      const rule = RULE[p.kind]!;
+      if (!askable(rule, held)) continue;
+      const name = topicName(a.item.fields);
+      cards.push({
+        cardId: p.id, kind: p.kind, subject: "topic", box: p.box, isNew: p.box === 0, meaning: "",
+        text: { ref: a.item.ref, subject: "topic", n: 0, title: name, arabic: "", english: null, source: (a.item.fields as { kind?: string })?.kind === "situation" ? "Recall from a situation" : "Recall from a theme", link: null },
+        entry: { prompt: promptText(rule, name, held), held: JSON.stringify(held) },
       });
       continue;
     }
@@ -328,11 +348,35 @@ export async function answer(workspaceId: string, userId: string, input: unknown
   const b = (input ?? {}) as { cardId?: unknown; rating?: unknown; hinted?: unknown; key?: unknown };
   const key = `rev:${userId}:${idem(b.key)}`;
   if (typeof b.cardId !== "string") throw new LiteracyError("Which card?", "INVALID");
-  if (!RATINGS.includes(b.rating as Rating)) throw new LiteracyError("Grade it again, hard, good or easy.", "INVALID");
+  if (b.rating !== undefined && !RATINGS.includes(b.rating as Rating)) throw new LiteracyError("Grade it again, hard, good or easy.", "INVALID");
   const card = await db.litCard.findFirst({ where: { id: b.cardId, workspaceId }, select: { id: true, itemId: true, kind: true } });
   if (!card) throw new LiteracyError("That card isn't in this workspace.", "NOT_FOUND");
+
+  /* A ticked prompt is graded here from the ticks, not by the reader's own
+     grade, and every ticked item gets credit on its own recall card too. */
+  if (TICKED.has(card.kind as CardKind)) {
+    const ticks = Array.isArray((input as { ticks?: unknown }).ticks) ? ((input as { ticks: unknown[] }).ticks).filter((x): x is string => typeof x === "string") : [];
+    const held = await heldFor(workspaceId, card.itemId, false);
+    const rating = gradeTicks(RULE[card.kind as CardKind]!, held, ticks);
+    const r = await credit(workspaceId, userId, card, rating, false, key, "REVIEWED");
+    const ticked = held.filter((h) => ticks.includes(h.ref));
+    for (const h of ticked) {
+      const kind = CREDIT_KIND[h.kind];
+      if (!kind) continue;
+      const item = await db.litItem.findFirst({ where: { workspaceId, ref: h.ref }, select: { id: true } });
+      const own = item ? await db.litCard.findFirst({ where: { itemId: item.id, kind }, select: { id: true, itemId: true, kind: true } }) : null;
+      const has = own ? await db.litReview.findUnique({ where: { userId_cardId: { userId, cardId: own.id } }, select: { reps: true } }) : null;
+      if (own && has) await credit(workspaceId, userId, own, "good", false, `${key}:${h.ref}`, "REVIEWED");
+    }
+    return { ...r, rating, ticked: ticked.length, held: held.length };
+  }
   return credit(workspaceId, userId, card, b.rating as Rating, b.hinted === true, key, "REVIEWED");
 }
+
+const RULE: Partial<Record<CardKind, PromptRule>> = {
+  topic_open: { type: "open" }, topic_cross: { type: "cross", kinds: ["ayah", "hadith"] },
+  topic_all: { type: "comprehensive" }, situation_recall: { type: "contextual" },
+};
 
 /**
  * Apply one graded answer to one card: the schedule, the evidence, and a

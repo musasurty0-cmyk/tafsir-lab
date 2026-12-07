@@ -232,7 +232,7 @@ export async function deleteOwnEvent(workspaceId: string, userId: string, ref: s
 
 export async function people(workspaceId: string, userId: string) {
   await gate(workspaceId, userId);
-  const rows = await db.litItem.findMany({ where: { workspaceId, type: "person" }, select: { id: true, fields: true, status: true }, orderBy: { createdAt: "asc" } });
+  const rows = await db.litItem.findMany({ where: { workspaceId, type: "person" }, select: { id: true, ref: true, fields: true, status: true }, orderBy: { createdAt: "asc" } });
   const ids = rows.map((r) => r.id);
   const [links, cards, order, events] = await Promise.all([
     db.litLink.findMany({ where: { workspaceId, target: { in: ids.map((i) => `item:${i}`) }, kind: "involves" }, select: { fromId: true, target: true } }),
@@ -248,7 +248,7 @@ export async function people(workspaceId: string, userId: string) {
     const f = (r.fields ?? {}) as { name?: string; role?: string; why?: string };
     const states = cards.filter((c) => c.itemId === r.id).map((c) => ({ kind: c.kind as CardKind, state: toState(rev.get(c.id)) }));
     return {
-      id: r.id, name: f.name ?? "", role: f.role ?? "", why: f.why ?? "", status: r.status as SourceStatus,
+      id: r.id, ref: r.ref, name: f.name ?? "", role: f.role ?? "", why: f.why ?? "", status: r.status as SourceStatus,
       events: links.filter((l) => l.target === `item:${r.id}`).map((l) => refOf.get(l.fromId)).filter((x): x is string => !!x)
         .map((ref) => ({ ref, title: titleOf.get(ref) ?? "" })),
       level: demonstratedLevel("person", states, { encountered: true }),
@@ -271,10 +271,10 @@ export async function savePerson(workspaceId: string, userId: string, input: unk
     return { id: cur.id };
   }
   const item = await db.litItem.create({
-    data: { workspaceId, type: "person", ref: `own:${randomUUID()}`, status: "personal", fields, createdById: userId }, select: { id: true },
+    data: { workspaceId, type: "person", ref: `own:${randomUUID()}`, status: "personal", fields, createdById: userId }, select: { id: true, ref: true },
   });
   await ensureCards(workspaceId, userId, item.id, personKinds(fields), "recalled");
-  return { id: item.id };
+  return { id: item.id, ref: item.ref };
 }
 
 export async function deletePerson(workspaceId: string, userId: string, id: string) {

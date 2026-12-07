@@ -25,7 +25,7 @@ export default async function LiteracySectionPage({
   params, searchParams,
 }: {
   params: Promise<{ workspaceId: string; section: string }>;
-  searchParams: Promise<{ done?: string }>;
+  searchParams: Promise<{ done?: string; topic?: string }>;
 }) {
   const { workspaceId, section } = await params;
   if (!(SECTIONS as readonly string[]).includes(section)) notFound();
@@ -54,7 +54,8 @@ export default async function LiteracySectionPage({
       />
     );
   } else if (s === "review") {
-    body = <LitReviewSession workspaceId={workspaceId} />;
+    const topic = (await searchParams).topic;
+    body = <LitReviewSession workspaceId={workspaceId} topic={typeof topic === "string" ? topic : undefined} />;
   } else {
     body = <LitPlanEditor workspaceId={workspaceId} plan={d.plan} week={d.week} canEdit={d.canEdit} />;
   }
