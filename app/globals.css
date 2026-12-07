@@ -17788,3 +17788,33 @@ body {
 .lit-picker-kind { height: 30px; font-size: 13px; }
 .lit-chip[data-situation="true"][aria-pressed="true"] { background: oklch(0.55 0.09 250); }
 [data-theme="dark"] .lit-chip[data-situation="true"][aria-pressed="true"] { background: oklch(0.72 0.09 250); }
+
+/* ── Literacy slice 7: progress, export, rediscovery (7 Dec 2026) ── */
+.lit-h1--second { margin-top: 56px; }
+.lit-progress { margin-top: 24px; display: grid; gap: 14px; }
+.lit-progress-top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.lit-stat { padding: 16px 18px; border-radius: 18px; background: var(--panel); }
+.lit-stat-n { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.lit-stat-n span { font-size: 15px; font-weight: 500; color: var(--ink-3); }
+.lit-stat-l { margin: 4px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-3); }
+.lit-progress-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.lit-progress-card { padding: 18px 20px; border-radius: 18px; background: var(--panel); display: grid; gap: 8px; align-content: start; }
+.lit-progress-met { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+.lit-progress-met b { font-size: 22px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.lit-progress-levels { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lit-progress-levels li { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 13.5px; color: var(--ink-2); }
+.lit-progress-bar { position: relative; height: 6px; border-radius: 99px; background: var(--panel-2); overflow: hidden; }
+.lit-progress-bar i { position: absolute; inset: 0; background: var(--accent); transform-origin: left; }
+.lit-progress-n { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.lit-progress-n em { font-style: normal; font-weight: 500; color: var(--ink-3); }
+.lit-goals { padding: 16px 20px; border-radius: 18px; background: var(--panel); }
+.lit-goals ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.lit-goals li { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; color: var(--ink-2); }
+.lit-goals li span:last-child { color: var(--ink); font-weight: 600; text-align: right; }
+.lit-export { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 16px; }
+.lit-rediscover { display: grid; gap: 10px; margin-top: 8px; }
+@media (max-width: 900px) { .lit-progress-top { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .lit-progress-grid { grid-template-columns: 1fr; }
+  .lit-progress-levels li { grid-template-columns: 92px minmax(0, 1fr) auto; }
+}

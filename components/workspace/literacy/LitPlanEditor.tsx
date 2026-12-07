@@ -52,7 +52,7 @@ export default function LitPlanEditor({ workspaceId, plan, week, canEdit }: { wo
 
   return (
     <div className="lit-plan">
-      <h1 className="lit-h1">Plan.</h1>
+      <h2 className="lit-h1 lit-h1--second">Plan.</h2>
       <p className="lit-lede">{week ? `You are in week ${week}.` : "Set a start date and your weeks, and Today follows them."}</p>
 
       <section className="lit-group">

@@ -18,7 +18,7 @@ import {
   type CardKind, type CardState, type LitSubject,
 } from "@/lib/literacy/levels";
 import { PLACEMENTS, startBox, startDue, type Placement } from "@/lib/literacy/placement";
-import { buildQueue, dueCount, type QueueCard } from "@/lib/literacy/budget";
+import { buildQueue, dueCount, timeLeft, SECONDS, REDISCOVER_PER_SESSION, type QueueCard } from "@/lib/literacy/budget";
 import { COLLECTIONS, collectionTexts, chapterTexts, textFor, collectionOf, type Collection, type Text } from "@/lib/literacy/content";
 import type { BookId } from "@/lib/literacy/books";
 import { ordered, previous, yearLabel, PERIODS, type OwnEvent } from "@/lib/literacy/seerah";
@@ -331,6 +331,14 @@ export async function reviewQueue(workspaceId: string, userId: string, opts: { m
       text, meaning: s("meaning"),
     });
   }
+  /* Priority 5: a hadith read but never saved, while time is left. Unused
+     time flows down the list, so this only fills what the rest did not. */
+  if (!only && timeLeft(picked, opts.minutes ?? plan.reviewMinutes) > SECONDS.rediscover) {
+    for (const r of await rediscoverable(workspaceId, userId, REDISCOVER_PER_SESSION)) {
+      const text = textFor(r.ref);
+      if (text) cards.push({ cardId: `rediscover:${r.ref}`, kind: "rediscover", subject: "hadith", box: 0, isNew: false, text, meaning: "" });
+    }
+  }
   return { cards, minutes: opts.minutes ?? plan.reviewMinutes, waiting: dueCount(q, now, MAX_NEW) };
 }
 
@@ -342,9 +350,43 @@ export async function reviewSummary(workspaceId: string, userId: string) {
 
 const RATINGS: readonly Rating[] = ["again", "hard", "good", "easy"];
 
+/** Hadith the reader has read (met, no aim) and not been asked about in 30 days, read longest ago first. */
+async function rediscoverable(workspaceId: string, userId: string, n: number) {
+  const met = await db.litUserItem.findMany({ where: { userId, intent: null }, select: { itemId: true } });
+  if (!met.length) return [];
+  const items = await db.litItem.findMany({ where: { workspaceId, type: "hadith", id: { in: met.map((m) => m.itemId) } }, select: { id: true, ref: true } });
+  if (!items.length) return [];
+  const since = new Date(Date.now() - 30 * 86_400_000);
+  const asked = new Set((await db.litEvent.findMany({
+    where: { userId, workspaceId, type: "REDISCOVERED", at: { gte: since }, itemId: { in: items.map((i) => i.id) } }, select: { itemId: true },
+  })).map((e) => e.itemId));
+  const reads = await db.litEvent.findMany({ where: { userId, workspaceId, type: "READ", itemId: { in: items.map((i) => i.id) } }, select: { itemId: true, at: true } });
+  const readAt = new Map(reads.map((r) => [r.itemId, r.at.getTime()]));
+  return items.filter((i) => !asked.has(i.id))
+    .sort((a, b) => (readAt.get(a.id) ?? 0) - (readAt.get(b.id) ?? 0))
+    .slice(0, n);
+}
+
+/** "Do you still know this?" Yes aims it at Familiar (its recognition counted); not yet waits 30 days. */
+async function rediscover(workspaceId: string, userId: string, ref: string, known: boolean, key: string) {
+  const item = await db.litItem.findFirst({ where: { workspaceId, type: "hadith", ref }, select: { id: true } });
+  if (!item) throw new LiteracyError("That hadith hasn't been read here.", "NOT_FOUND");
+  try {
+    await db.litEvent.create({ data: { userId, workspaceId, itemId: item.id, type: "REDISCOVERED", idemKey: key, data: { known } } });
+  } catch { return { ok: true, repeated: true }; }
+  if (known) {
+    await setIntent(workspaceId, userId, { ref, intent: "familiar" });
+    const card = await db.litCard.findUnique({ where: { key: `${item.id}:recognise` }, select: { id: true, itemId: true, kind: true } });
+    if (card) await credit(workspaceId, userId, card, "good", false, `${key}:recognise`, "REVIEWED");
+  }
+  return { ok: true, known };
+}
+
 /** One answer. Its key makes a retried request count once. */
 export async function answer(workspaceId: string, userId: string, input: unknown) {
   await gate(workspaceId, userId);
+  const r = (input ?? {}) as { rediscover?: unknown; known?: unknown; key?: unknown };
+  if (typeof r.rediscover === "string") return rediscover(workspaceId, userId, r.rediscover, r.known === true, `redis:${userId}:${idem(r.key)}`);
   const b = (input ?? {}) as { cardId?: unknown; rating?: unknown; hinted?: unknown; key?: unknown };
   const key = `rev:${userId}:${idem(b.key)}`;
   if (typeof b.cardId !== "string") throw new LiteracyError("Which card?", "INVALID");

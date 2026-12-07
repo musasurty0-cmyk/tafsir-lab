@@ -52,7 +52,8 @@ export type CardKind =
   | "topic_open"     // what do you know about …? (any one thing linked counts)
   | "topic_cross"    // an āyah and a hadith about …
   | "topic_all"      // everything you hold on … (practise this topic)
-  | "situation_recall"; // a situation: what applies?
+  | "situation_recall" // a situation: what applies?
+  | "rediscover";    // a hadith read but not saved: do you still know it?
 
 export const LEVELS: Record<LitSubject, readonly string[]> = {
   hadith: ["encountered", "familiar", "recall", "memorised"],
@@ -133,7 +134,7 @@ export const DEPENDS_ON: Record<CardKind, string[]> = {
   person_who: ["role", "why"], person_name: ["role"],
   surah_purpose: ["objective"], surah_explain: ["objective"], surah_passage: ["structure"],
   topic_what: ["summary"], topic_ayat: [], narrative_where: ["passages"], narrative_telling: ["passages"],
-  topic_open: [], topic_cross: [], topic_all: [], situation_recall: [],
+  topic_open: [], topic_cross: [], topic_all: [], situation_recall: [], rediscover: [],
 };
 
 export interface CardState {

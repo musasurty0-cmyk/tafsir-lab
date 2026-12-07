@@ -119,6 +119,7 @@ function prompt(c: Card): { ask: string; show: "arabic" | "opening" | "meaning" 
     case "narrative_telling": return { ask: `${c.entry?.tellingSurah} (${c.entry?.tellingRange}): what does its telling of ${t.title} bring out?`, show: null };
     case "topic_open": case "topic_cross": case "topic_all": case "situation_recall":
       return { ask: c.entry?.prompt ?? t.title, show: null };
+    case "rediscover":    return { ask: "You read this. Do you still know it?", show: "arabic" };
   }
 }
 
@@ -203,6 +204,16 @@ export default function LitReviewSession({ workspaceId, topic }: { workspaceId: 
     setI(i + 1);
   }, [card, workspaceId, i, minutes]);
 
+  /* Rediscovery: yes puts it in review at Familiar; not yet leaves it for a month. */
+  const rediscovered = useCallback((known: boolean) => {
+    if (!card) return;
+    const body = JSON.stringify({ rediscover: card.text.ref, known, key: newKey() });
+    fetch(`/api/workspaces/${workspaceId}/literacy/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body }).catch(() => {});
+    setDone((d) => ({ n: d.n + 1, right: known ? d.right + 1 : d.right }));
+    setRevealed(false);
+    setI(i + 1);
+  }, [card, workspaceId, i]);
+
   const grade = useCallback((rating: Rating) => {
     if (!card || !queue) return;
     const first = !missed.current.has(card.cardId);
@@ -225,6 +236,7 @@ export default function LitReviewSession({ workspaceId, topic }: { workspaceId: 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (!card || timeUp || typingInField(e.target)) return;
+      if (card.kind === "rediscover") return;
       if (!revealed && (e.key === " " || e.key === "Enter")) { e.preventDefault(); setRevealed(true); return; }
       const n = Number(e.key);
       if (revealed && !TICKED.has(card.kind) && n >= 1 && n <= 4) { e.preventDefault(); grade((["again", "hard", "good", "easy"] as Rating[])[n - 1]); }
@@ -300,7 +312,16 @@ export default function LitReviewSession({ workspaceId, topic }: { workspaceId: 
         </div>
       )}
 
-      {!revealed ? (
+      {card.kind === "rediscover" ? (
+        <div className="lit-rediscover">
+          {t.english == null && card.text.link && <p className="lit-src">{t.source} · <a href={card.text.link} target="_blank" rel="noopener noreferrer">Read in English on sunnah.com</a></p>}
+          <div className="lit-row">
+            <button type="button" className="lit-primary" onClick={() => rediscovered(true)}>I know it</button>
+            <button type="button" className="lit-soft" onClick={() => rediscovered(false)}>Not yet</button>
+          </div>
+          <p className="lit-hint">I know it adds it to your review to keep it; not yet brings it back in a month.</p>
+        </div>
+      ) : !revealed ? (
         <div className="lit-row">
           <button type="button" className="lit-primary" onClick={() => setRevealed(true)} autoFocus>Show answer</button>
         </div>
