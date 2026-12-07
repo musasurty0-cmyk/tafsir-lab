@@ -24,6 +24,7 @@ const DAY = 86_400_000;
 /** Rough seconds an answer takes, for filling the time budget. */
 export const SECONDS: Record<CardKind, number> = {
   recognise: 12, meaning: 30, topic: 40, complete: 45, recite_topic: 60, recite_number: 60, recall: 45,
+  event_what: 30, event_next: 15, event_context: 40, person_who: 20, person_name: 15,
 };
 
 export function priority(c: QueueCard, now: number): 1 | 2 | 3 | 4 {

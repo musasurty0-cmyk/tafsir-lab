@@ -20,10 +20,12 @@ import {
 import { PLACEMENTS, startBox, startDue, type Placement } from "@/lib/literacy/placement";
 import { buildQueue, dueCount, type QueueCard } from "@/lib/literacy/budget";
 import { COLLECTIONS, collectionTexts, textFor, collectionOf, type Collection, type Text } from "@/lib/literacy/content";
+import { ordered, previous, yearLabel, PERIODS, type OwnEvent } from "@/lib/literacy/seerah";
 import type { Rating } from "@/lib/arabic/srs";
 
 const MAX_NEW = 10;
-const ITEM_TYPE: Record<LitSubject, string> = { hadith: "hadith", dua: "dua" };
+export const ITEM_TYPE: Record<LitSubject, string> = { hadith: "hadith", dua: "dua", seerah: "event", person: "person" };
+export const SUBJECT_OF: Record<string, LitSubject> = { hadith: "hadith", dua: "dua", event: "seerah", person: "person" };
 
 type ReviewRow = {
   cardId: string; box: number; due: Date; reps: number; lapses: number; consecutiveLapses: number;
@@ -211,6 +213,8 @@ export async function meaningTested(workspaceId: string, userId: string, ref: st
 export interface ReviewCard {
   cardId: string; kind: CardKind; subject: LitSubject; box: number; isNew: boolean;
   text: Text; meaning: string;
+  /** The reader's own notes on a Seerah event or a person: the reference to check an answer against. */
+  entry?: Record<string, string>;
 }
 
 async function activeCards(workspaceId: string, userId: string) {
@@ -228,7 +232,8 @@ async function activeCards(workspaceId: string, userId: string) {
   const itemById = new Map(items.map((i) => [i.id, i]));
   return cards.flatMap((c) => {
     const item = itemById.get(c.itemId)!;
-    const subject = item.type as LitSubject;
+    const subject = SUBJECT_OF[item.type];
+    if (!subject) return [];
     if (!cardsForIntent(subject, intentOf.get(item.id)!).includes(c.kind as CardKind)) return [];
     return [{ card: c, item, subject, state: stateOf(rev.get(c.id)) }];
   });
@@ -242,14 +247,38 @@ export async function reviewQueue(workspaceId: string, userId: string, opts: { m
   const q: QueueCard[] = all.map((a) => ({ id: a.card.id, kind: a.card.kind as CardKind, ...a.state }));
   const picked = buildQueue(q, now, { minutes: opts.minutes ?? plan.reviewMinutes, maxNew: MAX_NEW });
   const byId = new Map(all.map((a) => [a.card.id, a]));
+  /* Seerah cards need the timeline (what came before) and people their names. */
+  const needsTimeline = picked.some((p) => byId.get(p.id)?.subject === "seerah");
+  const timeline = needsTimeline ? await timelineOrder(workspaceId) : null;
   const cards: ReviewCard[] = [];
   for (const p of picked) {
     const a = byId.get(p.id)!;
+    const f = (a.item.fields ?? {}) as Record<string, unknown>;
+    const s = (k: string) => (typeof f[k] === "string" ? (f[k] as string) : "");
+    if (a.subject === "seerah" || a.subject === "person") {
+      const ev = timeline?.find((e) => e.ref === a.item.ref);
+      const prev = timeline && ev ? previous(timeline, ev.ref) : null;
+      const title = a.subject === "person" ? s("name") : ev?.title ?? s("title");
+      if (!title) continue;
+      cards.push({
+        cardId: p.id, kind: p.kind, subject: a.subject, box: p.box, isNew: p.box === 0, meaning: "",
+        text: {
+          ref: a.item.ref, subject: a.subject, n: 0, title, arabic: "", english: null,
+          source: a.subject === "person" ? "People" : `${PERIODS.find((x) => x.id === ev?.period)?.title ?? "Seerah"}${ev && yearLabel(ev) ? ` · ${yearLabel(ev)}` : ""}`,
+          link: null,
+        },
+        entry: {
+          what: s("what"), why: s("why"), followed: s("followed"), significance: s("significance"), sources: s("sources"),
+          prev: prev?.title ?? "", name: s("name"), role: s("role"), whyMatters: s("why"),
+        },
+      });
+      continue;
+    }
     const text = textFor(a.item.ref);
     if (!text) continue;
     cards.push({
       cardId: p.id, kind: p.kind, subject: a.subject, box: p.box, isNew: p.box === 0,
-      text, meaning: ((a.item.fields ?? {}) as { meaning?: string }).meaning ?? "",
+      text, meaning: s("meaning"),
     });
   }
   return { cards, minutes: opts.minutes ?? plan.reviewMinutes, waiting: dueCount(q, now, MAX_NEW) };
@@ -272,8 +301,20 @@ export async function answer(workspaceId: string, userId: string, input: unknown
   if (!RATINGS.includes(b.rating as Rating)) throw new LiteracyError("Grade it again, hard, good or easy.", "INVALID");
   const card = await db.litCard.findFirst({ where: { id: b.cardId, workspaceId }, select: { id: true, itemId: true, kind: true } });
   if (!card) throw new LiteracyError("That card isn't in this workspace.", "NOT_FOUND");
-  if (await db.litEvent.findUnique({ where: { idemKey: key }, select: { id: true } })) return { ok: true, repeated: true };
+  return credit(workspaceId, userId, card, b.rating as Rating, b.hinted === true, key, "REVIEWED");
+}
 
+/**
+ * Apply one graded answer to one card: the schedule, the evidence, and a
+ * dated event. Used by review and by the Seerah drills, which credit each
+ * event they ask about. The caller has checked the card is in the workspace.
+ */
+export async function credit(
+  workspaceId: string, userId: string, card: { id: string; itemId: string; kind: string },
+  rating: Rating, hinted: boolean, key: string, eventType: "REVIEWED" | "DRILLED",
+) {
+  if (await db.litEvent.findUnique({ where: { idemKey: key }, select: { id: true } })) return { ok: true, repeated: true };
+  const b = { rating, hinted };
   const row = await db.litReview.findUnique({ where: { userId_cardId: { userId, cardId: card.id } } });
   const before = stateOf(row ?? undefined);
   const now = Date.now();
@@ -287,12 +328,31 @@ export async function answer(workspaceId: string, userId: string, input: unknown
     db.litReview.upsert({ where: { userId_cardId: { userId, cardId: card.id } }, create: { userId, cardId: card.id, workspaceId, ...data }, update: data }),
     db.litEvent.create({
       data: {
-        userId, workspaceId, itemId: card.itemId, type: "REVIEWED", idemKey: key,
+        userId, workspaceId, itemId: card.itemId, type: eventType, idemKey: key,
         data: { kind: card.kind, rating: b.rating as string, hinted: b.hinted === true, wasNew: before.reps === 0 },
       },
     }),
   ]);
   return { ok: true, box: s.box, due: s.due };
+}
+
+/** The workspace's Seerah timeline in order: milestones plus the reader's own events. */
+export async function timelineOrder(workspaceId: string) {
+  const own = await db.litItem.findMany({
+    where: { workspaceId, type: "event", ref: { startsWith: "own:" } },
+    select: { ref: true, fields: true, createdAt: true },
+  });
+  return ordered(own.map((o) => ownEvent(o)));
+}
+
+export function ownEvent(o: { ref: string; fields: unknown; createdAt: Date }): OwnEvent {
+  const f = (o.fields ?? {}) as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === "number" ? v : null);
+  return {
+    ref: o.ref, title: typeof f.title === "string" ? f.title : "Untitled", period: typeof f.period === "string" ? f.period : "before",
+    after: typeof f.after === "string" ? f.after : null, createdAt: o.createdAt.getTime(),
+    ce: num(f.ce), ah: num(f.ah), approx: f.approx === true,
+  };
 }
 
 // ── Adhkār, day by day ───────────────────────────────────────────────────

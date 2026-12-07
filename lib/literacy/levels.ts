@@ -9,6 +9,12 @@
  *
  *   hadith   encountered → familiar → recall → memorised
  *   duʿāʾ    encountered → understood → memorised → practised
+ *   Seerah   encountered → understood → recalled → contextualised
+ *   person   encountered → recognised → recalled
+ *
+ * Nothing tests the wording of the reader's own notes: a Seerah card asks
+ * what happened and why, and the reader's note is the reference they check
+ * their answer against, not a text to recite.
  *
  * Each level is shown by cards of its own kind. A card is PASSED once it has
  * been answered right without a hint (a topic prompt twice, on different
@@ -19,7 +25,7 @@
 
 import { WAIT, TOP, nextBox, type Rating } from "@/lib/arabic/srs";
 
-export type LitSubject = "hadith" | "dua";
+export type LitSubject = "hadith" | "dua" | "seerah" | "person";
 export type CardKind =
   | "recognise"      // hadith: the Arabic, "do you know this?"
   | "meaning"        // the Arabic → its meaning
@@ -27,22 +33,32 @@ export type CardKind =
   | "complete"       // the opening words → the rest, word for word
   | "recite_topic"   // hadith: "recite the hadith on intentions"
   | "recite_number"  // hadith: "recite Nawawī 1"
-  | "recall";        // duʿāʾ: its meaning → the Arabic
+  | "recall"         // duʿāʾ: its meaning → the Arabic
+  | "event_what"     // Seerah: what happened at …?
+  | "event_next"     // Seerah: what came after …?
+  | "event_context"  // Seerah: why did it happen, and what followed?
+  | "person_who"     // who was …?
+  | "person_name";   // who was the Companion who … ?
 
 export const LEVELS: Record<LitSubject, readonly string[]> = {
   hadith: ["encountered", "familiar", "recall", "memorised"],
   dua:    ["encountered", "understood", "memorised", "practised"],
+  seerah: ["encountered", "understood", "recalled", "contextualised"],
+  person: ["encountered", "recognised", "recalled"],
 };
 
 export const LEVEL_LABEL: Record<string, string> = {
   encountered: "Encountered", familiar: "Familiar", recall: "Can recall", memorised: "Memorised",
   understood: "Understood", practised: "Practised",
+  recalled: "Recalled", contextualised: "In context", recognised: "Recognised",
 };
 
 /** The cards that show each level, cumulatively from the lowest. */
 const CARDS: Record<LitSubject, Record<string, CardKind[]>> = {
   hadith: { familiar: ["recognise", "meaning"], recall: ["topic"], memorised: ["complete", "recite_topic", "recite_number"] },
   dua:    { understood: ["meaning"], memorised: ["complete", "recall"] },
+  seerah: { understood: ["event_what"], recalled: ["event_next"], contextualised: ["event_context"] },
+  person: { recognised: ["person_who"], recalled: ["person_name"] },
 };
 
 /** What the reader can aim for, per subject (Practised is earned by the
@@ -50,6 +66,8 @@ const CARDS: Record<LitSubject, Record<string, CardKind[]>> = {
 export const INTENTS: Record<LitSubject, readonly string[]> = {
   hadith: ["familiar", "recall", "memorised"],
   dua:    ["understood", "memorised"],
+  seerah: ["understood", "recalled", "contextualised"],
+  person: ["recognised", "recalled"],
 };
 
 /** The cards an intention needs: its own and every level below it. */
@@ -72,6 +90,8 @@ const LIGHT: ReadonlySet<CardKind> = new Set(["recognise"]);
  *  edit to one can be checked against the cards that rely on it. */
 export const DEPENDS_ON: Record<CardKind, string[]> = {
   recognise: [], meaning: ["meaning"], topic: [], complete: [], recite_topic: [], recite_number: [], recall: [],
+  event_what: ["what"], event_next: [], event_context: ["why", "followed"],
+  person_who: ["role", "why"], person_name: ["role"],
 };
 
 export interface CardState {

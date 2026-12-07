@@ -149,6 +149,11 @@ export default function LitStudy({ workspaceId, week, project, habits, resources
         <h2 className="lit-h2">Collections</h2>
       </div>
       <div className="lit-tiles">
+        <Link href={`/workspaces/${workspaceId}/literacy/study/seerah`} className="lit-tile lit-tile--wide">
+          <p className="lit-k">Seerah</p>
+          <p className="lit-tile-t">The Seerah timeline</p>
+          <p className="lit-tile-m">The milestones of the Prophet’s <span className="lit-saw-inline">ﷺ</span> life, filled in as you read.</p>
+        </Link>
         <Link href={`/workspaces/${workspaceId}/literacy/study/nawawi`} className="lit-tile">
           <p className="lit-k">Hadith</p>
           <p className="lit-tile-t">an-Nawawī’s Forty</p>

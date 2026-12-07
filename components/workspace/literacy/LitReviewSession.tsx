@@ -20,11 +20,15 @@ import type { Rating } from "@/lib/arabic/srs";
 import type { CardKind } from "@/lib/literacy/levels";
 import { markWords, opening } from "@/lib/literacy/words";
 
+type Subject = "hadith" | "dua" | "seerah" | "person";
 interface Text {
-  ref: string; subject: "hadith" | "dua"; n: number; title: string; arabic: string;
+  ref: string; subject: Subject; n: number; title: string; arabic: string;
   english: string | null; source: string; link: string | null;
 }
-interface Card { cardId: string; kind: CardKind; subject: "hadith" | "dua"; box: number; isNew: boolean; text: Text; meaning: string }
+interface Card {
+  cardId: string; kind: CardKind; subject: Subject; box: number; isNew: boolean; text: Text; meaning: string;
+  entry?: Record<string, string>;
+}
 
 const WORDING = new Set<CardKind>(["complete", "recite_topic", "recite_number", "recall"]);
 
@@ -33,6 +37,30 @@ const newKey = () =>
 
 function collectionName(ref: string) {
   return ref.startsWith("nawawi:") ? "an-Nawawī’s Forty" : "the adhkār";
+}
+
+const lowerFirst = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s);
+
+const KICKER: Record<Subject, string> = { hadith: "Hadith", dua: "Duʿāʾ", seerah: "Seerah", person: "People" };
+
+/** The reader's own notes as the answer to check against, for Seerah and people. */
+function NotesAnswer({ c }: { c: Card }) {
+  const e = c.entry ?? {};
+  const rows: [string, string][] =
+    c.kind === "event_next" ? [] :
+    c.kind === "event_what" ? [["What happened", e.what], ["Why it matters", e.significance]] :
+    c.kind === "event_context" ? [["Why it happened", e.why], ["What followed", e.followed]] :
+    [["Who they were", e.role], ["Why they matter", e.whyMatters]];
+  return (
+    <div className="lit-notes-answer">
+      {(c.kind === "event_next" || c.kind === "person_name") && <p className="lit-answer-t">{c.text.title}</p>}
+      {rows.filter(([, v]) => v).map(([k, v]) => (
+        <div key={k} className="lit-mine"><p className="lit-k">{k}</p><p>{v}</p></div>
+      ))}
+      {e.sources && <p className="lit-src"><span className="lit-status" data-status="notes">Your study notes</span> · {e.sources}</p>}
+      {!e.sources && c.kind !== "event_next" && c.kind !== "person_name" && <p className="lit-src"><span className="lit-status" data-status="personal">Your note</span></p>}
+    </div>
+  );
 }
 
 function prompt(c: Card): { ask: string; show: "arabic" | "opening" | "meaning" | null } {
@@ -45,6 +73,11 @@ function prompt(c: Card): { ask: string; show: "arabic" | "opening" | "meaning" 
     case "recite_topic":  return { ask: `Recite the hadith “${t.title}”.`, show: null };
     case "recite_number": return { ask: `Recite ${collectionName(t.ref)}, hadith ${t.n}.`, show: null };
     case "recall":        return { ask: `Say the duʿāʾ: ${t.title}`, show: "meaning" };
+    case "event_what":    return { ask: `What happened: ${t.title}?`, show: null };
+    case "event_next":    return { ask: `What came after ${c.entry?.prev || "the start"}?`, show: null };
+    case "event_context": return { ask: `${t.title}: why did it happen, and what followed?`, show: null };
+    case "person_who":    return { ask: `Who was ${t.title}?`, show: null };
+    case "person_name":   return { ask: `Who was ${lowerFirst(c.entry?.role ?? "")}?`, show: null };
   }
 }
 
@@ -160,7 +193,7 @@ export default function LitReviewSession({ workspaceId }: { workspaceId: string 
   return (
     <div className="lit-review lit-session">
       <div className="lit-session-top">
-        <p className="lit-k">{card.isNew ? "New" : t.subject === "dua" ? "Duʿāʾ" : "Hadith"} · {t.source}</p>
+        <p className="lit-k">{card.isNew ? "New" : KICKER[t.subject]} · {t.source}</p>
         <div className="lit-bar lit-bar--thin" aria-hidden><i style={{ transform: `scaleX(${elapsed})` }} /></div>
       </div>
 
@@ -190,6 +223,7 @@ export default function LitReviewSession({ workspaceId }: { workspaceId: string 
         </div>
       ) : (
         <div className="lit-answer">
+          {card.entry ? <NotesAnswer c={card} /> : (<>
           {(card.kind !== "recognise" && card.kind !== "meaning") || p!.show !== "arabic" ? (
             <p className="lit-ar" lang="ar" dir="rtl">
               {marks ? marks.words.map((w, k) => <span key={k} data-miss={w.ok ? undefined : "true"}>{w.word} </span>) : t.arabic}
@@ -208,6 +242,7 @@ export default function LitReviewSession({ workspaceId }: { workspaceId: string 
           <p className="lit-src">
             {t.title}{t.link && <> · <a href={t.link} target="_blank" rel="noopener noreferrer">Read on sunnah.com <ExternalLink size={11} aria-hidden /></a></>}
           </p>
+          </>)}
           {hinted && <p className="lit-hint">You used the opening, so this is scheduled as Hard and doesn’t count as recited from memory.</p>}
           <GradeBar box={card.box} onGrade={grade} />
         </div>

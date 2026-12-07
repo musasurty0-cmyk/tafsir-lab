@@ -963,3 +963,17 @@ model LitAdhkarDay {
 
   @@id([userId, day])
 }
+
+/// Slice 3 (prisma/sql/035): links between things the reader knows. `target`
+/// is canonical text ("item:<uuid>", "ayah:2:153", "note:<uuid>").
+model LitLink {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @db.Uuid
+  fromId      String   @db.Uuid
+  target      String
+  kind        String
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([fromId, target, kind], map: "LitLink_from_target_kind_key")
+  @@index([workspaceId, target], map: "LitLink_target_idx")
+}

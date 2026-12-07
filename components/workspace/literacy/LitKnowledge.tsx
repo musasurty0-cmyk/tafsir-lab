@@ -61,6 +61,19 @@ export default function LitKnowledge({ workspaceId, captures: initial, showingDo
       <h1 className="lit-h1">Knowledge.</h1>
       <p className="lit-lede">What you have captured, waiting to be checked, connected or kept.</p>
 
+      <div className="lit-tiles">
+        <a href={`/workspaces/${workspaceId}/literacy/knowledge/people`} className="lit-tile">
+          <p className="lit-k">People</p>
+          <p className="lit-tile-t">The Companions and others</p>
+          <p className="lit-tile-m">Who they were, why they matter, and where they appear.</p>
+        </a>
+        <a href={`/workspaces/${workspaceId}/literacy/study/seerah`} className="lit-tile">
+          <p className="lit-k">Seerah</p>
+          <p className="lit-tile-t">The timeline</p>
+          <p className="lit-tile-m">Everything you have written, in order.</p>
+        </a>
+      </div>
+
       <div className="lit-section-head">
         <h2 className="lit-h2">Inbox{open ? <span className="lit-count">{open}</span> : null}</h2>
         <a className="lit-more" href={showingDone ? "?" : "?done=1"}>{showingDone ? "Hide what’s done" : "Show what’s done"}</a>

@@ -1,0 +1,84 @@
+{
+  "note": "Milestone TITLES and ORDER only, in the app's own words: a frame the reader fills from their own Seerah reading. No narration or interpretation. Years are the commonly given ones, for orientation; `approx` marks years given only roughly, and the reader can correct any year from their own source on the event itself. The year of the Isrāʾ and Miʿrāj is left blank because the reports differ.",
+  "periods": [
+    { "id": "before",        "title": "Before Prophethood",                    "group": "The life of the Prophet ﷺ" },
+    { "id": "revelation",    "title": "Makkah: the beginning of revelation",   "group": "The life of the Prophet ﷺ" },
+    { "id": "early",         "title": "Makkah: the early Muslims",             "group": "The life of the Prophet ﷺ" },
+    { "id": "public",        "title": "Makkah: the public call",               "group": "The life of the Prophet ﷺ" },
+    { "id": "persecution",   "title": "Makkah: persecution",                   "group": "The life of the Prophet ﷺ" },
+    { "id": "hijrah",        "title": "The Hijrah",                            "group": "The life of the Prophet ﷺ" },
+    { "id": "community",     "title": "Madinah: establishing the community",   "group": "The life of the Prophet ﷺ" },
+    { "id": "events",        "title": "Madinah: the major events",             "group": "The life of the Prophet ﷺ" },
+    { "id": "final",         "title": "Madinah: the final years",              "group": "The life of the Prophet ﷺ" },
+    { "id": "rashidun",      "title": "The Rightly Guided Caliphs",            "group": "After the Prophet ﷺ" }
+  ],
+  "milestones": [
+    { "id": "jahiliyyah",       "period": "before",      "title": "Arabia before Islam" },
+    { "id": "elephant",         "period": "before",      "title": "The Year of the Elephant",                         "ce": 570, "approx": true },
+    { "id": "birth",            "period": "before",      "title": "The birth of the Prophet ﷺ",                       "ce": 570, "approx": true },
+    { "id": "bani-sad",         "period": "before",      "title": "Nursed among Banū Saʿd" },
+    { "id": "orphan",           "period": "before",      "title": "Āminah's death; in the care of ʿAbd al-Muṭṭalib, then Abū Ṭālib", "ce": 576, "approx": true },
+    { "id": "syria",            "period": "before",      "title": "The journey to Syria with Abū Ṭālib" },
+    { "id": "fudul",            "period": "before",      "title": "The Pact of the Virtuous (Ḥilf al-Fuḍūl)" },
+    { "id": "khadijah",         "period": "before",      "title": "Marriage to Khadījah",                             "ce": 595, "approx": true },
+    { "id": "kabah",            "period": "before",      "title": "Rebuilding the Kaʿbah and placing the Black Stone", "ce": 605, "approx": true },
+    { "id": "hira",             "period": "before",      "title": "Retreats in the cave of Ḥirāʾ" },
+
+    { "id": "first-revelation", "period": "revelation",  "title": "The first revelation in Ḥirāʾ",                   "ce": 610 },
+    { "id": "pause",            "period": "revelation",  "title": "The pause in revelation" },
+
+    { "id": "first-believers",  "period": "early",       "title": "The first believers: Khadījah, ʿAlī, Zayd and Abū Bakr" },
+    { "id": "arqam",            "period": "early",       "title": "The private call and Dār al-Arqam" },
+
+    { "id": "safa",             "period": "public",      "title": "The call from Mount al-Ṣafā",                     "ce": 613, "approx": true },
+    { "id": "quraysh-offers",   "period": "public",      "title": "Quraysh's offers and their delegations to Abū Ṭālib" },
+
+    { "id": "weak-believers",   "period": "persecution", "title": "The persecution of the weak believers" },
+    { "id": "abyssinia",        "period": "persecution", "title": "The migration to Abyssinia",                       "ce": 615 },
+    { "id": "hamzah-umar",      "period": "persecution", "title": "Ḥamzah and ʿUmar accept Islam",                    "ce": 616, "approx": true },
+    { "id": "boycott",          "period": "persecution", "title": "The boycott in the valley of Abū Ṭālib",           "ce": 616, "approx": true },
+    { "id": "sorrow",           "period": "persecution", "title": "The Year of Sorrow: the deaths of Abū Ṭālib and Khadījah", "ce": 619 },
+    { "id": "taif",             "period": "persecution", "title": "The journey to al-Ṭāʾif",                          "ce": 619 },
+    { "id": "isra",             "period": "persecution", "title": "The Night Journey and the Ascension" },
+    { "id": "tribes",           "period": "persecution", "title": "Calling the tribes in the season of Ḥajj" },
+    { "id": "aqabah-1",         "period": "persecution", "title": "The first Pledge of ʿAqabah",                      "ce": 621 },
+    { "id": "aqabah-2",         "period": "persecution", "title": "The second Pledge of ʿAqabah",                     "ce": 622 },
+
+    { "id": "nadwah",           "period": "hijrah",      "title": "Quraysh's plot in Dār al-Nadwah",                  "ce": 622 },
+    { "id": "thawr",            "period": "hijrah",      "title": "The cave of Thawr",                                "ce": 622 },
+    { "id": "quba",             "period": "hijrah",      "title": "Arrival at Qubāʾ and its masjid",                  "ce": 622, "ah": 1 },
+    { "id": "madinah",          "period": "hijrah",      "title": "Arrival in Madinah",                               "ce": 622, "ah": 1 },
+
+    { "id": "masjid",           "period": "community",   "title": "Building the Prophet's ﷺ masjid",                  "ah": 1 },
+    { "id": "brotherhood",      "period": "community",   "title": "Brotherhood between the Muhājirūn and the Anṣār",  "ah": 1 },
+    { "id": "sahifah",          "period": "community",   "title": "The covenant of Madinah",                          "ah": 1 },
+    { "id": "qiblah",           "period": "community",   "title": "The change of qiblah",                             "ah": 2 },
+    { "id": "ramadan",          "period": "community",   "title": "The fast of Ramaḍān made obligatory",              "ah": 2 },
+
+    { "id": "badr",             "period": "events",      "title": "The Battle of Badr",                               "ah": 2 },
+    { "id": "qaynuqa",          "period": "events",      "title": "The expulsion of Banū Qaynuqāʿ",                   "ah": 2 },
+    { "id": "uhud",             "period": "events",      "title": "The Battle of Uḥud",                               "ah": 3 },
+    { "id": "rajii",            "period": "events",      "title": "al-Rajīʿ and Biʾr Maʿūnah",                        "ah": 4 },
+    { "id": "nadir",            "period": "events",      "title": "The expulsion of Banū al-Naḍīr",                   "ah": 4 },
+    { "id": "khandaq",          "period": "events",      "title": "The Battle of the Trench",                         "ah": 5 },
+    { "id": "qurayzah",         "period": "events",      "title": "Banū Qurayẓah",                                    "ah": 5 },
+    { "id": "hudaybiyah",       "period": "events",      "title": "The Treaty of al-Ḥudaybiyah",                      "ah": 6 },
+    { "id": "letters",          "period": "events",      "title": "The letters to the kings",                         "ah": 7, "approx": true },
+    { "id": "khaybar",          "period": "events",      "title": "The Battle of Khaybar",                            "ah": 7 },
+    { "id": "umrah-qada",       "period": "events",      "title": "The ʿUmrah of fulfilment",                          "ah": 7 },
+    { "id": "mutah",            "period": "events",      "title": "The Battle of Muʾtah",                             "ah": 8 },
+    { "id": "fath",             "period": "events",      "title": "The Conquest of Makkah",                           "ah": 8 },
+    { "id": "hunayn",           "period": "events",      "title": "Ḥunayn and the siege of al-Ṭāʾif",                 "ah": 8 },
+
+    { "id": "tabuk",            "period": "final",       "title": "The expedition to Tabūk",                          "ah": 9 },
+    { "id": "delegations",      "period": "final",       "title": "The Year of Delegations",                          "ah": 9 },
+    { "id": "hajj-9",           "period": "final",       "title": "Abū Bakr leads the Ḥajj; the opening of Sūrat al-Tawbah proclaimed", "ah": 9 },
+    { "id": "farewell",         "period": "final",       "title": "The Farewell Pilgrimage",                          "ah": 10 },
+    { "id": "death",            "period": "final",       "title": "The illness and death of the Prophet ﷺ",           "ah": 11 },
+
+    { "id": "abu-bakr",         "period": "rashidun",    "title": "The caliphate of Abū Bakr",                        "ah": 11 },
+    { "id": "umar",             "period": "rashidun",    "title": "The caliphate of ʿUmar",                           "ah": 13 },
+    { "id": "uthman",           "period": "rashidun",    "title": "The caliphate of ʿUthmān",                         "ah": 23 },
+    { "id": "ali",              "period": "rashidun",    "title": "The caliphate of ʿAlī",                            "ah": 35 }
+  ]
+}
