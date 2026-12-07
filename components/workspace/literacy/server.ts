@@ -5,6 +5,7 @@
 
 import * as Lit from "@/lib/services/literacy.service";
 import * as Review from "@/lib/services/literacy-review.service";
+import * as Quran from "@/lib/services/literacy-quran.service";
 import { isAdmin } from "@/lib/services/workspaces.service";
 import { greeting, adhkarTime } from "@/lib/literacy/time";
 import type { LitResource } from "./useUnit";
@@ -18,10 +19,11 @@ export function resourceView(r: Lit.ResourceRow): LitResource {
 
 export async function shellData(workspaceId: string, userId: string) {
   const now = new Date();
-  const [t, review, adhkarDay] = await Promise.all([
+  const [t, review, adhkarDay, quran] = await Promise.all([
     Lit.today(workspaceId, userId, now),
     Review.reviewSummary(workspaceId, userId),
     Review.adhkarToday(workspaceId, userId),
+    Quran.surahList(workspaceId, userId).catch(() => null),
   ]);
   const resources = t.resources.map(resourceView);
   return {
@@ -36,6 +38,8 @@ export async function shellData(workspaceId: string, userId: string) {
     greeting: greeting(now, t.plan.timezone),
     adhkar: adhkarTime(now, t.plan.timezone),
     reviewDue: review.due,
+    nextSurah: quran?.next ? { n: quran.next.n, name: quran.next.name, started: quran.next.started } : null,
+    surahsDone: quran?.done ?? 0,
     adhkarDay,
   };
 }

@@ -25,6 +25,8 @@ const DAY = 86_400_000;
 export const SECONDS: Record<CardKind, number> = {
   recognise: 12, meaning: 30, topic: 40, complete: 45, recite_topic: 60, recite_number: 60, recall: 45,
   event_what: 30, event_next: 15, event_context: 40, person_who: 20, person_name: 15,
+  surah_purpose: 30, surah_explain: 150, surah_passage: 40, topic_what: 40, topic_ayat: 60,
+  narrative_where: 40, narrative_telling: 50,
 };
 
 export function priority(c: QueueCard, now: number): 1 | 2 | 3 | 4 {

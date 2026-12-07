@@ -11,6 +11,9 @@
  *   duʿāʾ    encountered → understood → memorised → practised
  *   Seerah   encountered → understood → recalled → contextualised
  *   person   encountered → recognised → recalled
+ *   sūrah    overviewed → understood → explains it unaided
+ *   theme    encountered → understood → finds the āyāt
+ *   story    encountered → located → understood
  *
  * Nothing tests the wording of the reader's own notes: a Seerah card asks
  * what happened and why, and the reader's note is the reference they check
@@ -25,7 +28,7 @@
 
 import { WAIT, TOP, nextBox, type Rating } from "@/lib/arabic/srs";
 
-export type LitSubject = "hadith" | "dua" | "seerah" | "person";
+export type LitSubject = "hadith" | "dua" | "seerah" | "person" | "surah" | "topic" | "narrative";
 export type CardKind =
   | "recognise"      // hadith: the Arabic, "do you know this?"
   | "meaning"        // the Arabic → its meaning
@@ -38,19 +41,30 @@ export type CardKind =
   | "event_next"     // Seerah: what came after …?
   | "event_context"  // Seerah: why did it happen, and what followed?
   | "person_who"     // who was …?
-  | "person_name";   // who was the Companion who … ?
+  | "person_name"    // who was the Companion who … ?
+  | "surah_purpose"  // the central purpose of Sūrat …?
+  | "surah_explain"  // the two-minute drill: explain the sūrah unaided
+  | "surah_passage"  // the place of āyāt x–y in their sūrah
+  | "topic_what"     // what does the Qurʾān say about …?
+  | "topic_ayat"     // which āyāt speak of …? (the Qurʾān, recalled from a theme)
+  | "narrative_where"   // where does the Qurʾān tell the story of …?
+  | "narrative_telling"; // what does this sūrah's telling bring out?
 
 export const LEVELS: Record<LitSubject, readonly string[]> = {
   hadith: ["encountered", "familiar", "recall", "memorised"],
   dua:    ["encountered", "understood", "memorised", "practised"],
   seerah: ["encountered", "understood", "recalled", "contextualised"],
   person: ["encountered", "recognised", "recalled"],
+  surah:  ["overviewed", "understood", "explains"],
+  topic:  ["encountered", "understood", "retrieves"],
+  narrative: ["encountered", "located", "understood"],
 };
 
 export const LEVEL_LABEL: Record<string, string> = {
   encountered: "Encountered", familiar: "Familiar", recall: "Can recall", memorised: "Memorised",
   understood: "Understood", practised: "Practised",
   recalled: "Recalled", contextualised: "In context", recognised: "Recognised",
+  overviewed: "Overviewed", explains: "Explains it", retrieves: "Finds the āyāt", located: "Located",
 };
 
 /** The cards that show each level, cumulatively from the lowest. */
@@ -59,7 +73,19 @@ const CARDS: Record<LitSubject, Record<string, CardKind[]>> = {
   dua:    { understood: ["meaning"], memorised: ["complete", "recall"] },
   seerah: { understood: ["event_what"], recalled: ["event_next"], contextualised: ["event_context"] },
   person: { recognised: ["person_who"], recalled: ["person_name"] },
+  surah:  { understood: ["surah_purpose"], explains: ["surah_explain"] },
+  topic:  { understood: ["topic_what"], retrieves: ["topic_ayat"] },
+  narrative: { located: ["narrative_where"], understood: ["narrative_telling"] },
 };
+
+/** Cards that are reviewed whenever they exist but do not decide a level
+ *  (a sūrah without its divisions written can still be understood). */
+const EXTRA: Partial<Record<LitSubject, CardKind[]>> = { surah: ["surah_passage"] };
+
+/** Every card an intention puts in the queue: its levels' cards and the extras. */
+export function activeKinds(subject: LitSubject, intent: string): CardKind[] {
+  return [...cardsForIntent(subject, intent), ...(EXTRA[subject] ?? [])];
+}
 
 /** What the reader can aim for, per subject (Practised is earned by the
  *  daily check-ins, not aimed at with cards). */
@@ -68,6 +94,9 @@ export const INTENTS: Record<LitSubject, readonly string[]> = {
   dua:    ["understood", "memorised"],
   seerah: ["understood", "recalled", "contextualised"],
   person: ["recognised", "recalled"],
+  surah:  ["understood", "explains"],
+  topic:  ["understood", "retrieves"],
+  narrative: ["located", "understood"],
 };
 
 /** The cards an intention needs: its own and every level below it. */
@@ -92,6 +121,8 @@ export const DEPENDS_ON: Record<CardKind, string[]> = {
   recognise: [], meaning: ["meaning"], topic: [], complete: [], recite_topic: [], recite_number: [], recall: [],
   event_what: ["what"], event_next: [], event_context: ["why", "followed"],
   person_who: ["role", "why"], person_name: ["role"],
+  surah_purpose: ["objective"], surah_explain: ["objective"], surah_passage: ["structure"],
+  topic_what: ["summary"], topic_ayat: [], narrative_where: ["passages"], narrative_telling: ["passages"],
 };
 
 export interface CardState {
@@ -161,7 +192,7 @@ export function demonstratedLevel(
   opts: { encountered: boolean; practisedDays?: number },
 ): string | null {
   const byKind = new Map(cards.map((c) => [c.kind, c.state]));
-  let reached: string | null = opts.encountered || cards.some((c) => c.state.reps > 0) ? "encountered" : null;
+  let reached: string | null = opts.encountered || cards.some((c) => c.state.reps > 0) ? LEVELS[subject][0] : null;
   for (const level of LEVELS[subject].slice(1)) {
     if (level === "practised") {
       if (reached === "memorised" && (opts.practisedDays ?? 0) >= 20) reached = "practised";
@@ -176,7 +207,7 @@ export function demonstratedLevel(
 
 /** Whether every card of the demonstrated level is established. */
 export function levelEstablished(subject: LitSubject, level: string | null, cards: { kind: CardKind; state: CardState }[]): boolean {
-  if (!level || level === "encountered") return false;
+  if (!level || level === LEVELS[subject][0]) return false;
   const need = cardsForIntent(subject, level === "practised" ? "memorised" : level);
   const byKind = new Map(cards.map((c) => [c.kind, c.state]));
   return need.every((k) => { const s = byKind.get(k); return !!s && isEstablished(s); });

@@ -14,18 +14,21 @@ import { gate, idem, LiteracyError } from "@/lib/services/literacy.service";
 import { parsePlan } from "@/lib/literacy/plan";
 import { dayKey, addDays } from "@/lib/literacy/time";
 import {
-  INTENTS, applyAnswer, cardsForIntent, demonstratedLevel, levelEstablished, DEPENDS_ON,
+  INTENTS, applyAnswer, cardsForIntent, activeKinds, demonstratedLevel, levelEstablished, DEPENDS_ON,
   type CardKind, type CardState, type LitSubject,
 } from "@/lib/literacy/levels";
 import { PLACEMENTS, startBox, startDue, type Placement } from "@/lib/literacy/placement";
 import { buildQueue, dueCount, type QueueCard } from "@/lib/literacy/budget";
 import { COLLECTIONS, collectionTexts, textFor, collectionOf, type Collection, type Text } from "@/lib/literacy/content";
 import { ordered, previous, yearLabel, PERIODS, type OwnEvent } from "@/lib/literacy/seerah";
+import { cardEntry } from "@/lib/services/literacy-quran.service";
+
+const SUBJECT_SOURCE: Partial<Record<LitSubject, string>> = { surah: "Qurʾān overview", topic: "Theme", narrative: "Story" };
 import type { Rating } from "@/lib/arabic/srs";
 
 const MAX_NEW = 10;
-export const ITEM_TYPE: Record<LitSubject, string> = { hadith: "hadith", dua: "dua", seerah: "event", person: "person" };
-export const SUBJECT_OF: Record<string, LitSubject> = { hadith: "hadith", dua: "dua", event: "seerah", person: "person" };
+export const ITEM_TYPE: Record<LitSubject, string> = { hadith: "hadith", dua: "dua", seerah: "event", person: "person", surah: "surah", topic: "topic", narrative: "narrative" };
+export const SUBJECT_OF: Record<string, LitSubject> = { hadith: "hadith", dua: "dua", event: "seerah", person: "person", surah: "surah", topic: "topic", narrative: "narrative" };
 
 type ReviewRow = {
   cardId: string; box: number; due: Date; reps: number; lapses: number; consecutiveLapses: number;
@@ -234,7 +237,7 @@ async function activeCards(workspaceId: string, userId: string) {
     const item = itemById.get(c.itemId)!;
     const subject = SUBJECT_OF[item.type];
     if (!subject) return [];
-    if (!cardsForIntent(subject, intentOf.get(item.id)!).includes(c.kind as CardKind)) return [];
+    if (!activeKinds(subject, intentOf.get(item.id)!).includes(c.kind as CardKind)) return [];
     return [{ card: c, item, subject, state: stateOf(rev.get(c.id)) }];
   });
 }
@@ -271,6 +274,16 @@ export async function reviewQueue(workspaceId: string, userId: string, opts: { m
           what: s("what"), why: s("why"), followed: s("followed"), significance: s("significance"), sources: s("sources"),
           prev: prev?.title ?? "", name: s("name"), role: s("role"), whyMatters: s("why"),
         },
+      });
+      continue;
+    }
+    if (a.subject === "surah" || a.subject === "topic" || a.subject === "narrative") {
+      const c = await cardEntry(workspaceId, a.item, p.kind);
+      if (!c.title) continue;
+      cards.push({
+        cardId: p.id, kind: p.kind, subject: a.subject, box: p.box, isNew: p.box === 0, meaning: "",
+        text: { ref: a.item.ref, subject: a.subject, n: 0, title: c.title, arabic: "", english: null, source: SUBJECT_SOURCE[a.subject] ?? "", link: null },
+        entry: c.entry,
       });
       continue;
     }

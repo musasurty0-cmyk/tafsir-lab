@@ -154,6 +154,11 @@ export default function LitStudy({ workspaceId, week, project, habits, resources
           <p className="lit-tile-t">The Seerah timeline</p>
           <p className="lit-tile-m">The milestones of the Prophet’s <span className="lit-saw-inline">ﷺ</span> life, filled in as you read.</p>
         </Link>
+        <Link href={`/workspaces/${workspaceId}/literacy/study/quran`} className="lit-tile">
+          <p className="lit-k">Qurʾān</p>
+          <p className="lit-tile-t">Sūrah overviews</p>
+          <p className="lit-tile-m">Each sūrah’s purpose, themes, shape and key āyāt, in Mushaf order.</p>
+        </Link>
         <Link href={`/workspaces/${workspaceId}/literacy/study/nawawi`} className="lit-tile">
           <p className="lit-k">Hadith</p>
           <p className="lit-tile-t">an-Nawawī’s Forty</p>

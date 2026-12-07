@@ -16,9 +16,13 @@ import LitShell, { type LitSection } from "@/components/workspace/literacy/LitSh
 import LitCollection from "@/components/workspace/literacy/LitCollection";
 import LitSeerah from "@/components/workspace/literacy/LitSeerah";
 import LitPeople from "@/components/workspace/literacy/LitPeople";
+import LitQuranList from "@/components/workspace/literacy/LitQuranList";
+import LitThemes from "@/components/workspace/literacy/LitThemes";
+import LitNarratives from "@/components/workspace/literacy/LitNarratives";
+import * as Quran from "@/lib/services/literacy-quran.service";
 import { shellData } from "@/components/workspace/literacy/server";
 
-const ROUTES: Record<string, string[]> = { study: ["nawawi", "adhkar", "seerah"], knowledge: ["people"] };
+const ROUTES: Record<string, string[]> = { study: ["nawawi", "adhkar", "seerah", "quran"], knowledge: ["people", "themes", "narratives"] };
 
 export default async function LiteracySubPage({ params }: { params: Promise<{ workspaceId: string; section: string; collection: string }> }) {
   const { workspaceId, section, collection } = await params;
@@ -30,7 +34,18 @@ export default async function LiteracySubPage({ params }: { params: Promise<{ wo
 
   let body: React.ReactNode;
   let subject = d.subject;
-  if (collection === "seerah") {
+  if (collection === "quran") {
+    const q = await Quran.surahList(workspaceId, userId);
+    body = <LitQuranList workspaceId={workspaceId} rows={q.rows} next={q.next} done={q.done} />;
+    subject = "quran";
+  } else if (collection === "themes") {
+    body = <LitThemes workspaceId={workspaceId} themes={await Quran.themes(workspaceId, userId)} />;
+    subject = "quran";
+  } else if (collection === "narratives") {
+    const [narratives, names] = await Promise.all([Quran.narratives(workspaceId, userId), Quran.surahNames()]);
+    body = <LitNarratives workspaceId={workspaceId} narratives={narratives} names={names.map((s) => ({ n: s.n, name: s.name, ayat: s.ayat }))} />;
+    subject = "quran";
+  } else if (collection === "seerah") {
     const t = await Seerah.timeline(workspaceId, userId);
     body = <LitSeerah workspaceId={workspaceId} periods={t.periods} events={t.events} people={t.people} />;
     subject = "seerah";

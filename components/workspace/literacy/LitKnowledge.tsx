@@ -67,6 +67,16 @@ export default function LitKnowledge({ workspaceId, captures: initial, showingDo
           <p className="lit-tile-t">The Companions and others</p>
           <p className="lit-tile-m">Who they were, why they matter, and where they appear.</p>
         </a>
+        <a href={`/workspaces/${workspaceId}/literacy/knowledge/themes`} className="lit-tile">
+          <p className="lit-k">Qurʾān</p>
+          <p className="lit-tile-t">Themes</p>
+          <p className="lit-tile-m">What the Qurʾān says about a subject, and its āyāt.</p>
+        </a>
+        <a href={`/workspaces/${workspaceId}/literacy/knowledge/narratives`} className="lit-tile">
+          <p className="lit-k">Qurʾān</p>
+          <p className="lit-tile-t">Stories</p>
+          <p className="lit-tile-m">Where each story is told, and what each telling brings out.</p>
+        </a>
         <a href={`/workspaces/${workspaceId}/literacy/study/seerah`} className="lit-tile">
           <p className="lit-k">Seerah</p>
           <p className="lit-tile-t">The timeline</p>

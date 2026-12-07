@@ -27,6 +27,8 @@ interface Props {
   adhkar: "morning" | "evening";
   canEdit: boolean;
   reviewDue: number;
+  nextSurah: { n: number; name: string; started: boolean } | null;
+  surahsDone: number;
   adhkarDay: { morning: boolean; evening: boolean };
 }
 
@@ -113,6 +115,13 @@ export default function LitToday(p: Props) {
             {p.reviewDue > 0 ? <>Start <ArrowRight size={14} aria-hidden /></> : "What you aim to learn comes back here."}
           </p>
         </Link>
+        {p.nextSurah && (
+          <Link href={`/workspaces/${p.workspaceId}/literacy/study/quran/${p.nextSurah.n}`} className="lit-tile">
+            <p className="lit-k">Qurʾān</p>
+            <p className="lit-tile-t">Sūrat {p.nextSurah.name}</p>
+            <p className="lit-tile-m lit-go">{p.nextSurah.started ? "Continue the overview" : "Next overview"} <ArrowRight size={14} aria-hidden /></p>
+          </Link>
+        )}
         <div className="lit-tile lit-tile--adhkar">
           <p className="lit-k">Adhkār</p>
           <p className="lit-tile-t">{p.adhkar === "morning" ? "Morning adhkār" : "Evening adhkār"}</p>

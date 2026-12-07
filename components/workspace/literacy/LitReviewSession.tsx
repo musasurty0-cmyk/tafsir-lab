@@ -20,7 +20,7 @@ import type { Rating } from "@/lib/arabic/srs";
 import type { CardKind } from "@/lib/literacy/levels";
 import { markWords, opening } from "@/lib/literacy/words";
 
-type Subject = "hadith" | "dua" | "seerah" | "person";
+type Subject = "hadith" | "dua" | "seerah" | "person" | "surah" | "topic" | "narrative";
 interface Text {
   ref: string; subject: Subject; n: number; title: string; arabic: string;
   english: string | null; source: string; link: string | null;
@@ -39,9 +39,23 @@ function collectionName(ref: string) {
   return ref.startsWith("nawawi:") ? "an-Nawawī’s Forty" : "the adhkār";
 }
 
+/** The two-minute drill's clock: counts down, then says time is up. Explaining is done aloud, so nothing is recorded. */
+function TwoMinutes() {
+  const [left, setLeft] = useState(120);
+  useEffect(() => {
+    const id = window.setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <p className="lit-clock" data-up={left === 0 ? "true" : undefined} aria-live="polite">
+      {left === 0 ? "Two minutes. Reveal and compare." : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}
+    </p>
+  );
+}
+
 const lowerFirst = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 
-const KICKER: Record<Subject, string> = { hadith: "Hadith", dua: "Duʿāʾ", seerah: "Seerah", person: "People" };
+const KICKER: Record<Subject, string> = { hadith: "Hadith", dua: "Duʿāʾ", seerah: "Seerah", person: "People", surah: "Qurʾān", topic: "Theme", narrative: "Story" };
 
 /** The reader's own notes as the answer to check against, for Seerah and people. */
 function NotesAnswer({ c }: { c: Card }) {
@@ -50,15 +64,30 @@ function NotesAnswer({ c }: { c: Card }) {
     c.kind === "event_next" ? [] :
     c.kind === "event_what" ? [["What happened", e.what], ["Why it matters", e.significance]] :
     c.kind === "event_context" ? [["Why it happened", e.why], ["What followed", e.followed]] :
+    c.kind === "surah_purpose" ? [["Central objective", e.objective], ["Themes", e.themes]] :
+    c.kind === "surah_explain" ? [["Central objective", e.objective], ["Themes", e.themes], ["Divisions", e.structure], ["Key āyāt", e.keyAyat]] :
+    c.kind === "surah_passage" ? [[e.passage, e.passageLabel], ["The sūrah’s objective", e.objective]] :
+    c.kind === "topic_what" ? [["What the Qurʾān says", e.summary]] :
+    c.kind === "topic_ayat" ? [] :
+    c.kind === "narrative_where" ? [["Where it is told", e.passages]] :
+    c.kind === "narrative_telling" ? [["What this telling brings out", e.emphasis]] :
     [["Who they were", e.role], ["Why they matter", e.whyMatters]];
+  const ayat: { key: string; text: string }[] = c.kind === "topic_ayat" && e.ayat ? JSON.parse(e.ayat) : [];
   return (
     <div className="lit-notes-answer">
       {(c.kind === "event_next" || c.kind === "person_name") && <p className="lit-answer-t">{c.text.title}</p>}
       {rows.filter(([, v]) => v).map(([k, v]) => (
         <div key={k} className="lit-mine"><p className="lit-k">{k}</p><p>{v}</p></div>
       ))}
+      {ayat.map((a) => (
+        <div key={a.key} className="lit-ayah">
+          <p className="lit-ar" lang="ar" dir="rtl">{a.text}</p>
+          <p className="lit-src">{a.key}</p>
+        </div>
+      ))}
       {e.sources && <p className="lit-src"><span className="lit-status" data-status="notes">Your study notes</span> · {e.sources}</p>}
-      {!e.sources && c.kind !== "event_next" && c.kind !== "person_name" && <p className="lit-src"><span className="lit-status" data-status="personal">Your note</span></p>}
+      {!e.sources && rows.some(([, v]) => v) && <p className="lit-src"><span className="lit-status" data-status="personal">Your note</span></p>}
+      {ayat.length > 0 && <p className="lit-src"><span className="lit-status" data-status="primary">Primary text</span> · the Qurʾān</p>}
     </div>
   );
 }
@@ -78,6 +107,13 @@ function prompt(c: Card): { ask: string; show: "arabic" | "opening" | "meaning" 
     case "event_context": return { ask: `${t.title}: why did it happen, and what followed?`, show: null };
     case "person_who":    return { ask: `Who was ${t.title}?`, show: null };
     case "person_name":   return { ask: `Who was ${lowerFirst(c.entry?.role ?? "")}?`, show: null };
+    case "surah_purpose": return { ask: `What is the central purpose of ${t.title}?`, show: null };
+    case "surah_explain": return { ask: `Explain ${t.title}, aloud, in two minutes.`, show: null };
+    case "surah_passage": return { ask: `${t.title}, ${c.entry?.passage}: what is their place in the sūrah?`, show: null };
+    case "topic_what":    return { ask: `What does the Qurʾān say about ${t.title}?`, show: null };
+    case "topic_ayat":    return { ask: `Which āyāt speak of ${t.title}? Recite one if you can.`, show: null };
+    case "narrative_where":   return { ask: `Where does the Qurʾān tell the story of ${t.title}?`, show: null };
+    case "narrative_telling": return { ask: `${c.entry?.tellingSurah} (${c.entry?.tellingRange}): what does its telling of ${t.title} bring out?`, show: null };
   }
 }
 
@@ -198,6 +234,7 @@ export default function LitReviewSession({ workspaceId }: { workspaceId: string 
       </div>
 
       <h1 className="lit-ask">{p!.ask}</h1>
+      {card.kind === "surah_explain" && !revealed && <TwoMinutes key={card.cardId} />}
       {p!.show === "arabic" && <p className="lit-ar" lang="ar" dir="rtl">{t.arabic}</p>}
       {p!.show === "opening" && <p className="lit-ar" lang="ar" dir="rtl">{opening(t.arabic, 6)}</p>}
       {p!.show === "meaning" && <p className="lit-en-prompt">{t.english}</p>}
