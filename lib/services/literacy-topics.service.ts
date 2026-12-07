@@ -16,7 +16,7 @@ import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { gate, LiteracyError } from "@/lib/services/literacy.service";
 import { fetchQpcSurah } from "@/lib/quran-api";
-import { textFor } from "@/lib/literacy/content";
+import { textFor, textForAsync, primeRefs } from "@/lib/literacy/content";
 import { DEPENDS_ON, type CardKind } from "@/lib/literacy/levels";
 import { askable, foldSearch, topicMatches, type Held, type HeldKind } from "@/lib/literacy/prompts";
 import { timelineOrder } from "@/lib/services/literacy-review.service";
@@ -46,6 +46,7 @@ export async function heldFor(workspaceId: string, topicId: string, withText = t
     db.litLink.findMany({ where: { fromId: topicId, kind: "about", target: { startsWith: "ayah:" } }, select: { target: true } }),
   ]);
   const items = await db.litItem.findMany({ where: { id: { in: into.map((l) => l.fromId) } }, select: { id: true, type: true, ref: true, fields: true } });
+  if (withText) await primeRefs(items.map((i) => i.ref));
   const names = withText && items.some((i) => i.type === "surah") ? await surahNames() : [];
   const timeline = withText && items.some((i) => i.type === "event") ? await timelineOrder(workspaceId) : [];
   const held: HeldView[] = [];
@@ -141,7 +142,7 @@ export async function createTopic(workspaceId: string, userId: string, input: un
 
 /** The item for a reference, made if it is a collection text or a Seerah milestone the reader has not touched yet. */
 async function itemForRef(workspaceId: string, userId: string, ref: string) {
-  const t = textFor(ref);
+  const t = await textForAsync(ref);
   if (t) {
     const itemType = t.subject === "dua" ? "dua" : "hadith";
     return db.litItem.upsert({

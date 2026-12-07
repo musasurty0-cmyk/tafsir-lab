@@ -12,6 +12,7 @@ import { HADITHS, getHadith, COLLECTION_ENGLISH } from "@/lib/hadith";
 import { ADHKAR } from "@/lib/adhkar";
 import type { LitSubject } from "./levels";
 import { isBookId, locate, chapterByKey, gradeLine, type BookId } from "./books";
+import { hisnChapter, parseHisnRef } from "./hisn";
 
 export type Collection = "nawawi" | "adhkar";
 
@@ -101,8 +102,46 @@ export function collectionTexts(c: Collection): Text[] {
   return ADHKAR.map((_, i) => adhkar(i)!).filter(Boolean);
 }
 
+/* Ḥiṣn al-Muslim is read from hisnmuslim.com when needed (lib/literacy/hisn)
+   and held here for the life of the server process; textFor answers from
+   this, so call primeRefs (or textForAsync) first. Nothing is stored. */
+const hisnTexts = new Map<string, Text>();
+
+async function primeChapter(id: number): Promise<Text[]> {
+  const ch = await hisnChapter(id);
+  if (!ch) return [];
+  return ch.items.map((d, i) => {
+    const t: Text = {
+      ref: `hisn:${ch.id}:${d.id}`, subject: "dua", n: i + 1,
+      title: ch.titleEn || ch.titleAr, arabic: d.ar, english: d.en || null,
+      source: `Ḥiṣn al-Muslim, ${ch.titleEn || ch.titleAr} (hisnmuslim.com)`, link: null,
+      count: d.repeat, chapter: ch.titleAr,
+    };
+    hisnTexts.set(t.ref, t);
+    return t;
+  });
+}
+
+/** Make textFor able to answer for these refs (fetches any Ḥiṣn occasions they need). */
+export async function primeRefs(refs: string[]): Promise<void> {
+  const need = new Set<number>();
+  for (const r of refs) { const h = parseHisnRef(r); if (h && !hisnTexts.has(r)) need.add(h.chapter); }
+  await Promise.all([...need].map((c) => primeChapter(c).catch(() => [])));
+}
+
+export async function textForAsync(ref: string): Promise<Text | null> {
+  await primeRefs([ref]);
+  return textFor(ref);
+}
+
+/** One occasion of Ḥiṣn al-Muslim, as texts. Throws HisnUnavailable if the feed cannot be reached. */
+export async function hisnTextsFor(chapter: number): Promise<Text[]> {
+  return primeChapter(chapter);
+}
+
 export function textFor(ref: string): Text | null {
   const [col, key] = ref.split(":");
+  if (col === "hisn") return hisnTexts.get(ref) ?? null;
   if (isBookId(col)) return bookText(col, Number(key));
   if (col === "nawawi") return nawawi(Number(key));
   if (col === "adhkar") { const i = ADHKAR.findIndex((d) => d.id === key); return i < 0 ? null : adhkar(i); }

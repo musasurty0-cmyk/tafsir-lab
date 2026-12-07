@@ -11,7 +11,7 @@ import { parsePlan } from "@/lib/literacy/plan";
 import { timelineOrder } from "@/lib/services/literacy-review.service";
 import { surahNames } from "@/lib/services/literacy-quran.service";
 import { heldFor, topicName } from "@/lib/services/literacy-topics.service";
-import { textFor } from "@/lib/literacy/content";
+import { textFor, primeRefs } from "@/lib/literacy/content";
 import { loadBook, BOOK_IDS } from "@/lib/literacy/books";
 
 export const EXPORT_SCHEMA = 1;
@@ -112,6 +112,7 @@ export async function exportMarkdown(workspaceId: string, userId: string): Promi
   }
 
   const hadith = items.filter((i) => (i.type === "hadith" || i.type === "dua") && (s(f(i.fields).meaning) || s(f(i.fields).topic)));
+  await primeRefs(hadith.map((h) => h.ref)).catch(() => {});
   if (hadith.length) {
     out.push("## Hadith and duʿāʾ: your notes", "");
     for (const h of hadith) {

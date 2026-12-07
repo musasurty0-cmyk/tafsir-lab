@@ -30,6 +30,7 @@ const STATUS: Record<string, number> = {
   DUPLICATE:    409,
   BAD_REQUEST:  400,
   INVALID:      400,
+  UNAVAILABLE:  503,
   BAD_RANGE:    400,
   UNAUTHORIZED: 401,
 };

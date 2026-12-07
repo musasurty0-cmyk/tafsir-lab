@@ -17818,3 +17818,7 @@ body {
   .lit-progress-grid { grid-template-columns: 1fr; }
   .lit-progress-levels li { grid-template-columns: 92px minmax(0, 1fr) auto; }
 }
+
+/* ── Ḥiṣn al-Muslim occasions, read from hisnmuslim.com (7 Dec 2026) ── */
+.lit-occasion-en { flex: 1; font-size: 13.5px; font-weight: 500; color: var(--ink-3); }
+.lit-occasion[data-done="true"] .lit-occasion-en { color: var(--accent-ink); }

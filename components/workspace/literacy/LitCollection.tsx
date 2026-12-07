@@ -29,6 +29,8 @@ interface Props {
   name: string;
   /** A chapter of a hadith book: rows are named by their opening words, not the (shared) chapter title. */
   book?: boolean;
+  /** Name every row by its opening words (an occasion of Ḥiṣn al-Muslim). */
+  openings?: boolean;
   title: string;
   subject: LitSubject;
   rows: Row[];
@@ -36,7 +38,7 @@ interface Props {
 
 const AIM_LABEL: Record<string, string> = { familiar: "Familiar", recall: "Recall", memorised: "Memorise", understood: "Understand" };
 
-export default function LitCollection({ workspaceId, name: _name, book = false, title, subject, rows: initial }: Props) {
+export default function LitCollection({ workspaceId, name: _name, book = false, openings = false, title, subject, rows: initial }: Props) {
   const router = useRouter();
   const [rows, setRows] = useState(initial);
   const [aim, setAim] = useState<string>("memorised");
@@ -91,8 +93,8 @@ export default function LitCollection({ workspaceId, name: _name, book = false, 
     return (
       <div className="lit-place-pass">
         <p className="lit-k">{title} · {placing + 1} of {rows.length}</p>
-        <h1 className={book && r.title === title ? "lit-ask lit-ask-ar" : "lit-ask"} lang={book && r.title === title ? "ar" : undefined} dir={book && r.title === title ? "rtl" : undefined}>
-          {book && r.title === title ? `${r.n}` : r.title}
+        <h1 className={book && (openings || r.title === title) ? "lit-ask lit-ask-ar" : "lit-ask"} lang={book && (openings || r.title === title) ? "ar" : undefined} dir={book && (openings || r.title === title) ? "rtl" : undefined}>
+          {book && (openings || r.title === title) ? `${r.n}` : r.title}
         </h1>
         <p className="lit-ar" lang="ar" dir="rtl">{opening(r.arabic, 24)}</p>
         <div className="lit-place-opts">
@@ -142,7 +144,7 @@ export default function LitCollection({ workspaceId, name: _name, book = false, 
             <li key={r.ref} className="lit-text" data-open={isOpen ? "true" : undefined}>
               <button type="button" className="lit-text-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.ref)}>
                 <span className="lit-text-n">{r.n}</span>
-                {book && r.title === title
+                {book && (openings || r.title === title)
                   ? <span className="lit-text-t lit-text-ar" lang="ar" dir="rtl">{opening(r.arabic, 8)}</span>
                   : <span className="lit-text-t">{r.title}</span>}
                 <span className="lit-text-level" data-level={r.level ?? "none"}>

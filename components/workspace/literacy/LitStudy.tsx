@@ -164,10 +164,10 @@ export default function LitStudy({ workspaceId, week, project, habits, resources
           <p className="lit-tile-t">an-Nawawī’s Forty and Riyāḍ al-Ṣāliḥīn</p>
           <p className="lit-tile-m">The Forty to memorise, Riyāḍ to read through, with al-Adab al-Mufrad and Bulūgh al-Marām.</p>
         </Link>
-        <Link href={`/workspaces/${workspaceId}/literacy/study/adhkar`} className="lit-tile">
+        <Link href={`/workspaces/${workspaceId}/literacy/study/hisn`} className="lit-tile">
           <p className="lit-k">Duʿāʾ</p>
-          <p className="lit-tile-t">Morning and evening adhkār</p>
-          <p className="lit-tile-m">From Ḥiṣn al-Muslim, to understand and know by heart.</p>
+          <p className="lit-tile-t">Ḥiṣn al-Muslim</p>
+          <p className="lit-tile-m">The duʿāʾ for every occasion, the morning and evening adhkār among them.</p>
         </Link>
       </div>
 

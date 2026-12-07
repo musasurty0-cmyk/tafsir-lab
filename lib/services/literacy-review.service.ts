@@ -19,8 +19,9 @@ import {
 } from "@/lib/literacy/levels";
 import { PLACEMENTS, startBox, startDue, type Placement } from "@/lib/literacy/placement";
 import { buildQueue, dueCount, timeLeft, SECONDS, REDISCOVER_PER_SESSION, type QueueCard } from "@/lib/literacy/budget";
-import { COLLECTIONS, collectionTexts, chapterTexts, textFor, collectionOf, type Collection, type Text } from "@/lib/literacy/content";
+import { COLLECTIONS, collectionTexts, chapterTexts, textFor, textForAsync, primeRefs, hisnTextsFor, collectionOf, type Collection, type Text } from "@/lib/literacy/content";
 import type { BookId } from "@/lib/literacy/books";
+import { hisnIndex, HISN_ADHKAR_CHAPTER } from "@/lib/literacy/hisn";
 import { ordered, previous, yearLabel, PERIODS, type OwnEvent } from "@/lib/literacy/seerah";
 import { cardEntry } from "@/lib/services/literacy-quran.service";
 import { heldFor, practiseCardIds, topicName, CREDIT_KIND } from "@/lib/services/literacy-topics.service";
@@ -78,6 +79,26 @@ export interface CollectionRow {
 
 export async function collection(workspaceId: string, userId: string, name: Collection): Promise<CollectionRow[]> {
   return rowsFor(workspaceId, userId, collectionTexts(name), COLLECTIONS[name].subject);
+}
+
+/** The occasions of Ḥiṣn al-Muslim, with how many of each the reader has in review. */
+export async function hisnOccasions(workspaceId: string, userId: string) {
+  await gate(workspaceId, userId);
+  const list = await hisnIndex();
+  const items = await db.litItem.findMany({ where: { workspaceId, type: "dua", ref: { startsWith: "hisn:" } }, select: { id: true, ref: true } });
+  const aimed = await db.litUserItem.findMany({ where: { userId, itemId: { in: items.map((i) => i.id) }, intent: { not: null } }, select: { itemId: true } });
+  const aimedIds = new Set(aimed.map((a) => a.itemId));
+  const per = new Map<number, number>();
+  for (const it of items) if (aimedIds.has(it.id)) { const c = Number(it.ref.split(":")[1]); per.set(c, (per.get(c) ?? 0) + 1); }
+  return list.map((c) => ({ ...c, aimed: per.get(c.id) ?? 0, morningEvening: c.id === HISN_ADHKAR_CHAPTER }));
+}
+
+/** One occasion of Ḥiṣn al-Muslim, as a collection (read from hisnmuslim.com, never stored). */
+export async function hisnCollection(workspaceId: string, userId: string, chapter: number): Promise<CollectionRow[]> {
+  await gate(workspaceId, userId);
+  const texts = await hisnTextsFor(chapter);
+  if (!texts.length) throw new LiteracyError("That occasion isn't in Ḥiṣn al-Muslim.", "NOT_FOUND");
+  return rowsFor(workspaceId, userId, texts, "dua");
 }
 
 /** One chapter (bāb) of a hadith book, as a collection: the same aims, placement and levels. */
@@ -147,7 +168,7 @@ async function ensureItem(workspaceId: string, userId: string, t: Text) {
 export async function setIntent(workspaceId: string, userId: string, input: unknown) {
   await gate(workspaceId, userId);
   const b = (input ?? {}) as { ref?: unknown; intent?: unknown; placement?: unknown; spread?: unknown };
-  const t = typeof b.ref === "string" ? textFor(b.ref) : null;
+  const t = typeof b.ref === "string" ? await textForAsync(b.ref) : null;
   if (!t) throw new LiteracyError("That isn't in a collection here.", "NOT_FOUND");
   const intent = b.intent === null ? null : String(b.intent ?? "");
   if (intent !== null && !INTENTS[t.subject].includes(intent)) throw new LiteracyError("Choose how well you want to know it.", "INVALID");
@@ -192,7 +213,7 @@ export async function setIntent(workspaceId: string, userId: string, input: unkn
 export async function saveMeaning(workspaceId: string, userId: string, input: unknown) {
   await gate(workspaceId, userId);
   const b = (input ?? {}) as { ref?: unknown; meaning?: unknown; topic?: unknown; resetCards?: unknown };
-  const t = typeof b.ref === "string" ? textFor(b.ref) : null;
+  const t = typeof b.ref === "string" ? await textForAsync(b.ref) : null;
   if (!t) throw new LiteracyError("That isn't in a collection here.", "NOT_FOUND");
   if (b.meaning !== undefined && (typeof b.meaning !== "string" || b.meaning.length > 4000)) throw new LiteracyError("Keep the meaning under 4,000 characters.", "INVALID");
   if (b.topic !== undefined && (typeof b.topic !== "string" || b.topic.length > 200)) throw new LiteracyError("Keep the topic short.", "INVALID");
@@ -273,6 +294,7 @@ export async function reviewQueue(workspaceId: string, userId: string, opts: { m
     ? q.sort((a, b) => (a.kind === "topic_all" ? 1 : 0) - (b.kind === "topic_all" ? 1 : 0))
     : buildQueue(q, now, { minutes: opts.minutes ?? plan.reviewMinutes, maxNew: MAX_NEW });
   const byId = new Map(all.map((a) => [a.card.id, a]));
+  await primeRefs(picked.map((p) => byId.get(p.id)?.item.ref ?? ""));
   /* Seerah cards need the timeline (what came before) and people their names. */
   const needsTimeline = picked.some((p) => byId.get(p.id)?.subject === "seerah");
   const timeline = needsTimeline ? await timelineOrder(workspaceId) : null;

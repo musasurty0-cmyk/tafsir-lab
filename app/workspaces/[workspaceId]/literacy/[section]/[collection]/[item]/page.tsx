@@ -43,6 +43,25 @@ export default async function LiteracySurahPage({ params, searchParams }: {
     );
   }
 
+  /* An occasion of Ḥiṣn al-Muslim, read from hisnmuslim.com. */
+  if (collection === "hisn") {
+    const ch = Number(item);
+    const [d, rows, occasions] = await Promise.all([
+      shellData(workspaceId, userId),
+      Review.hisnCollection(workspaceId, userId, ch).catch((e: Error) => e),
+      Review.hisnOccasions(workspaceId, userId).catch(() => []),
+    ]);
+    if (rows instanceof Error && (rows as { code?: string }).code === "NOT_FOUND") notFound();
+    const o = occasions.find((x) => x.id === ch);
+    return (
+      <LitShell workspaceId={workspaceId} name={gate.workspace.name} section="study" subject="dua" resources={d.captureResources} inbox={d.inbox}>
+        {rows instanceof Error
+          ? <div className="lit-collection"><h1 className="lit-h1">Ḥiṣn al-Muslim.</h1><p className="lit-error" role="alert">{rows.message}</p></div>
+          : <LitCollection workspaceId={workspaceId} name={`hisn:${ch}`} book openings title={o?.titleAr ?? ""} subject="dua" rows={rows} />}
+      </LitShell>
+    );
+  }
+
   /* A hadith book: /read (reading mode) or /c-<part.chapter> (a chapter as a collection). */
   if (isBookId(collection)) {
     const d = await shellData(workspaceId, userId);

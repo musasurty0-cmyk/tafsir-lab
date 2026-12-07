@@ -24,9 +24,10 @@ import * as Books from "@/lib/services/literacy-books.service";
 import { isBookId } from "@/lib/literacy/books";
 import LitHadithBooks from "@/components/workspace/literacy/LitHadithBooks";
 import LitBook from "@/components/workspace/literacy/LitBook";
+import LitHisnIndex from "@/components/workspace/literacy/LitHisnIndex";
 import { shellData } from "@/components/workspace/literacy/server";
 
-const ROUTES: Record<string, string[]> = { study: ["nawawi", "adhkar", "seerah", "quran", "hadith", "riyad", "adab", "bulugh"], knowledge: ["people", "themes", "narratives"] };
+const ROUTES: Record<string, string[]> = { study: ["nawawi", "adhkar", "seerah", "quran", "hadith", "riyad", "adab", "bulugh", "hisn"], knowledge: ["people", "themes", "narratives"] };
 
 /** Where this copy of a book is short of the whole (data/hadith/LICENSE.md). */
 const PARTIAL: Record<string, string> = { adab: "this copy is incomplete", bulugh: "this copy is incomplete" };
@@ -41,7 +42,11 @@ export default async function LiteracySubPage({ params }: { params: Promise<{ wo
 
   let body: React.ReactNode;
   let subject = d.subject;
-  if (collection === "hadith") {
+  if (collection === "hisn") {
+    const res = await Review.hisnOccasions(workspaceId, userId).then((o) => ({ o, e: undefined as string | undefined })).catch((e: Error) => ({ o: [], e: e.message }));
+    body = <LitHisnIndex workspaceId={workspaceId} occasions={res.o} error={res.e} />;
+    subject = "dua";
+  } else if (collection === "hadith") {
     const [books, nawawi] = await Promise.all([
       Promise.all((["riyad", "adab", "bulugh"] as const).map((b) => Books.bookIndex(workspaceId, userId, b))),
       Review.collection(workspaceId, userId, "nawawi"),
