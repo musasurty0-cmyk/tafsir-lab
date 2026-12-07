@@ -17725,3 +17725,42 @@ body {
   /* Above the floating Capture button (bottom 84px), never under it. */
   .lit-save-bar { bottom: calc(144px + env(safe-area-inset-bottom)); }
 }
+
+/* ── Literacy slice 5: the hadith books, reading mode (7 Dec 2026) ── */
+.lit-ar-title { font-family: "TL Uthmanic Hafs", var(--font-arabic); font-weight: 400; text-align: right; }
+.lit-h1.lit-ar-title { font-size: clamp(28px, 3.6vw, 38px); line-height: 1.6; }
+.lit-h2.lit-ar-title { justify-content: flex-start; font-size: 22px; }
+.lit-ask-ar { font-family: "TL Uthmanic Hafs", var(--font-arabic); font-weight: 400; }
+.lit-text-ar { font-family: "TL Uthmanic Hafs", var(--font-arabic); font-weight: 400; font-size: 17px; text-align: right; }
+.lit-sanad {
+  margin: 0; font-family: "TL Uthmanic Hafs", var(--font-arabic); font-size: 19px; line-height: 1.9;
+  color: var(--ink-3); text-align: right;
+}
+.lit-reader { max-width: 760px; }
+.lit-reader-count { color: var(--ink-3); font-weight: 500; }
+.lit-reader-where { margin: 10px 0 0; font-family: "TL Arabic Notes", var(--font-arabic); font-size: 17px; color: var(--ink-2); text-align: right; }
+.lit-hadith { margin-top: 18px; padding: 24px 26px; border-radius: 22px; background: var(--panel); display: grid; gap: 12px; }
+.lit-matn { margin: 0; font-size: 29px; line-height: 2.05; }
+.lit-reader-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+.lit-reader-pos { margin: 0; font-variant-numeric: tabular-nums; }
+.lit-study-panel { margin-top: 18px; padding: 18px; border-radius: 18px; background: color-mix(in oklab, var(--accent) 7%, var(--panel)); display: grid; gap: 14px; }
+.lit-study-panel .lit-input { background: var(--bg-elev); }
+.lit-keys { margin-top: 26px; }
+.lit-chapters { gap: 4px; }
+.lit-chapter {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-direction: row-reverse;
+  padding: 12px 16px; border-radius: 12px; background: var(--panel); color: var(--ink); text-decoration: none;
+  transition: background var(--dur-hover) ease;
+}
+.lit-chapter:hover { background: var(--panel-2); }
+.lit-chapter[data-done="true"] { background: color-mix(in oklab, var(--accent) 8%, var(--panel)); }
+.lit-chapter-t { font-family: "TL Arabic Notes", var(--font-arabic); font-size: 17px; line-height: 1.7; text-align: right; }
+.lit-chapter-m { flex: none; font-size: 13px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.lit-provenance { margin-top: 36px; max-width: 720px; line-height: 1.6; }
+
+@media (max-width: 720px) {
+  .lit-hadith { padding: 18px; }
+  .lit-matn { font-size: 25px; }
+  .lit-sanad { font-size: 17px; }
+  .lit-keys { display: none; }
+}

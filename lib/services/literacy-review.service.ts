@@ -19,7 +19,8 @@ import {
 } from "@/lib/literacy/levels";
 import { PLACEMENTS, startBox, startDue, type Placement } from "@/lib/literacy/placement";
 import { buildQueue, dueCount, type QueueCard } from "@/lib/literacy/budget";
-import { COLLECTIONS, collectionTexts, textFor, collectionOf, type Collection, type Text } from "@/lib/literacy/content";
+import { COLLECTIONS, collectionTexts, chapterTexts, textFor, collectionOf, type Collection, type Text } from "@/lib/literacy/content";
+import type { BookId } from "@/lib/literacy/books";
 import { ordered, previous, yearLabel, PERIODS, type OwnEvent } from "@/lib/literacy/seerah";
 import { cardEntry } from "@/lib/services/literacy-quran.service";
 
@@ -68,16 +69,25 @@ async function practisedDays(userId: string, tz: string): Promise<{ morning: num
 
 export interface CollectionRow {
   ref: string; n: number; title: string; arabic: string; english: string | null; source: string; link: string | null;
-  when?: string; count?: number;
+  when?: string; count?: number; sanad?: string; grade?: string;
   intent: string | null; placement: Placement | null; level: string | null; established: boolean;
   meaning: string; due: boolean;
 }
 
 export async function collection(workspaceId: string, userId: string, name: Collection): Promise<CollectionRow[]> {
+  return rowsFor(workspaceId, userId, collectionTexts(name), COLLECTIONS[name].subject);
+}
+
+/** One chapter (bāb) of a hadith book, as a collection: the same aims, placement and levels. */
+export async function bookChapter(workspaceId: string, userId: string, book: BookId, key: string): Promise<CollectionRow[]> {
+  const texts = chapterTexts(book, key);
+  if (!texts.length) throw new LiteracyError("That chapter isn't in the book.", "NOT_FOUND");
+  return rowsFor(workspaceId, userId, texts, "hadith");
+}
+
+async function rowsFor(workspaceId: string, userId: string, texts: Text[], subject: LitSubject): Promise<CollectionRow[]> {
   await gate(workspaceId, userId);
   const { timezone } = await timezoneOf(workspaceId);
-  const texts = collectionTexts(name);
-  const subject = COLLECTIONS[name].subject;
   const items = await db.litItem.findMany({
     where: { workspaceId, type: ITEM_TYPE[subject], ref: { in: texts.map((t) => t.ref) } },
     select: { id: true, ref: true, fields: true },
@@ -103,10 +113,10 @@ export async function collection(workspaceId: string, userId: string, name: Coll
     const states = mine.map((c) => ({ kind: c.kind as CardKind, state: stateOf(rev.get(c.id)) }));
     const pd = t.when === "morning" ? practised?.morning : t.when === "evening" ? practised?.evening : practised?.either;
     const level = demonstratedLevel(subject, states, { encountered: !!u, practisedDays: pd ?? 0 });
-    const f = (item?.fields ?? {}) as { meaning?: string };
+    const f = (item?.fields ?? {}) as { meaning?: string; topic?: string };
     return {
-      ref: t.ref, n: t.n, title: t.title, arabic: t.arabic, english: t.english, source: t.source, link: t.link,
-      when: t.when, count: t.count,
+      ref: t.ref, n: t.n, title: f.topic || t.title, arabic: t.arabic, english: t.english, source: t.source, link: t.link,
+      when: t.when, count: t.count, sanad: t.sanad, grade: t.grade,
       intent, placement: (u?.placement as Placement | null) ?? null,
       level, established: levelEstablished(subject, level, states),
       meaning: f.meaning ?? "",
@@ -179,12 +189,17 @@ export async function setIntent(workspaceId: string, userId: string, input: unkn
  */
 export async function saveMeaning(workspaceId: string, userId: string, input: unknown) {
   await gate(workspaceId, userId);
-  const b = (input ?? {}) as { ref?: unknown; meaning?: unknown; resetCards?: unknown };
+  const b = (input ?? {}) as { ref?: unknown; meaning?: unknown; topic?: unknown; resetCards?: unknown };
   const t = typeof b.ref === "string" ? textFor(b.ref) : null;
   if (!t) throw new LiteracyError("That isn't in a collection here.", "NOT_FOUND");
-  if (typeof b.meaning !== "string" || b.meaning.length > 4000) throw new LiteracyError("Keep the meaning under 4,000 characters.", "INVALID");
+  if (b.meaning !== undefined && (typeof b.meaning !== "string" || b.meaning.length > 4000)) throw new LiteracyError("Keep the meaning under 4,000 characters.", "INVALID");
+  if (b.topic !== undefined && (typeof b.topic !== "string" || b.topic.length > 200)) throw new LiteracyError("Keep the topic short.", "INVALID");
   const item = await ensureItem(workspaceId, userId, t);
-  const fields = { ...((item.fields ?? {}) as Record<string, unknown>), meaning: b.meaning.trim() };
+  const fields = {
+    ...((item.fields ?? {}) as Record<string, unknown>),
+    ...(typeof b.meaning === "string" ? { meaning: b.meaning.trim() } : {}),
+    ...(typeof b.topic === "string" ? { topic: b.topic.trim() } : {}),
+  };
   await db.litItem.update({ where: { id: item.id }, data: { fields } });
   await db.litEvent.create({
     data: { userId, workspaceId, itemId: item.id, type: "NOTE_UPDATED", idemKey: `note:${userId}:${item.id}:${Date.now()}`, data: { field: "meaning", reset: b.resetCards === true } },
@@ -287,8 +302,10 @@ export async function reviewQueue(workspaceId: string, userId: string, opts: { m
       });
       continue;
     }
-    const text = textFor(a.item.ref);
-    if (!text) continue;
+    const found = textFor(a.item.ref);
+    if (!found) continue;
+    /* A book hadith is asked about by the topic the reader gave it, or its chapter. */
+    const text = s("topic") ? { ...found, title: s("topic") } : found;
     cards.push({
       cardId: p.id, kind: p.kind, subject: a.subject, box: p.box, isNew: p.box === 0,
       text, meaning: s("meaning"),

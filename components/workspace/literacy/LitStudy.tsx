@@ -159,10 +159,10 @@ export default function LitStudy({ workspaceId, week, project, habits, resources
           <p className="lit-tile-t">Sūrah overviews</p>
           <p className="lit-tile-m">Each sūrah’s purpose, themes, shape and key āyāt, in Mushaf order.</p>
         </Link>
-        <Link href={`/workspaces/${workspaceId}/literacy/study/nawawi`} className="lit-tile">
+        <Link href={`/workspaces/${workspaceId}/literacy/study/hadith`} className="lit-tile">
           <p className="lit-k">Hadith</p>
-          <p className="lit-tile-t">an-Nawawī’s Forty</p>
-          <p className="lit-tile-m">The forty-two, placed and learnt one at a time.</p>
+          <p className="lit-tile-t">an-Nawawī’s Forty and Riyāḍ al-Ṣāliḥīn</p>
+          <p className="lit-tile-m">The Forty to memorise, Riyāḍ to read through, with al-Adab al-Mufrad and Bulūgh al-Marām.</p>
         </Link>
         <Link href={`/workspaces/${workspaceId}/literacy/study/adhkar`} className="lit-tile">
           <p className="lit-k">Duʿāʾ</p>

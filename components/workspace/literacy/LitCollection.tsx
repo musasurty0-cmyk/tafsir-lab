@@ -19,13 +19,15 @@ import { opening } from "@/lib/literacy/words";
 
 export interface Row {
   ref: string; n: number; title: string; arabic: string; english: string | null; source: string; link: string | null;
-  when?: string; count?: number;
+  when?: string; count?: number; sanad?: string; grade?: string;
   intent: string | null; placement: Placement | null; level: string | null; established: boolean; meaning: string; due: boolean;
 }
 
 interface Props {
   workspaceId: string;
-  name: "nawawi" | "adhkar";
+  name: string;
+  /** A chapter of a hadith book: rows are named by their opening words, not the (shared) chapter title. */
+  book?: boolean;
   title: string;
   subject: LitSubject;
   rows: Row[];
@@ -33,7 +35,7 @@ interface Props {
 
 const AIM_LABEL: Record<string, string> = { familiar: "Familiar", recall: "Recall", memorised: "Memorise", understood: "Understand" };
 
-export default function LitCollection({ workspaceId, name, title, subject, rows: initial }: Props) {
+export default function LitCollection({ workspaceId, name: _name, book = false, title, subject, rows: initial }: Props) {
   const router = useRouter();
   const [rows, setRows] = useState(initial);
   const [aim, setAim] = useState<string>("memorised");
@@ -88,7 +90,9 @@ export default function LitCollection({ workspaceId, name, title, subject, rows:
     return (
       <div className="lit-place-pass">
         <p className="lit-k">{title} · {placing + 1} of {rows.length}</p>
-        <h1 className="lit-ask">{r.title}</h1>
+        <h1 className={book && r.title === title ? "lit-ask lit-ask-ar" : "lit-ask"} lang={book && r.title === title ? "ar" : undefined} dir={book && r.title === title ? "rtl" : undefined}>
+          {book && r.title === title ? `${r.n}` : r.title}
+        </h1>
         <p className="lit-ar" lang="ar" dir="rtl">{opening(r.arabic, 24)}</p>
         <div className="lit-place-opts">
           {PLACEMENTS.map((p) => (
@@ -108,7 +112,7 @@ export default function LitCollection({ workspaceId, name, title, subject, rows:
 
   return (
     <div className="lit-collection">
-      <h1 className="lit-h1">{title}.</h1>
+      <h1 className={book ? "lit-h1 lit-ar-title" : "lit-h1"} lang={book ? "ar" : undefined} dir={book ? "rtl" : undefined}>{book ? title : `${title}.`}</h1>
       <p className="lit-lede">
         {counts.aimed ? `${counts.aimed} of ${rows.length} in your review` : `${rows.length} ${subject === "dua" ? "adhkār" : "hadith"}`}
         {counts.memorised ? ` · ${counts.memorised} memorised` : ""}
@@ -137,7 +141,9 @@ export default function LitCollection({ workspaceId, name, title, subject, rows:
             <li key={r.ref} className="lit-text" data-open={isOpen ? "true" : undefined}>
               <button type="button" className="lit-text-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.ref)}>
                 <span className="lit-text-n">{r.n}</span>
-                <span className="lit-text-t">{r.title}</span>
+                {book && r.title === title
+                  ? <span className="lit-text-t lit-text-ar" lang="ar" dir="rtl">{opening(r.arabic, 8)}</span>
+                  : <span className="lit-text-t">{r.title}</span>}
                 <span className="lit-text-level" data-level={r.level ?? "none"}>
                   {r.level ? LEVEL_LABEL[r.level] : r.intent ? "Not yet" : ""}
                   {r.due && <i className="lit-dot" aria-label="due" />}
@@ -146,6 +152,7 @@ export default function LitCollection({ workspaceId, name, title, subject, rows:
               </button>
               {isOpen && (
                 <div className="lit-text-body">
+                  {r.sanad && <p className="lit-sanad" lang="ar" dir="rtl">{r.sanad}</p>}
                   <p className="lit-ar" lang="ar" dir="rtl">{r.arabic}</p>
                   {r.english && (
                     <details className="lit-tr">

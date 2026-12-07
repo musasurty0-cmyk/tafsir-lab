@@ -11,6 +11,7 @@
 import { HADITHS, getHadith, COLLECTION_ENGLISH } from "@/lib/hadith";
 import { ADHKAR } from "@/lib/adhkar";
 import type { LitSubject } from "./levels";
+import { isBookId, locate, chapterByKey, gradeLine, type BookId } from "./books";
 
 export type Collection = "nawawi" | "adhkar";
 
@@ -32,6 +33,36 @@ export interface Text {
   when?: "morning" | "evening" | "both";
   /** How many times it is said, for adhkār. */
   count?: number;
+  /** For the hadith books: the chain of narrators, shown smaller above the words. */
+  sanad?: string;
+  /** For the hadith books: the chapter (bāb) it sits in, in Arabic. */
+  chapter?: string;
+  /** For the hadith books: the grading and who gave it, as the edition records it. */
+  grade?: string;
+}
+
+export const BOOK_TITLES: Record<BookId, string> = {
+  riyad: "Riyāḍ al-Ṣāliḥīn", adab: "al-Adab al-Mufrad", bulugh: "Bulūgh al-Marām",
+};
+
+/** A hadith from one of the books. Its "title" is the chapter, until the reader names its topic. */
+function bookText(book: BookId, id: number): Text | null {
+  const at = locate(book, id);
+  if (!at) return null;
+  const h = at.hadith;
+  return {
+    ref: `${book}:${id}`, subject: "hadith", n: h.n,
+    title: at.chapter.ar, arabic: h.matn || h.sanad, english: null,
+    source: `${BOOK_TITLES[book]}, ${h.n}`, link: h.url || null,
+    sanad: h.sanad, chapter: at.chapter.ar, grade: gradeLine(h.grades),
+  };
+}
+
+/** The texts of one chapter of a book, in order. */
+export function chapterTexts(book: BookId, key: string): Text[] {
+  const c = chapterByKey(book, key);
+  if (!c) return [];
+  return c.chapter.hadith.map((h) => bookText(book, h.id)!).filter(Boolean);
 }
 
 export const COLLECTIONS: Record<Collection, { title: string; subject: LitSubject; size: number }> = {
@@ -72,6 +103,7 @@ export function collectionTexts(c: Collection): Text[] {
 
 export function textFor(ref: string): Text | null {
   const [col, key] = ref.split(":");
+  if (isBookId(col)) return bookText(col, Number(key));
   if (col === "nawawi") return nawawi(Number(key));
   if (col === "adhkar") { const i = ADHKAR.findIndex((d) => d.id === key); return i < 0 ? null : adhkar(i); }
   return null;

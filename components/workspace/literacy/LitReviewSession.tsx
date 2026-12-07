@@ -35,8 +35,11 @@ const WORDING = new Set<CardKind>(["complete", "recite_topic", "recite_number", 
 const newKey = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
+const COLLECTION_NAME: Record<string, string> = {
+  nawawi: "an-Nawawī’s Forty", riyad: "Riyāḍ al-Ṣāliḥīn", adab: "al-Adab al-Mufrad", bulugh: "Bulūgh al-Marām", adhkar: "the adhkār",
+};
 function collectionName(ref: string) {
-  return ref.startsWith("nawawi:") ? "an-Nawawī’s Forty" : "the adhkār";
+  return COLLECTION_NAME[ref.split(":")[0]] ?? "the collection";
 }
 
 /** The two-minute drill's clock: counts down, then says time is up. Explaining is done aloud, so nothing is recorded. */

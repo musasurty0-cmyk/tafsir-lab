@@ -20,9 +20,16 @@ import LitQuranList from "@/components/workspace/literacy/LitQuranList";
 import LitThemes from "@/components/workspace/literacy/LitThemes";
 import LitNarratives from "@/components/workspace/literacy/LitNarratives";
 import * as Quran from "@/lib/services/literacy-quran.service";
+import * as Books from "@/lib/services/literacy-books.service";
+import { isBookId } from "@/lib/literacy/books";
+import LitHadithBooks from "@/components/workspace/literacy/LitHadithBooks";
+import LitBook from "@/components/workspace/literacy/LitBook";
 import { shellData } from "@/components/workspace/literacy/server";
 
-const ROUTES: Record<string, string[]> = { study: ["nawawi", "adhkar", "seerah", "quran"], knowledge: ["people", "themes", "narratives"] };
+const ROUTES: Record<string, string[]> = { study: ["nawawi", "adhkar", "seerah", "quran", "hadith", "riyad", "adab", "bulugh"], knowledge: ["people", "themes", "narratives"] };
+
+/** Where this copy of a book is short of the whole (data/hadith/LICENSE.md). */
+const PARTIAL: Record<string, string> = { adab: "this copy is incomplete", bulugh: "this copy is incomplete" };
 
 export default async function LiteracySubPage({ params }: { params: Promise<{ workspaceId: string; section: string; collection: string }> }) {
   const { workspaceId, section, collection } = await params;
@@ -34,7 +41,18 @@ export default async function LiteracySubPage({ params }: { params: Promise<{ wo
 
   let body: React.ReactNode;
   let subject = d.subject;
-  if (collection === "quran") {
+  if (collection === "hadith") {
+    const [books, nawawi] = await Promise.all([
+      Promise.all((["riyad", "adab", "bulugh"] as const).map((b) => Books.bookIndex(workspaceId, userId, b))),
+      Review.collection(workspaceId, userId, "nawawi"),
+    ]);
+    body = <LitHadithBooks workspaceId={workspaceId} nawawi={{ aimed: nawawi.filter((r) => r.intent).length, total: nawawi.length }}
+      books={books.map((b) => ({ id: b.id, title: b.title, titleAr: b.titleAr, total: b.total, read: b.read, saved: b.saved, partial: PARTIAL[b.id] }))} />;
+    subject = "hadith";
+  } else if (isBookId(collection)) {
+    body = <LitBook workspaceId={workspaceId} b={await Books.bookIndex(workspaceId, userId, collection)} />;
+    subject = "hadith";
+  } else if (collection === "quran") {
     const q = await Quran.surahList(workspaceId, userId);
     body = <LitQuranList workspaceId={workspaceId} rows={q.rows} next={q.next} done={q.done} />;
     subject = "quran";
