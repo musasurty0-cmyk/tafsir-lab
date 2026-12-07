@@ -93,6 +93,7 @@ export default async function WorkspaceHomePage({
           workspaceId={workspaceId} greeting={d.greeting} week={d.week} startDate={d.plan.startDate}
           project={d.block?.project || null} hasPlan={d.plan.blocks.length > 0} current={d.current}
           minutes={d.minutes} weeklyMinutes={d.plan.weeklyMinutes} adhkar={d.adhkar} canEdit={d.canEdit}
+          reviewDue={d.reviewDue} adhkarDay={d.adhkarDay}
         />
       </LitShell>
     );

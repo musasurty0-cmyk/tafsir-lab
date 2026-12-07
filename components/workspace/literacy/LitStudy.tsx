@@ -6,6 +6,7 @@
  * lecture done" and one more from capturing what it said.
  */
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ExternalLink, Plus } from "lucide-react";
@@ -143,6 +144,22 @@ export default function LitStudy({ workspaceId, week, project, habits, resources
         {week ? `Week ${week}` : "Your current project appears here once your plan has weeks."}
         {habits ? ` · alongside ${habits}` : ""}
       </p>
+
+      <div className="lit-section-head">
+        <h2 className="lit-h2">Collections</h2>
+      </div>
+      <div className="lit-tiles">
+        <Link href={`/workspaces/${workspaceId}/literacy/study/nawawi`} className="lit-tile">
+          <p className="lit-k">Hadith</p>
+          <p className="lit-tile-t">an-Nawawī’s Forty</p>
+          <p className="lit-tile-m">The forty-two, placed and learnt one at a time.</p>
+        </Link>
+        <Link href={`/workspaces/${workspaceId}/literacy/study/adhkar`} className="lit-tile">
+          <p className="lit-k">Duʿāʾ</p>
+          <p className="lit-tile-t">Morning and evening adhkār</p>
+          <p className="lit-tile-m">From Ḥiṣn al-Muslim, to understand and know by heart.</p>
+        </Link>
+      </div>
 
       <div className="lit-section-head">
         <h2 className="lit-h2">Resources</h2>

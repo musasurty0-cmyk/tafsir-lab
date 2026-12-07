@@ -1,0 +1,83 @@
+/**
+ * The texts the literacy workspace teaches, by stable reference.
+ *
+ *   nawawi:<n>     an-Nawawī's Forty (data/nawawi-40.json, via lib/hadith)
+ *   adhkar:<id>    the morning and evening adhkār of Ḥiṣn al-Muslim (lib/adhkar)
+ *
+ * The texts come only from those vendored sources, never from a model. The
+ * reader's own words (their meaning) live on their LitItem, separately.
+ */
+
+import { HADITHS, getHadith, COLLECTION_ENGLISH } from "@/lib/hadith";
+import { ADHKAR } from "@/lib/adhkar";
+import type { LitSubject } from "./levels";
+
+export type Collection = "nawawi" | "adhkar";
+
+export interface Text {
+  ref: string;
+  subject: LitSubject;
+  /** Position in its collection, for ordering and "Recite Nawawī 12". */
+  n: number;
+  /** A short English label: the app's own navigation title, not a translation. */
+  title: string;
+  arabic: string;
+  /** A translation from the named source, when the source has one. */
+  english: string | null;
+  /** Where the text comes from, as a line under it. */
+  source: string;
+  /** The same text on a reference site, to read more. */
+  link: string | null;
+  /** Morning, evening or both, for adhkār. */
+  when?: "morning" | "evening" | "both";
+  /** How many times it is said, for adhkār. */
+  count?: number;
+}
+
+export const COLLECTIONS: Record<Collection, { title: string; subject: LitSubject; size: number }> = {
+  nawawi: { title: "an-Nawawī’s Forty", subject: "hadith", size: HADITHS.length },
+  adhkar: { title: "Morning and evening adhkār", subject: "dua", size: ADHKAR.length },
+};
+
+function nawawi(n: number): Text | null {
+  const h = getHadith(n);
+  if (!h) return null;
+  return {
+    ref: `nawawi:${n}`, subject: "hadith", n, title: h.title,
+    arabic: h.arabic, english: h.english,
+    source: `${COLLECTION_ENGLISH}, ${n}`,
+    link: `https://sunnah.com/nawawi40:${n}`,
+  };
+}
+
+function adhkar(i: number): Text | null {
+  const d = ADHKAR[i];
+  if (!d) return null;
+  const firstEn = d.en.split(/(?<=[.!?])\s/)[0];
+  return {
+    ref: `adhkar:${d.id}`, subject: "dua", n: i + 1,
+    title: d.title ?? (firstEn.length > 70 ? firstEn.slice(0, 68).trimEnd() + "…" : firstEn),
+    arabic: d.parts.map((p) => p.ar).join(" "),
+    english: d.en,
+    source: `Ḥiṣn al-Muslim, the morning and evening adhkār · ${d.source}`,
+    link: null,
+    when: d.when, count: d.count,
+  };
+}
+
+export function collectionTexts(c: Collection): Text[] {
+  if (c === "nawawi") return HADITHS.map((_, i) => nawawi(i + 1)!).filter(Boolean);
+  return ADHKAR.map((_, i) => adhkar(i)!).filter(Boolean);
+}
+
+export function textFor(ref: string): Text | null {
+  const [col, key] = ref.split(":");
+  if (col === "nawawi") return nawawi(Number(key));
+  if (col === "adhkar") { const i = ADHKAR.findIndex((d) => d.id === key); return i < 0 ? null : adhkar(i); }
+  return null;
+}
+
+export function collectionOf(ref: string): Collection | null {
+  const col = ref.split(":")[0];
+  return col === "nawawi" || col === "adhkar" ? col : null;
+}

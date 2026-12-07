@@ -43,7 +43,7 @@ export const RESOURCE_KINDS = {
 } as const;
 export type ResourceKind = keyof typeof RESOURCE_KINDS;
 
-async function gate(workspaceId: string, userId: string) {
+export async function gate(workspaceId: string, userId: string) {
   const g = await getWorkspaceWithRole(workspaceId, userId);
   if (g.workspace.kind !== "literacy") throw new LiteracyError("This isn't an Islamic literacy workspace.", "NOT_FOUND");
   return g;
@@ -67,7 +67,7 @@ function str(v: unknown, what: string, max: number, required = false): string {
   return s;
 }
 
-function idem(v: unknown): string {
+export function idem(v: unknown): string {
   if (typeof v !== "string" || v.length < 8 || v.length > 100) throw new LiteracyError("A request key is needed.", "INVALID");
   return v;
 }

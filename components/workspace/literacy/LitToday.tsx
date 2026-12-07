@@ -8,7 +8,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowRight, Check, ExternalLink } from "lucide-react";
 import { askCapture, litHref } from "./LitShell";
 import Saw from "./Saw";
 import { useUnit, progressLabel, nextUnit, type LitResource } from "./useUnit";
@@ -26,6 +26,8 @@ interface Props {
   weeklyMinutes: number;
   adhkar: "morning" | "evening";
   canEdit: boolean;
+  reviewDue: number;
+  adhkarDay: { morning: boolean; evening: boolean };
 }
 
 function startsOn(d: string) {
@@ -41,6 +43,20 @@ export default function LitToday(p: Props) {
   });
 
   const pct = p.weeklyMinutes ? Math.min(1, p.minutes / p.weeklyMinutes) : 0;
+
+  /* Ticked once a day, morning or evening, in the plan's time zone. */
+  const [adhkarDay, setAdhkarDay] = useState(p.adhkarDay);
+  const [saying, setSaying] = useState(false);
+  const said = adhkarDay[p.adhkar];
+  async function tick() {
+    setSaying(true);
+    try {
+      const res = await fetch(`/api/workspaces/${p.workspaceId}/literacy/adhkar`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ time: p.adhkar, done: !said }),
+      });
+      if (res.ok) setAdhkarDay(await res.json());
+    } finally { setSaying(false); }
+  }
 
   return (
     <div className="lit-today">
@@ -90,16 +106,23 @@ export default function LitToday(p: Props) {
       )}
 
       <div className="lit-tiles">
-        <Link href={litHref(p.workspaceId, "review")} className="lit-tile">
+        <Link href={litHref(p.workspaceId, "review")} className="lit-tile" data-strong={p.reviewDue > 0 ? "true" : undefined}>
           <p className="lit-k">Review</p>
-          <p className="lit-tile-t">Nothing due</p>
-          <p className="lit-tile-m">What you save to learn will come back here.</p>
+          <p className="lit-tile-t">{p.reviewDue > 0 ? `${p.reviewDue} due` : "Nothing due"}</p>
+          <p className="lit-tile-m lit-go">
+            {p.reviewDue > 0 ? <>Start <ArrowRight size={14} aria-hidden /></> : "What you aim to learn comes back here."}
+          </p>
         </Link>
-        <Link href="/adhkar" className="lit-tile">
+        <div className="lit-tile lit-tile--adhkar">
           <p className="lit-k">Adhkār</p>
           <p className="lit-tile-t">{p.adhkar === "morning" ? "Morning adhkār" : "Evening adhkār"}</p>
-          <p className="lit-tile-m lit-go">Begin <ArrowRight size={14} aria-hidden /></p>
-        </Link>
+          <div className="lit-tile-row">
+            <Link href="/adhkar" className="lit-go">Begin <ArrowRight size={14} aria-hidden /></Link>
+            <button type="button" className="lit-tick" aria-pressed={said} disabled={saying} onClick={() => void tick()}>
+              <Check size={14} strokeWidth={2.6} aria-hidden /> {said ? "Said today" : "Mark as said"}
+            </button>
+          </div>
+        </div>
       </div>
 
       <section className="lit-week" aria-label="This week">

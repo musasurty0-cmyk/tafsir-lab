@@ -15,6 +15,7 @@ import LitShell from "@/components/workspace/literacy/LitShell";
 import LitStudy from "@/components/workspace/literacy/LitStudy";
 import LitKnowledge from "@/components/workspace/literacy/LitKnowledge";
 import LitPlanEditor from "@/components/workspace/literacy/LitPlanEditor";
+import LitReviewSession from "@/components/workspace/literacy/LitReviewSession";
 import { shellData } from "@/components/workspace/literacy/server";
 
 const SECTIONS = ["study", "knowledge", "review", "plan"] as const;
@@ -53,16 +54,7 @@ export default async function LiteracySectionPage({
       />
     );
   } else if (s === "review") {
-    body = (
-      <div className="lit-review">
-        <h1 className="lit-h1">Review.</h1>
-        <p className="lit-lede">Nothing to review yet.</p>
-        <p className="lit-empty">
-          What you choose to learn comes back here, a few minutes a day: hadith and duʿāʾs first, then the Seerah,
-          the Qurʾān and the people of the first generations.
-        </p>
-      </div>
-    );
+    body = <LitReviewSession workspaceId={workspaceId} />;
   } else {
     body = <LitPlanEditor workspaceId={workspaceId} plan={d.plan} week={d.week} canEdit={d.canEdit} />;
   }

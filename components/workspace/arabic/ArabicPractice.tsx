@@ -30,8 +30,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Volume2, Check, X, ArrowRight, BookOpen, RotateCcw, Delete, Keyboard } from "lucide-react";
 import Rail from "../Rail";
+import GradeBar, { GRADES } from "../review/GradeBar";
 import { makeOptions, checkTyped, type Drill, type DrillCard, type Option, type Typed } from "@/lib/arabic/drill";
-import { waitLabel, type Rating } from "@/lib/arabic/srs";
+import type { Rating } from "@/lib/arabic/srs";
 import { cardHeadword, lookup, type QuranHit } from "@/lib/arabic/quran-match";
 import { loadQuranIndex, loadAyah, arabicVoice, speak, type Ayah } from "@/lib/arabic/quran-index-client";
 
@@ -485,12 +486,6 @@ function Setup(p: {
 
 // ── Question ──────────────────────────────────────────────────────────────
 
-const GRADES: { rating: Rating; name: string }[] = [
-  { rating: "again", name: "Again" },
-  { rating: "hard",  name: "Hard" },
-  { rating: "good",  name: "Good" },
-  { rating: "easy",  name: "Easy" },
-];
 
 function Question(p: {
   item: Item; index: number; total: number; picked: string | null;
@@ -750,15 +745,7 @@ function Flashcard(p: {
       ) : (
         <>
           <p className="ap-prompt">How well did you know it?</p>
-          <div className="ap-grades">
-            {GRADES.map((g, i) => (
-              <button key={g.rating} type="button" className="ap-grade" data-rating={g.rating} onClick={() => p.onGrade(g.rating)}>
-                <span className="ap-grade-n">{g.name}</span>
-                <span className="ap-grade-t">{counts || g.rating === "again" ? waitLabel(card.box, g.rating) : "Not due"}</span>
-                <kbd aria-hidden>{i + 1}</kbd>
-              </button>
-            ))}
-          </div>
+          <GradeBar box={card.box} counts={counts} onGrade={p.onGrade} />
           {!counts && <p className="ap-grade-note">Extra practice: this card isn’t due yet, so only Again changes when it comes back.</p>}
         </>
       )}

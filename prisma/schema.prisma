@@ -908,3 +908,58 @@ model LitActive {
   @@id([userId, minute])
   @@index([workspaceId, minute], map: "LitActive_workspace_minute_idx")
 }
+
+/// Slice 2 (prisma/sql/034): what the reader aims for and said they knew.
+/// The demonstrated level is never stored: it is worked out from LitReview.
+model LitUserItem {
+  userId    String   @db.Uuid
+  itemId    String   @db.Uuid
+  intent    String?
+  placement String?
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@id([userId, itemId])
+}
+
+/// One review card per item per kind; key "<itemId>:<kind>".
+model LitCard {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @db.Uuid
+  itemId      String   @db.Uuid
+  kind        String
+  key         String   @unique(map: "LitCard_key_key")
+  dependsOn   String[] @default([])
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([itemId], map: "LitCard_itemId_idx")
+}
+
+/// One reader's memory of one card (lib/literacy/levels.ts).
+model LitReview {
+  userId            String    @db.Uuid
+  cardId            String    @db.Uuid
+  workspaceId       String    @db.Uuid
+  box               Int       @default(0)
+  due               DateTime  @default(now()) @db.Timestamptz(6)
+  reps              Int       @default(0)
+  lapses            Int       @default(0)
+  consecutiveLapses Int       @default(0)
+  successes         Int       @default(0)
+  firstSuccessAt    DateTime? @db.Timestamptz(6)
+  lastSuccessAt     DateTime? @db.Timestamptz(6)
+  lastAt            DateTime? @db.Timestamptz(6)
+
+  @@id([userId, cardId])
+  @@index([userId, workspaceId, due], map: "LitReview_user_ws_due_idx")
+}
+
+/// Morning and evening adhkār ticked per day. Personal, across workspaces.
+model LitAdhkarDay {
+  userId  String   @db.Uuid
+  day     DateTime @db.Date
+  morning Boolean  @default(false)
+  evening Boolean  @default(false)
+
+  @@id([userId, day])
+}
