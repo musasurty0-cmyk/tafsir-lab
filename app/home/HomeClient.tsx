@@ -331,6 +331,8 @@ function WorkspaceCard({
   const lastHadith  = isHadithWs && ws.lastSurahNumber ? getHadith(ws.lastSurahNumber) : null;
   const surahText   = ws.kind === "arabic"
     ? "Arabic study"
+    : ws.kind === "literacy"
+    ? "Islamic literacy"
     : isHadithWs
     ? (ws._count.surahs === 0
         ? `${HADITH_COUNT} hadith`

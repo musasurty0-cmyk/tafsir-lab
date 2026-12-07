@@ -18,6 +18,9 @@ import BooksHome from "@/components/workspace/BooksHome";
 import HadithHome from "@/components/workspace/HadithHome";
 import ArabicHome from "@/components/workspace/arabic/ArabicHome";
 import * as ArabicService from "@/lib/services/arabic.service";
+import LitShell from "@/components/workspace/literacy/LitShell";
+import LitToday from "@/components/workspace/literacy/LitToday";
+import { shellData } from "@/components/workspace/literacy/server";
 import * as PagesService from "@/lib/services/pages.service";
 import { gatePage } from "@/lib/services/page-gate";
 
@@ -76,6 +79,23 @@ export default async function WorkspaceHomePage({
       ArabicService.reviewSummary(workspaceId, userId),
     ]);
     return <ArabicHome workspaceId={workspaceId} workspace={gate.workspace} role={gate.role} lessons={lessons} summary={summary} />;
+  }
+
+  // Islamic literacy → Today is home (components/workspace/literacy).
+  if (gate.workspace.kind === "literacy") {
+    const d = await shellData(workspaceId, userId);
+    return (
+      <LitShell
+        workspaceId={workspaceId} name={gate.workspace.name} section="today"
+        subject={d.subject} resources={d.captureResources} inbox={d.inbox}
+      >
+        <LitToday
+          workspaceId={workspaceId} greeting={d.greeting} week={d.week} startDate={d.plan.startDate}
+          project={d.block?.project || null} hasPlan={d.plan.blocks.length > 0} current={d.current}
+          minutes={d.minutes} weeklyMinutes={d.plan.weeklyMinutes} adhkar={d.adhkar} canEdit={d.canEdit}
+        />
+      </LitShell>
+    );
   }
 
   /* Nawawi workspace -> the forty-two are home. The sessions that already

@@ -832,3 +832,79 @@ model DunyaPlan {
   fileReadsMonth String?
   updatedAt    DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 }
+
+// ─────────────────────────────────────────────────────────────
+// ISLAMIC LITERACY WORKSPACE (kind 'literacy', prisma/sql/033)
+// Plain ids, no Prisma relations: the foreign keys (cascade / set null) are
+// in the SQL, as WorkspaceSurah.mushafPageId does. Counts are derived from
+// LitEvent and LitActive on read, never kept as counters.
+// ─────────────────────────────────────────────────────────────
+
+/// The reader's plan, versioned JSON (lib/literacy/plan.ts).
+model LitPlan {
+  workspaceId String   @id @db.Uuid
+  plan        Json     @default("{}")
+  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+}
+
+/// A book, lecture series, course, tafsīr series or lecture: a link and how far through it.
+model LitResource {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String    @db.Uuid
+  /// book | series | course | tafsir | lecture
+  kind        String
+  title       String
+  url         String?
+  subject     String    @default("other")
+  unitLabel   String    @default("Chapter")
+  units       Int?
+  done        Int       @default(0)
+  finishedAt  DateTime? @db.Timestamptz(6)
+  lastAt      DateTime? @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([workspaceId])
+}
+
+/// Anything the reader keeps. Slice 1: quick captures (type 'capture').
+model LitItem {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @db.Uuid
+  type        String
+  ref         String
+  /// lib/literacy/status.ts
+  status      String   @default("personal")
+  fields      Json     @default("{}")
+  resourceId  String?  @db.Uuid
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([workspaceId, type, ref], map: "LitItem_workspace_type_ref_key")
+  @@index([workspaceId, type, createdAt], map: "LitItem_workspaceId_type_idx")
+}
+
+/// What happened, when. idemKey makes a retried request count once.
+model LitEvent {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @db.Uuid
+  workspaceId String   @db.Uuid
+  itemId      String?  @db.Uuid
+  resourceId  String?  @db.Uuid
+  type        String
+  at          DateTime @default(now()) @db.Timestamptz(6)
+  data        Json     @default("{}")
+  idemKey     String   @unique(map: "LitEvent_idemKey_key")
+
+  @@index([userId, workspaceId, type, at], map: "LitEvent_user_type_at_idx")
+}
+
+/// One row per actively studied minute; keyed by the minute, so open tabs count once.
+model LitActive {
+  userId      String   @db.Uuid
+  minute      DateTime @db.Timestamptz(6)
+  workspaceId String   @db.Uuid
+  subject     String   @default("other")
+
+  @@id([userId, minute])
+  @@index([workspaceId, minute], map: "LitActive_workspace_minute_idx")
+}

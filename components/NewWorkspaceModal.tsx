@@ -30,7 +30,7 @@ export default function NewWorkspaceModal({ onClose, originPoint }: Props) {
 
   const [name,    setName]    = useState("");
   const [type,    setType]    = useState<"private" | "group">("private");
-  const [kind,    setKind]    = useState<"study" | "boards" | "books" | "nawawi" | "arabic">("study");
+  const [kind,    setKind]    = useState<"study" | "boards" | "books" | "nawawi" | "arabic" | "literacy">("study");
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState<string | null>(null);
 
@@ -88,6 +88,7 @@ export default function NewWorkspaceModal({ onClose, originPoint }: Props) {
     { id: "books",  name: t("modal.books"),  caption: t("modal.booksDesc"),  preview: <BookPreview /> },
     { id: "nawawi", name: t("modal.nawawi"), caption: t("modal.nawawiDesc"), preview: <NawawiPreview /> },
     { id: "arabic", name: t("modal.arabic"), caption: t("modal.arabicDesc"), preview: <ArabicPreview /> },
+    { id: "literacy", name: t("modal.literacy"), caption: t("modal.literacyDesc"), preview: <LiteracyPreview /> },
   ] as const;
   const kindCaption = kinds.find((k) => k.id === kind)?.caption;
 
@@ -281,6 +282,23 @@ function ArabicPreview() {
       <rect x="22" y="26" width="62" height="42" rx="4" className="kp-note" />
       <rect x="40" y="38" width="38" height="5" rx="2.5" className="kp-mark" />
       <rect x="50" y="50" width="28" height="3" rx="1.5" className="kp-line" />
+    </svg>
+  );
+}
+
+/** A plan's weeks down the side, and a card being turned over. */
+function LiteracyPreview() {
+  return (
+    <svg viewBox="0 0 120 84" className="kind-svg">
+      <rect x="0" y="0" width="120" height="84" rx="5" className="kp-page" />
+      <rect x="14" y="16" width="30" height="5" rx="2.5" className="kp-mark" />
+      <rect x="14" y="28" width="24" height="3" rx="1.5" className="kp-line" />
+      <rect x="14" y="36" width="28" height="3" rx="1.5" className="kp-line" />
+      <rect x="14" y="44" width="20" height="3" rx="1.5" className="kp-line" />
+      <rect x="56" y="18" width="50" height="34" rx="4" className="kp-note" />
+      <rect x="62" y="28" width="38" height="4" rx="2" className="kp-mark" />
+      <rect x="66" y="38" width="30" height="3" rx="1.5" className="kp-line" />
+      <rect x="56" y="58" width="50" height="10" rx="3" className="kp-note kp-note--2" />
     </svg>
   );
 }

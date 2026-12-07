@@ -1,0 +1,114 @@
+"use client";
+
+/**
+ * Today: three questions and nothing else. What do I study next? What do I
+ * need to revise? Am I making progress? Everything else is a tap away in the
+ * other four places.
+ */
+
+import Link from "next/link";
+import { useState } from "react";
+import { ArrowRight, ExternalLink } from "lucide-react";
+import { askCapture, litHref } from "./LitShell";
+import Saw from "./Saw";
+import { useUnit, progressLabel, nextUnit, type LitResource } from "./useUnit";
+import { formatMinutes } from "@/lib/literacy/time";
+
+interface Props {
+  workspaceId: string;
+  greeting: string;
+  week: number | null;
+  startDate: string | null;
+  project: string | null;
+  hasPlan: boolean;
+  current: LitResource | null;
+  minutes: number;
+  weeklyMinutes: number;
+  adhkar: "morning" | "evening";
+  canEdit: boolean;
+}
+
+function startsOn(d: string) {
+  return new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+}
+
+export default function LitToday(p: Props) {
+  const [current, setCurrent] = useState(p.current);
+  const [justDone, setJustDone] = useState<number | null>(null);
+  const { mark, busy, error } = useUnit(p.workspaceId, (r) => {
+    setJustDone(r.done > (current?.done ?? 0) ? r.done : null);
+    setCurrent(r);
+  });
+
+  const pct = p.weeklyMinutes ? Math.min(1, p.minutes / p.weeklyMinutes) : 0;
+
+  return (
+    <div className="lit-today">
+      <h1 className="lit-h1">{p.greeting}.</h1>
+      <p className="lit-lede">
+        {p.week && p.project ? (<>Week {p.week} · <Saw text={p.project} /></>)
+          : p.week ? (<>Week {p.week}</>)
+          : p.startDate ? (<>Your plan starts on {startsOn(p.startDate)}.</>)
+          : (<><Link href={litHref(p.workspaceId, "plan")} className="lit-more">Set up your plan <ArrowRight size={14} aria-hidden /></Link></>)}
+      </p>
+
+      {current ? (
+        <section className="lit-continue" aria-label="Continue studying">
+          <p className="lit-k">Continue</p>
+          <p className="lit-continue-t">{current.title}</p>
+          <p className="lit-continue-m">{progressLabel(current)}</p>
+          <div className="lit-row">
+            {p.canEdit && !current.finishedAt && (
+              <button type="button" className="lit-primary" disabled={busy === current.id} onClick={() => void mark(current, 1)}>
+                {nextUnit(current)} done
+              </button>
+            )}
+            {current.url && (
+              <a className="lit-more" href={current.url} target="_blank" rel="noopener noreferrer">
+                Open <ExternalLink size={13} aria-hidden />
+              </a>
+            )}
+            {justDone != null && (
+              <button type="button" className="lit-more" onClick={() => askCapture(current.id)}>
+                Capture from {current.unitLabel.toLowerCase()} {justDone} <ArrowRight size={14} aria-hidden />
+              </button>
+            )}
+          </div>
+          {justDone != null && p.canEdit && (
+            <button type="button" className="lit-undo" onClick={() => { setJustDone(null); void mark(current, -1); }}>Undo</button>
+          )}
+          {error && <p className="lit-error" role="alert">{error}</p>}
+        </section>
+      ) : (
+        <section className="lit-continue lit-continue--empty">
+          <p className="lit-continue-t">What are you studying?</p>
+          <p className="lit-continue-m">Add the book, course or lecture series, and it waits here for you each day.</p>
+          <div className="lit-row">
+            <Link href={litHref(p.workspaceId, "study")} className="lit-more">Add a resource <ArrowRight size={14} aria-hidden /></Link>
+          </div>
+        </section>
+      )}
+
+      <div className="lit-tiles">
+        <Link href={litHref(p.workspaceId, "review")} className="lit-tile">
+          <p className="lit-k">Review</p>
+          <p className="lit-tile-t">Nothing due</p>
+          <p className="lit-tile-m">What you save to learn will come back here.</p>
+        </Link>
+        <Link href="/adhkar" className="lit-tile">
+          <p className="lit-k">Adhkār</p>
+          <p className="lit-tile-t">{p.adhkar === "morning" ? "Morning adhkār" : "Evening adhkār"}</p>
+          <p className="lit-tile-m lit-go">Begin <ArrowRight size={14} aria-hidden /></p>
+        </Link>
+      </div>
+
+      <section className="lit-week" aria-label="This week">
+        <p className="lit-k">This week</p>
+        <p className="lit-week-t">
+          {formatMinutes(p.minutes)} <span>of {formatMinutes(p.weeklyMinutes)}</span>
+        </p>
+        <div className="lit-bar" aria-hidden><i style={{ transform: `scaleX(${pct})` }} /></div>
+      </section>
+    </div>
+  );
+}

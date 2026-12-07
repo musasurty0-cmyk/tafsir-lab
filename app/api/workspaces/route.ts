@@ -39,6 +39,7 @@ export async function POST(req: NextRequest) {
                : body.kind === "books"  ? "books"
                : body.kind === "nawawi" ? "nawawi"
                : body.kind === "arabic" ? "arabic"
+               : body.kind === "literacy" ? "literacy"
                : "study";
 
     const workspace = await WorkspacesService.createWorkspace(
