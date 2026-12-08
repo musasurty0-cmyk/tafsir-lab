@@ -117,13 +117,13 @@ function prompt(c: Card): { ask: string; show: "arabic" | "opening" | "meaning" 
     case "topic_ayat":    return { ask: `Which āyāt speak of ${t.title}? Recite one if you can.`, show: null };
     case "narrative_where":   return { ask: `Where does the Qurʾān tell the story of ${t.title}?`, show: null };
     case "narrative_telling": return { ask: `${c.entry?.tellingSurah} (${c.entry?.tellingRange}): what does its telling of ${t.title} bring out?`, show: null };
-    case "topic_open": case "topic_cross": case "topic_all": case "situation_recall":
+    case "topic_open": case "topic_cross": case "topic_all": case "topic_multi": case "situation_recall":
       return { ask: c.entry?.prompt ?? t.title, show: null };
     case "rediscover":    return { ask: "You read this. Do you still know it?", show: "arabic" };
   }
 }
 
-const TICKED = new Set<CardKind>(["topic_open", "topic_cross", "topic_all", "situation_recall"]);
+const TICKED = new Set<CardKind>(["topic_open", "topic_cross", "topic_all", "topic_multi", "situation_recall"]);
 const HELD_KIND: Record<string, string> = { ayah: "Āyah", hadith: "Hadith", dua: "Duʿāʾ", event: "Seerah", person: "Person", surah: "Sūrah" };
 interface HeldView { ref: string; kind: string; label: string; arabic: string; note: string }
 

@@ -27,7 +27,7 @@ export const SECONDS: Record<CardKind, number> = {
   event_what: 30, event_next: 15, event_context: 40, person_who: 20, person_name: 15,
   surah_purpose: 30, surah_explain: 150, surah_passage: 40, topic_what: 40, topic_ayat: 60,
   narrative_where: 40, narrative_telling: 50,
-  topic_open: 60, topic_cross: 60, topic_all: 120, situation_recall: 50, rediscover: 12,
+  topic_open: 60, topic_cross: 60, topic_all: 120, topic_multi: 90, situation_recall: 50, rediscover: 12,
 };
 
 /** Rediscovery (priority 5): at most this many a session, and only in time left over. */

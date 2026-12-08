@@ -90,7 +90,7 @@ export async function promptCards(workspaceId: string, userId: string, topicId: 
     if (held.length) kinds.push("topic_open");
     if (askable({ type: "cross" }, held)) kinds.push("topic_cross");
   }
-  if (held.length >= 3) kinds.push("topic_all");
+  if (held.length >= 3) kinds.push("topic_multi", "topic_all");
   await db.litUserItem.upsert({ where: { userId_itemId: { userId, itemId: topicId } }, create: { userId, itemId: topicId, intent: "retrieves" }, update: { intent: "retrieves" } });
   for (const kind of kinds) {
     const key = `${topicId}:${kind}`;
@@ -204,7 +204,7 @@ export async function practiseCardIds(workspaceId: string, userId: string, topic
   await gate(workspaceId, userId);
   await topicOf(workspaceId, topicId);
   await promptCards(workspaceId, userId, topicId);
-  const cards = await db.litCard.findMany({ where: { itemId: topicId, kind: { in: ["topic_open", "topic_cross", "topic_all", "situation_recall"] } }, select: { id: true } });
+  const cards = await db.litCard.findMany({ where: { itemId: topicId, kind: { in: ["topic_open", "topic_cross", "topic_multi", "topic_all", "situation_recall"] } }, select: { id: true } });
   return cards.map((c) => c.id);
 }
 

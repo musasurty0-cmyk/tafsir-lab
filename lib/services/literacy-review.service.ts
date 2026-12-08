@@ -291,7 +291,7 @@ export async function reviewQueue(workspaceId: string, userId: string, opts: { m
   const now = Date.now();
   const q: QueueCard[] = all.map((a) => ({ id: a.card.id, kind: a.card.kind as CardKind, ...a.state }));
   const picked = only
-    ? q.sort((a, b) => (a.kind === "topic_all" ? 1 : 0) - (b.kind === "topic_all" ? 1 : 0))
+    ? q.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
     : buildQueue(q, now, { minutes: opts.minutes ?? plan.reviewMinutes, maxNew: MAX_NEW });
   const byId = new Map(all.map((a) => [a.card.id, a]));
   await primeRefs(picked.map((p) => byId.get(p.id)?.item.ref ?? ""));
@@ -437,9 +437,12 @@ export async function answer(workspaceId: string, userId: string, input: unknown
   return credit(workspaceId, userId, card, b.rating as Rating, b.hinted === true, key, "REVIEWED");
 }
 
+/** Practising a topic goes from one thing, to an āyah and a hadith, to three, to everything. */
+const ORDER: CardKind[] = ["situation_recall", "topic_open", "topic_cross", "topic_multi", "topic_all"];
+
 const RULE: Partial<Record<CardKind, PromptRule>> = {
   topic_open: { type: "open" }, topic_cross: { type: "cross", kinds: ["ayah", "hadith"] },
-  topic_all: { type: "comprehensive" }, situation_recall: { type: "contextual" },
+  topic_all: { type: "comprehensive" }, topic_multi: { type: "multiple", n: 3 }, situation_recall: { type: "contextual" },
 };
 
 /**
