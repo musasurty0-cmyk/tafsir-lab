@@ -6,6 +6,8 @@
 import * as Lit from "@/lib/services/literacy.service";
 import * as Review from "@/lib/services/literacy-review.service";
 import * as Quran from "@/lib/services/literacy-quran.service";
+import * as Books from "@/lib/services/literacy-books.service";
+import { db } from "@/lib/db";
 import { isAdmin } from "@/lib/services/workspaces.service";
 import { greeting, adhkarTime } from "@/lib/literacy/time";
 import type { LitResource } from "./useUnit";
@@ -19,11 +21,17 @@ export function resourceView(r: Lit.ResourceRow): LitResource {
 
 export async function shellData(workspaceId: string, userId: string) {
   const now = new Date();
-  const [t, review, adhkarDay, quran] = await Promise.all([
+  /* The book last read in, to offer its next hadith on Today. */
+  const lastRead = await db.litEvent.findFirst({
+    where: { userId, workspaceId, type: "READ" }, orderBy: { at: "desc" }, select: { data: true },
+  }).catch(() => null);
+  const lastBook = (lastRead?.data as { book?: string } | null)?.book;
+  const [t, review, adhkarDay, quran, reading] = await Promise.all([
     Lit.today(workspaceId, userId, now),
     Review.reviewSummary(workspaceId, userId),
     Review.adhkarToday(workspaceId, userId),
     Quran.surahList(workspaceId, userId).catch(() => null),
+    lastBook ? Books.bookIndex(workspaceId, userId, lastBook).catch(() => null) : Promise.resolve(null),
   ]);
   const resources = t.resources.map(resourceView);
   return {
@@ -40,6 +48,7 @@ export async function shellData(workspaceId: string, userId: string) {
     reviewDue: review.due,
     nextSurah: quran?.next ? { n: quran.next.n, name: quran.next.name, started: quran.next.started } : null,
     surahsDone: quran?.done ?? 0,
+    reading: reading && reading.resume != null ? { book: reading.id, title: reading.title, next: reading.resume, weekRead: reading.weekRead } : null,
     adhkarDay,
   };
 }

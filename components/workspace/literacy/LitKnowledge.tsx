@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { Check, Trash2, RotateCcw } from "lucide-react";
 import { CAPTURE_LABEL, STATUS_LABEL, type CaptureKind, type SourceStatus } from "@/lib/literacy/status";
 import LitIndexSearch from "./LitIndexSearch";
+import LitSortCapture from "./LitSortCapture";
 
 export interface CaptureView {
   id: string; status: SourceStatus; createdAt: string; text: string; kind: CaptureKind | null; processed: boolean;
@@ -30,6 +31,7 @@ export default function LitKnowledge({ workspaceId, captures: initial, showingDo
   const router = useRouter();
   const [captures, setCaptures] = useState(initial);
   const [error, setError] = useState<string | null>(null);
+  const [sorting, setSorting] = useState<string | null>(null);
 
   async function patch(c: CaptureView, body: Record<string, unknown>) {
     setError(null);
@@ -107,6 +109,9 @@ export default function LitKnowledge({ workspaceId, captures: initial, showingDo
                 </p>
               </div>
               <div className="lit-cap-actions">
+                {!c.processed && (
+                  <button type="button" className="lit-link-btn" aria-expanded={sorting === c.id} onClick={() => setSorting(sorting === c.id ? null : c.id)}>Sort it</button>
+                )}
                 <button type="button" className="lit-icon-btn" onClick={() => void done(c)} title={c.processed ? "Back to the inbox" : "Done with it"} aria-label={c.processed ? "Back to the inbox" : "Done with it"}>
                   {c.processed ? <RotateCcw size={15} aria-hidden /> : <Check size={15} aria-hidden />}
                 </button>
@@ -114,6 +119,10 @@ export default function LitKnowledge({ workspaceId, captures: initial, showingDo
                   <Trash2 size={15} aria-hidden />
                 </button>
               </div>
+              {sorting === c.id && (
+                <LitSortCapture workspaceId={workspaceId} id={c.id} text={c.text} kind={c.kind}
+                  onDone={() => { setSorting(null); setCaptures((cs) => (showingDone ? cs.map((x) => (x.id === c.id ? { ...x, processed: true, status: "primary" as SourceStatus } : x)) : cs.filter((x) => x.id !== c.id))); router.refresh(); }} />
+              )}
             </li>
           ))}
         </ul>

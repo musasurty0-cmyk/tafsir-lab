@@ -17822,3 +17822,16 @@ body {
 /* ── Ḥiṣn al-Muslim occasions, read from hisnmuslim.com (7 Dec 2026) ── */
 .lit-occasion-en { flex: 1; font-size: 13.5px; font-weight: 500; color: var(--ink-3); }
 .lit-occasion[data-done="true"] .lit-occasion-en { color: var(--accent-ink); }
+
+/* ── Sorting the capture inbox (8 Dec 2026) ── */
+.lit-cap { flex-wrap: wrap; }
+.lit-sort { flex-basis: 100%; display: grid; gap: 12px; padding-top: 6px; }
+.lit-sort .lit-input { background: var(--bg-elev); }
+.lit-sort-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lit-sort-event { display: inline-flex; gap: 6px; align-items: center; }
+.lit-sort-event .lit-input { width: auto; height: 34px; font-size: 13.5px; }
+.lit-num--wide { width: 90px; }
+.lit-matches { gap: 6px; }
+.lit-match { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--bg-elev); }
+.lit-match-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lit-match-foot .lit-hint { margin: 0; }
