@@ -1,31 +1,33 @@
 "use client";
 
 /**
- * The frame of an A-level workspace: four places across the top.
+ * The frame of an A-level workspace: a quiet sidebar and one page.
  *
  *   Today       the one thing to do now, and the plan behind it
- *   Curriculum  every unit and objective, where school is, what is secure
+ *   Curriculum  every topic and objective, where school is, what is secure
  *   Progress    what the evidence shows, subject by subject
- *   Settings    where each class has got to, and how you like to study
+ *   Settings    what each teacher is on, and how you like to study
  *
- * Practise, flashcards and the laboratory join the bar when they work.
+ * Practise, flashcards and the laboratory join the sidebar when they work.
  */
 
+import "./alevel.css";
 import Link from "next/link";
 import { useLayoutEffect } from "react";
+import { BookOpen, ChartNoAxesColumn, Settings2, Sun } from "lucide-react";
 import Rail from "../Rail";
-
 import { alHref, type ALSection } from "./href";
 
 export { alHref, type ALSection };
 
-const PLACES: { id: ALSection; label: string }[] = [
-  { id: "today", label: "Today" },
-  { id: "curriculum", label: "Curriculum" },
-  { id: "progress", label: "Progress" },
-  { id: "settings", label: "Settings" },
+const PLACES: { id: ALSection; label: string; Icon: typeof Sun }[] = [
+  { id: "today", label: "Today", Icon: Sun },
+  { id: "curriculum", label: "Curriculum", Icon: BookOpen },
+  { id: "progress", label: "Progress", Icon: ChartNoAxesColumn },
+  { id: "settings", label: "Settings", Icon: Settings2 },
 ];
 
+const SUBJECTS = [{ id: "biology", name: "Biology" }, { id: "chemistry", name: "Chemistry" }, { id: "maths", name: "Maths" }];
 
 export default function ALShell({ workspaceId, name, section, children }: { workspaceId: string; name: string; section: ALSection | null; children: React.ReactNode }) {
   useLayoutEffect(() => {
@@ -35,18 +37,22 @@ export default function ALShell({ workspaceId, name, section, children }: { work
   return (
     <div className="workspace-home">
       <Rail activeWorkspaceId={workspaceId} />
-      <div className="workspace-home-content lit al">
-        <header className="lit-top">
-          <p className="lit-name">{name}</p>
-          <nav className="lit-places" aria-label="Workspace">
-            {PLACES.map((p) => (
-              <Link key={p.id} href={alHref(workspaceId, p.id)} className="lit-place" aria-current={p.id === section ? "page" : undefined}>
-                {p.label}
-              </Link>
-            ))}
-          </nav>
-        </header>
-        <main className="lit-main al-main">{children}</main>
+      <div className="ax">
+        <aside className="ax-side" aria-label="Workspace">
+          <div className="ax-ws"><span className="ax-ws-mark" aria-hidden>A</span>{name}</div>
+          {PLACES.map(({ id, label, Icon }) => (
+            <Link key={id} href={alHref(workspaceId, id)} className="ax-nav" aria-current={id === section ? "page" : undefined}>
+              <Icon size={16} strokeWidth={2} aria-hidden /> {label}
+            </Link>
+          ))}
+          <p className="ax-side-h">Subjects</p>
+          {SUBJECTS.map((s) => (
+            <Link key={s.id} href={`${alHref(workspaceId, "curriculum")}?s=${s.id}`} className="ax-nav ax-side-subj" data-subject={s.id}>
+              <span className="ax-dot" aria-hidden /> {s.name}
+            </Link>
+          ))}
+        </aside>
+        <main className="ax-main">{children}</main>
       </div>
     </div>
   );

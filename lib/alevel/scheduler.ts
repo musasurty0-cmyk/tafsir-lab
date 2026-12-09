@@ -159,7 +159,7 @@ function classify(inp: Input): Candidate[] {
   for (const s of ix.c.subjects) {
     if (s.id === "prior" || (inp.prefs.subject && inp.prefs.subject !== s.id)) continue;
     if ((backlog.get(s.id) ?? 0) > limit) continue;
-    for (const uid of nextUnits(s, school, Math.max(1, inp.prefs.ahead))) {
+    for (const uid of nextUnits(ix, s, school, Math.max(1, inp.prefs.ahead))) {
       for (const o of ix.inUnit.get(uid) ?? []) {
         const mm = m(o.id);
         if (isSecure(mm.state) || out.some((c) => c.id === o.id)) continue;
@@ -306,7 +306,9 @@ export function plan(inp: Input): Plan {
     for (let i = 0; i < left.length; i++) {
       const t = left[i];
       if (used + mid(t) > budget + 15) continue;
-      const s = t.score - ((share.get(t.subject) ?? 0) / budget) * 40;
+      /* Interleave: a second piece of a topic already in today's plan waits its turn. */
+      const again = chosen.some((c) => c.unit === t.unit) ? 20 : 0;
+      const s = t.score - ((share.get(t.subject) ?? 0) / budget) * 40 - again;
       if (s > bs) { bs = s; bi = i; }
     }
     if (bi < 0) break;
@@ -316,5 +318,8 @@ export function plan(inp: Input): Plan {
   }
   /* Short reviews open the session; the rest keep their order of choice. */
   const tasks = [...chosen.filter((t) => t.reason === "review"), ...chosen.filter((t) => t.reason !== "review")];
-  return { tasks, minutes: Math.round(used), others: all.filter((t) => !tasks.includes(t)).slice(0, 20) };
+  /* What else there is: one line per topic, not every piece of it. */
+  const seen = new Set(tasks.map((t) => t.unit));
+  const others = all.filter((t) => !tasks.includes(t) && !seen.has(t.unit) && (seen.add(t.unit), true)).slice(0, 20);
+  return { tasks, minutes: Math.round(used), others };
 }

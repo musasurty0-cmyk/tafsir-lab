@@ -12,7 +12,7 @@ import { db } from "@/lib/db";
 import { getWorkspaceWithRole } from "@/lib/services/workspaces.service";
 import { asCurriculum, index, objectiveName, type Index, type SubjectId } from "@/lib/alevel/curriculum";
 import { masteryMap, EMPTY, isSecure, type Dimension, type Evidence, type Mastery, type State } from "@/lib/alevel/mastery";
-import { asSchool, objectiveStatus, unitStatus, hasPosition, type School, type SchoolStatus, type StreamPosition, type Assessment } from "@/lib/alevel/school";
+import { asSchool, objectiveStatus, unitStatus, hasPosition, teachersOf, type School, type SchoolStatus, type Teacher, type Assessment } from "@/lib/alevel/school";
 import { candidates, plan, DEFAULT_PREFS, type Energy, type Mode, type Prefs, type Task } from "@/lib/alevel/scheduler";
 import { resources as listResources, byObjective, type Resource } from "@/lib/alevel/resources";
 import { asCatalog, type Catalog } from "@/lib/dunya/catalog";
@@ -309,17 +309,27 @@ export async function saveSchool(workspaceId: string, userId: string, body: unkn
   await gate(workspaceId, userId);
   const ix = await curriculum();
   const st = await state(workspaceId, userId);
-  const school: School = { ...st.school, streams: { ...st.school.streams }, units: { ...st.school.units }, assessments: [...st.school.assessments] };
-  const b = (body ?? {}) as { streams?: Record<string, unknown>; units?: Record<string, unknown>; addAssessment?: unknown; removeAssessment?: unknown };
-  const streamIds = new Set(ix.c.subjects.flatMap((s) => s.streams.filter((x) => !x.untracked).map((x) => x.id)));
-  for (const [sid, v] of Object.entries(b.streams ?? {})) {
-    if (!streamIds.has(sid)) throw new ALevelError("Unknown class.", "INVALID");
-    if (v === null) { delete school.streams[sid]; continue; }
-    const p = v as Partial<StreamPosition>;
-    const unit = typeof p.unit === "string" && ix.unit.get(p.unit)?.stream === sid ? p.unit : null;
-    if (p.unit && !unit) throw new ALevelError("That unit isn't in this class's course.", "INVALID");
-    const objective = typeof p.objective === "string" && ix.objective.get(p.objective)?.unit === unit ? p.objective : null;
-    school.streams[sid] = { unit, objective, confirmed: p.confirmed === true, at: new Date().toISOString() };
+  const school: School = { ...st.school, teachers: { ...st.school.teachers }, units: { ...st.school.units }, assessments: [...st.school.assessments] };
+  const b = (body ?? {}) as { teachers?: Record<string, unknown>; units?: Record<string, unknown>; addAssessment?: unknown; removeAssessment?: unknown };
+  /* Teachers: each on any topic of their subject. Moving one on marks the topic left behind as taught. */
+  for (const [subject, list] of Object.entries(b.teachers ?? {})) {
+    const subj = ix.subject.get(subject);
+    if (!subj || subj.id === "prior" || !Array.isArray(list)) throw new ALevelError("Unknown subject.", "INVALID");
+    const before = teachersOf(school, subject);
+    const inSubject = (u: unknown) => typeof u === "string" && ix.unitSubject.get(u) === subject;
+    const next: Teacher[] = before.map((t, i) => {
+      const p = (list[i] ?? null) as Partial<Teacher> | null;
+      if (!p) return t;
+      if (p.unit != null && !inSubject(p.unit)) throw new ALevelError("That topic isn't in this subject.", "INVALID");
+      if (p.next != null && !inSubject(p.next)) throw new ALevelError("That topic isn't in this subject.", "INVALID");
+      const unit = p.unit === undefined ? t.unit : (p.unit as string | null);
+      const nxt = p.next === undefined ? t.next : (p.next as string | null);
+      const name = typeof p.name === "string" ? p.name.trim().slice(0, 40) : t.name;
+      if (t.unit && unit !== t.unit && !school.units[t.unit]) school.units[t.unit] = "taught";
+      if (unit && unit !== t.unit && school.units[unit] !== "missed") delete school.units[unit];
+      return { id: t.id, name, unit, next: nxt === unit ? null : nxt, at: unit !== t.unit ? new Date().toISOString() : t.at };
+    });
+    school.teachers[subject] = next;
   }
   for (const [uid, v] of Object.entries(b.units ?? {})) {
     if (!ix.unit.has(uid)) throw new ALevelError("Unknown unit.", "INVALID");
@@ -401,12 +411,11 @@ export async function today(workspaceId: string, userId: string, override: unkno
       if (!isSecure(m.state) && st === "missed") missedOpen++;
       if (!isSecure(m.state) && (st === "taught" || st === "current")) taughtOpen++;
     }
-    const streams = s.streams.filter((x) => !x.untracked).map((x) => {
-      const pos = c.school.streams[x.id];
-      const u = pos?.unit ? c.ix.unit.get(pos.unit) : null;
-      return { id: x.id, name: x.name, unit: u ? { id: u.id, code: u.code, title: u.title } : null };
+    const teachers = teachersOf(c.school, s.id).map((t) => {
+      const u = t.unit ? c.ix.unit.get(t.unit) : null;
+      return { id: t.id, name: t.name, unit: u ? { id: u.id, code: u.code, title: u.title } : null };
     });
-    return { id: s.id, name: s.name, qual: s.qual, total: s.objectives.length, counts, review, missedOpen, taughtOpen, streams, positioned: hasPosition(s, c.school) };
+    return { id: s.id, name: s.name, qual: s.qual, total: s.objectives.length, counts, review, missedOpen, taughtOpen, teachers, positioned: hasPosition(s, c.school) };
   });
   return {
     prefs,
@@ -486,7 +495,8 @@ export async function curriculumView(workspaceId: string, userId: string, subjec
   });
   return {
     subject: { id: s.id, name: s.name, qual: s.qual, board: s.board, title: s.title, version: s.version, sourceUrl: s.sourceUrl, retrieved: s.retrieved },
-    streams: s.streams.map((x) => ({ id: x.id, name: x.name, untracked: !!x.untracked, units: x.units, position: c.school.streams[x.id] ?? null })),
+    streams: s.streams.map((x) => ({ id: x.id, name: x.name, untracked: !!x.untracked, units: x.units })),
+    teachers: teachersOf(c.school, s.id),
     units,
   };
 }
@@ -497,9 +507,14 @@ export async function setupView(workspaceId: string, userId: string) {
   return {
     subjects: c.ix.c.subjects.filter((s) => s.id !== "prior").map((s) => ({
       id: s.id, name: s.name, qual: s.qual, board: s.board,
-      streams: s.streams.filter((x) => !x.untracked).map((x) => ({
-        id: x.id, name: x.name, position: c.school.streams[x.id] ?? null,
-        units: x.units.map((uid) => { const u = c.ix.unit.get(uid)!; return { id: u.id, code: u.code, title: u.title, year: u.year, status: unitStatus(c.ix, c.school, uid), set: c.school.units[uid] ?? null }; }),
+      teachers: teachersOf(c.school, s.id),
+      /* Topics in the course's usual order, grouped the way the course is: by module, year or strand. */
+      groups: s.streams.map((x) => ({
+        id: x.id, name: x.name, untracked: !!x.untracked,
+        units: x.units.map((uid) => {
+          const u = c.ix.unit.get(uid)!;
+          return { id: u.id, code: u.code, title: u.title, year: u.year, module: u.module ?? null, status: unitStatus(c.ix, c.school, uid), set: c.school.units[uid] ?? null };
+        }),
       })),
     })),
     assessments: c.school.assessments,

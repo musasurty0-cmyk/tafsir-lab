@@ -1,13 +1,14 @@
 "use client";
 
 /**
- * A study session: one task at a time, in one place, and the next one worked
- * out when this one is done. The student never goes back to Today between
- * tasks.
+ * A study session, the way a lesson app runs one: a progress bar across the
+ * top, one task in a narrow column, and a Continue bar along the bottom.
+ * The next task is worked out when this one is done; the student never goes
+ * back to Today between tasks.
  *
  *   learn            what the objectives ask, in the board's words; study it
- *                    however works (a lesson, the textbook); "I've studied
- *                    these" records exposure, which is never mastery
+ *                    however works; "I've studied these" records exposure,
+ *                    which is never mastery
  *   check / practise a paper or a booklet section. Do it first, then open
  *   exam / review    the answers, then mark it: a mark out of the total for a
  *                    paper, a rating for a booklet (it has no answers)
@@ -17,17 +18,18 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowRight, ExternalLink, X } from "lucide-react";
 import type { TaskView } from "@/lib/services/alevel.service";
-import { alHref } from "./ALShell";
+import { alHref } from "./href";
 import { REASON, STATE, key, minutesRange, taskTitle } from "./words";
 
 type Obj = { id: string; code: string; name: string; text: string; points: string[]; guidance: string | null; page: number | null; state: keyof typeof STATE; title: string | null };
 type Res = { id: string; kind: "paper" | "booklet"; title: string; marks: number | null; minutes: number | null; pages: string | null; questions: number | null; files: { label: string; key: string }[]; provenance: string; answers: boolean };
+type Source = { title: string; version: string; url: string | null } | null;
 type View = {
   id: string; minutes: number | null; spent: number; endedAt: string | null;
   log: { status: string; task: TaskView }[];
-  current: { task: TaskView; objectives: Obj[]; resource: Res | null; source: { title: string; version: string; url: string | null } | null } | null;
+  current: { task: TaskView; objectives: Obj[]; resource: Res | null; source: Source } | null;
 };
 type Summary = { done: number; skipped: number; studied: number; attempts: { title: string; marks: number | null; maxMarks: number | null; kind: string }[]; secure: string[]; minutes: number };
 
@@ -35,12 +37,16 @@ const RATINGS = [
   { v: "all", label: "All right" }, { v: "most", label: "Most right" }, { v: "half", label: "About half" }, { v: "little", label: "Very little" },
 ];
 
+/** What the bottom bar's button does for the task on screen. */
+type Action = { label: string; run: () => Promise<boolean> } | null;
+
 export default function ALSession({ workspaceId, sessionId }: { workspaceId: string; sessionId: string }) {
   const base = `/api/workspaces/${workspaceId}/alevel`;
   const [v, setV] = useState<View | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState<Action>(null);
 
   const load = useCallback(async () => {
     const res = await fetch(`${base}/sessions/${sessionId}`);
@@ -54,18 +60,22 @@ export default function ALSession({ workspaceId, sessionId }: { workspaceId: str
   }, [base, sessionId]);
   useEffect(() => { void load(); }, [load]);
 
-  async function advance(status: "done" | "skipped" | "stop") {
+  async function advance(status: "done" | "skipped") {
     if (!v?.current) return;
     setBusy(true); setError(null);
     try {
+      if (status === "done" && action) {
+        const ok = await action.run();
+        if (!ok) return;
+      }
       const res = await fetch(`${base}/sessions/${sessionId}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key: v.current.task.key, status }),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "That didn't save.");
-      if (status === "stop") await fetch(`${base}/sessions/${sessionId}`, { method: "DELETE" });
+      setAction(null);
       await load();
-      window.scrollTo({ top: 0 });
+      document.querySelector(".ax-main")?.scrollTo({ top: 0 });
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -77,35 +87,36 @@ export default function ALSession({ workspaceId, sessionId }: { workspaceId: str
     setBusy(false);
   }
 
-  if (error && !v) return <p className="lit-error" role="alert">{error}</p>;
-  if (!v) return <p className="lit-hint">Opening…</p>;
-
-  if (!v.current) return <SessionDone workspaceId={workspaceId} summary={summary} />;
+  if (error && !v) return <div className="ax-page"><p className="ax-error" role="alert">{error}</p></div>;
+  if (!v) return <div className="ax-page"><p className="ax-meta">Opening…</p></div>;
+  if (!v.current) return <SessionDone workspaceId={workspaceId} summary={summary} subject={v.log.at(-1)?.task.subject ?? "maths"} />;
 
   const { task, objectives, resource } = v.current;
-  const doneCount = v.log.filter((e) => e.status === "done").length;
+  const pct = v.minutes ? Math.min(100, (v.spent / v.minutes) * 100) : Math.min(100, v.log.filter((e) => e.status !== "doing").length * 20);
   return (
-    <div className="al-session">
-      <div className="al-session-top">
-        <Link href={alHref(workspaceId, "today")} className="lit-more">Today</Link>
-        <span className="lit-count">
-          {doneCount ? `${doneCount} done · ` : ""}{v.minutes ? `${v.spent} of ${v.minutes} min planned` : `${v.spent} min so far`}
-        </span>
-        <span className="lit-spacer" />
-        <button type="button" className="lit-link-btn" disabled={busy} onClick={() => void end()}>End session</button>
+    <div className="ax-session" data-subject={task.subject}>
+      <div className="ax-sess-top">
+        <Link href={alHref(workspaceId, "today")} className="ax-quiet" aria-label="Back to Today"><X size={18} aria-hidden /></Link>
+        <div className="ax-progress" aria-label={v.minutes ? `${v.spent} of ${v.minutes} minutes` : "Session"}><i style={{ width: `${Math.max(4, pct)}%` }} /></div>
+        <button type="button" className="ax-quiet" disabled={busy} onClick={() => void end()}>End</button>
       </div>
 
-      <p className="lit-k">{task.subjectName} · {task.unitCode} · {REASON[task.reason]}</p>
-      <h1 className="lit-h1 al-task-h">{taskTitle(task)}</h1>
-      <p className="lit-lede">{task.why} <span className="al-time-inline">{minutesRange(task.minutes)}</span></p>
+      <div className="ax-lesson">
+        <p className="ax-lesson-k">{task.subjectName} · {task.unitCode} · {REASON[task.reason]}</p>
+        <h1 className="ax-lesson-h">{taskTitle(task)}</h1>
+        <p className="ax-lesson-why">{task.why} {minutesRange(task.minutes)}.</p>
 
-      {task.kind === "learn" || !resource
-        ? <Learn workspaceId={workspaceId} sessionId={sessionId} objectives={objectives} source={v.current.source} busy={busy} onDone={() => void advance("done")} />
-        : <Work workspaceId={workspaceId} sessionId={sessionId} task={task} resource={resource} objectives={objectives} busy={busy} onDone={() => void advance("done")} />}
+        {task.kind === "learn" || !resource
+          ? <Learn key={task.key} workspaceId={workspaceId} sessionId={sessionId} objectives={objectives} source={v.current.source} setAction={setAction} />
+          : <Work key={task.key} workspaceId={workspaceId} sessionId={sessionId} task={task} resource={resource} objectives={objectives} setAction={setAction} />}
 
-      {error && <p className="lit-error" role="alert">{error}</p>}
-      <div className="al-session-foot">
-        <button type="button" className="lit-link-btn" disabled={busy} onClick={() => void advance("skipped")}>Skip this task</button>
+        {error && <p className="ax-error" role="alert">{error}</p>}
+        <div className="ax-foot">
+          <button type="button" className="ax-quiet" disabled={busy} onClick={() => void advance("skipped")}>Skip</button>
+          <button type="button" className="ax-btn" disabled={busy || !action} onClick={() => void advance("done")}>
+            {busy ? "Saving…" : action?.label ?? "Continue"}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -113,87 +124,87 @@ export default function ALSession({ workspaceId, sessionId }: { workspaceId: str
 
 function Objectives({ objectives, source }: { objectives: Obj[]; source?: Source }) {
   return (
-    <section className="al-objs" aria-label="What this covers">
-      <ul className="al-obj-list">
+    <section className="ax-block" aria-label="What this covers">
+      <p className="ax-block-t">What the specification asks</p>
+      <ul className="ax-objs">
         {objectives.map((o) => (
-          <li key={o.id} className="al-obj">
-            <p className="al-obj-code">{o.code} <span className="al-state" data-state={o.state}>{STATE[o.state]}</span></p>
-            {o.title && <p className="al-obj-t">{o.title}</p>}
-            {o.text && <p className="al-obj-text">{o.text}</p>}
-            {o.points.length > 0 && <ul className="al-points">{o.points.map((p, i) => <li key={i}>{p}</li>)}</ul>}
-            {o.guidance && <p className="al-obj-g">{o.guidance}</p>}
+          <li key={o.id}>
+            <p className="ax-obj-c">{o.code} <span className="ax-state" data-state={o.state}>{STATE[o.state]}</span></p>
+            {o.title && <p className="ax-obj-t">{o.title}</p>}
+            {o.text && <p className="ax-obj-x">{o.text}</p>}
+            {o.points.length > 0 && <ul className="ax-points">{o.points.map((p, i) => <li key={i}>{p.replace(/^\(?[ivx]+\)\s*/i, "")}</li>)}</ul>}
+            {o.guidance && <p className="ax-obj-g">{o.guidance}</p>}
           </li>
         ))}
       </ul>
       {source && (
-        <p className="lit-hint">
-          Wording from the {source.title}, {source.version}
-          {objectives[0]?.page ? `, page ${objectives[0].page}` : ""}.
-          {source.url && <> <a className="lit-more" href={source.url} target="_blank" rel="noopener noreferrer">Specification <ExternalLink size={12} aria-hidden /></a></>}
+        <p className="ax-note">
+          From the {source.title}, {source.version}{objectives[0]?.page ? `, page ${objectives[0].page}` : ""}.{" "}
+          {source.url && <a className="ax-link" href={source.url} target="_blank" rel="noopener noreferrer">Specification <ExternalLink size={12} aria-hidden /></a>}
         </p>
       )}
     </section>
   );
 }
 
-type Source = { title: string; version: string; url: string | null } | null;
-
-function Learn({ workspaceId, sessionId, objectives, source, busy, onDone }: { workspaceId: string; sessionId: string; objectives: Obj[]; source: Source; busy: boolean; onDone: () => void }) {
+function Learn({ workspaceId, sessionId, objectives, source, setAction }: { workspaceId: string; sessionId: string; objectives: Obj[]; source: Source; setAction: (a: Action) => void }) {
   const [sure, setSure] = useState<Record<string, number>>({});
-  const [saving, setSaving] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  async function studied() {
-    setSaving(true); setErr(null);
-    const res = await fetch(`/api/workspaces/${workspaceId}/alevel/study`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ objectives: objectives.map((o) => o.id), confidence: sure, sessionId, idem: key() }),
+  useEffect(() => {
+    setAction({
+      label: "I've studied these",
+      run: async () => {
+        const res = await fetch(`/api/workspaces/${workspaceId}/alevel/study`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ objectives: objectives.map((o) => o.id), confidence: sure, sessionId, idem: key() }),
+        });
+        return res.ok;
+      },
     });
-    setSaving(false);
-    if (!res.ok) { setErr((await res.json()).error ?? "That didn't save."); return; }
-    onDone();
-  }
+  }, [workspaceId, sessionId, objectives, sure, setAction]);
   return (
     <>
       <Objectives objectives={objectives} source={source} />
-      <section className="al-panel">
-        <p className="al-panel-t">How to learn it</p>
-        <p className="al-panel-m">
-          Learn these from your lesson notes, your textbook or a video lesson, one at a time. Then close everything and try to explain each one, or do an example, from memory.
-          No video is linked to these yet.
-        </p>
-        <div className="al-sure">
+      <section className="ax-block ax-card">
+        <p className="ax-card-t">Learn it, then test yourself</p>
+        <p className="ax-card-m">Use your lesson notes, the textbook or a video lesson, one objective at a time. Then close everything and explain each one, or do an example, from memory. No video is linked to these yet.</p>
+      </section>
+      <section className="ax-block">
+        <p className="ax-block-t">From memory, how did it go?</p>
+        <div className="ax-sure">
           {objectives.map((o) => (
-            <div key={o.id} className="al-sure-row">
-              <span className="al-sure-n">{o.title ?? o.code}</span>
-              <div className="al-seg al-seg--sm" role="radiogroup" aria-label={`How sure for ${o.code}`}>
-                {[{ v: 0, l: "Not yet" }, { v: 0.5, l: "Partly" }, { v: 1, l: "Sure" }].map((x) => (
-                  <button key={x.v} type="button" role="radio" aria-checked={sure[o.id] === x.v} className="al-seg-b" onClick={() => setSure({ ...sure, [o.id]: x.v })}>{x.l}</button>
+            <div key={o.id} className="ax-sure-row">
+              <span className="ax-sure-n">{o.title ?? o.name}</span>
+              <div className="ax-choices ax-choices--sm" role="radiogroup" aria-label={`How it went: ${o.code}`}>
+                {[{ v: 0, l: "Couldn't yet" }, { v: 0.5, l: "Partly" }, { v: 1, l: "I could" }].map((x) => (
+                  <button key={x.v} type="button" role="radio" aria-checked={sure[o.id] === x.v} className="ax-choice" onClick={() => setSure({ ...sure, [o.id]: x.v })}>{x.l}</button>
                 ))}
               </div>
             </div>
           ))}
         </div>
-        <p className="lit-hint">How sure you feel is kept as a note to yourself. It doesn&apos;t count as evidence: questions do, and they come next.</p>
-        <div className="lit-row">
-          <button type="button" className="lit-primary" disabled={busy || saving} onClick={() => void studied()}>{saving ? "Saving…" : "I've studied these"}</button>
-        </div>
-        {err && <p className="lit-error" role="alert">{err}</p>}
+        <p className="ax-note">This stays a note to yourself, not evidence. Questions are evidence, and they come next.</p>
       </section>
     </>
   );
 }
 
 function FileLink({ workspaceId, file, onLocked }: { workspaceId: string; file: { label: string; key: string }; onLocked: () => void }) {
+  const [err, setErr] = useState<string | null>(null);
   async function open(e: React.MouseEvent) {
-    e.preventDefault();
+    e.preventDefault(); setErr(null);
     const url = `/api/workspaces/${workspaceId}/alevel/file?view=1&key=${encodeURIComponent(file.key)}`;
-    /* Check the gate first, so a locked file asks for the password instead of opening an error tab. */
+    /* Ask first, so a locked file asks for the password instead of opening an error tab. */
     const res = await fetch(`${url}&check=1`);
     if (res.status === 403) { onLocked(); return; }
-    if (!res.ok) { window.alert(await res.text().catch(() => "That file couldn't be opened.")); return; }
+    if (!res.ok) { setErr(await res.text().catch(() => "That file couldn't be opened.")); return; }
     window.open(url, "_blank", "noopener");
   }
-  return <a href="#" className="lit-soft al-file" onClick={(e) => void open(e)}>{file.label} <ExternalLink size={13} aria-hidden /></a>;
+  return (
+    <>
+      <a href="#" className="ax-file" onClick={(e) => void open(e)}>{file.label} <ExternalLink size={13} aria-hidden /></a>
+      {err && <p className="ax-error">{err}</p>}
+    </>
+  );
 }
 
 function Unlock({ onDone }: { onDone: () => void }) {
@@ -205,104 +216,110 @@ function Unlock({ onDone }: { onDone: () => void }) {
     if (res.ok) onDone(); else setErr((await res.json()).error ?? "That password isn't right.");
   }
   return (
-    <form className="al-unlock" onSubmit={(e) => void go(e)}>
-      <p className="al-panel-m">Your papers are private. Enter your papers password once on this device.</p>
-      <div className="lit-row">
-        <input className="lit-input al-unlock-in" type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Password" autoComplete="current-password" />
-        <button type="submit" className="lit-soft">Unlock</button>
+    <form onSubmit={(e) => void go(e)}>
+      <p className="ax-card-m">Your papers are private. Enter your papers password once on this device.</p>
+      <div className="ax-row">
+        <input className="ax-input" style={{ maxWidth: 240, background: "var(--ax-bg)" }} type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Password" autoComplete="current-password" />
+        <button type="submit" className="ax-btn ax-btn--ink">Unlock</button>
       </div>
-      {err && <p className="lit-error" role="alert">{err}</p>}
+      {err && <p className="ax-error" role="alert">{err}</p>}
     </form>
   );
 }
 
-function Work({ workspaceId, sessionId, task, resource, objectives, busy, onDone }: { workspaceId: string; sessionId: string; task: TaskView; resource: Res; objectives: Obj[]; busy: boolean; onDone: () => void }) {
+function Work({ workspaceId, sessionId, task, resource, objectives, setAction }: { workspaceId: string; sessionId: string; task: TaskView; resource: Res; objectives: Obj[]; setAction: (a: Action) => void }) {
   const [phase, setPhase] = useState<"do" | "mark">("do");
   const [locked, setLocked] = useState(false);
   const [marks, setMarks] = useState("");
   const [rating, setRating] = useState<string | null>(null);
   const [seen, setSeen] = useState(false);
   const [helped, setHelped] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [started] = useState(() => Date.now());
   const paper = resource.files.find((f) => f.label === "Paper" || f.label === "Booklet") ?? resource.files[0];
   const answers = resource.files.filter((f) => f !== paper);
   const max = resource.marks ?? 0;
 
-  async function save() {
-    setErr(null);
-    const n = Number(marks);
-    if (resource.kind === "paper" && (!marks.trim() || !Number.isFinite(n) || n < 0 || n > max)) { setErr(`Enter your mark, from 0 to ${max}.`); return; }
-    if (resource.kind === "booklet" && !rating) { setErr("Say how it went."); return; }
-    setSaving(true);
-    const res = await fetch(`/api/workspaces/${workspaceId}/alevel/attempts`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        resource: resource.id, marks: resource.kind === "paper" ? n : undefined, rating: rating ?? undefined,
-        unseen: !seen, assisted: helped, focus: task.focus, sessionId, idem: key(),
-        minutes: Math.round((Date.now() - started) / 60_000),
-      }),
+  useEffect(() => {
+    if (phase === "do") {
+      setAction({ label: "I've finished", run: async () => { setPhase("mark"); return false; } });
+      return;
+    }
+    setAction({
+      label: "Save and continue",
+      run: async () => {
+        setErr(null);
+        const n = Number(marks);
+        if (resource.kind === "paper" && (!marks.trim() || !Number.isFinite(n) || n < 0 || n > max)) { setErr(`Enter your mark, from 0 to ${max}.`); return false; }
+        if (resource.kind === "booklet" && !rating) { setErr("Say how it went."); return false; }
+        const res = await fetch(`/api/workspaces/${workspaceId}/alevel/attempts`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            resource: resource.id, marks: resource.kind === "paper" ? n : undefined, rating: rating ?? undefined,
+            unseen: !seen, assisted: helped, focus: task.focus, sessionId, idem: key(),
+            minutes: Math.round((Date.now() - started) / 60_000),
+          }),
+        });
+        if (!res.ok) { setErr((await res.json()).error ?? "That didn't save."); return false; }
+        return true;
+      },
     });
-    setSaving(false);
-    if (!res.ok) { setErr((await res.json()).error ?? "That didn't save."); return; }
-    onDone();
-  }
+  }, [phase, marks, rating, seen, helped, resource, max, task.focus, workspaceId, sessionId, started, setAction]);
 
   return (
     <>
-      <section className="al-panel al-res">
-        <p className="al-panel-t">{resource.title}</p>
-        <p className="al-panel-m">
-          {resource.kind === "paper" ? `${resource.marks ?? "?"} marks${resource.minutes ? `, about ${resource.minutes} minutes` : ""}.` : resource.pages ? `For this chapter: ${resource.pages}.` : ""}
-          {" "}{resource.provenance}.
+      <section className="ax-block ax-card">
+        <p className="ax-card-t">{resource.title}</p>
+        <p className="ax-card-m">
+          {resource.kind === "paper" ? `${resource.marks ?? "?"} marks${resource.minutes ? `, about ${resource.minutes} minutes` : ""}. ` : resource.pages ? `For this chapter: ${resource.pages}. ` : ""}
+          {resource.provenance}.
         </p>
-        {locked ? <Unlock onDone={() => setLocked(false)} /> : (
-          <div className="lit-row">
+        {locked ? <div className="ax-row"><Unlock onDone={() => setLocked(false)} /></div> : (
+          <div className="ax-row">
             {paper && <FileLink workspaceId={workspaceId} file={paper} onLocked={() => setLocked(true)} />}
             {phase === "mark" && answers.map((f) => <FileLink key={f.key} workspaceId={workspaceId} file={f} onLocked={() => setLocked(true)} />)}
           </div>
         )}
-        {phase === "do" ? (
-          <>
-            <p className="lit-hint">
-              {resource.kind === "paper" ? "Do it without notes, in the time if you can, on paper or a whiteboard. The answers open once you've finished." : "Work through the questions for this chapter. The booklet has no answers, so check with your worked solutions or your tutor where you can."}
-            </p>
-            <div className="lit-row"><button type="button" className="lit-primary" onClick={() => setPhase("mark")}>I&apos;ve finished</button></div>
-          </>
-        ) : (
-          <div className="al-mark">
-            {resource.kind === "paper" ? (
-              <label className="lit-field al-marks">
-                <span>Your mark{answers.length ? ", using the mark scheme" : ""}</span>
-                <span className="al-marks-row"><input className="lit-input" inputMode="decimal" value={marks} onChange={(e) => setMarks(e.target.value)} aria-label="Marks" /> <span>out of {max}</span></span>
-              </label>
-            ) : (
-              <div className="lit-field">
-                <span>How did it go?</span>
-                <div className="al-seg" role="radiogroup" aria-label="How it went">
-                  {RATINGS.map((x) => <button key={x.v} type="button" role="radio" aria-checked={rating === x.v} className="al-seg-b" onClick={() => setRating(x.v)}>{x.label}</button>)}
-                </div>
-              </div>
-            )}
-            <label className="al-check"><input type="checkbox" checked={seen} onChange={(e) => setSeen(e.target.checked)} /> I&apos;d seen these questions before</label>
-            <label className="al-check"><input type="checkbox" checked={helped} onChange={(e) => setHelped(e.target.checked)} /> I used notes, hints or the answers while doing it</label>
-            <div className="lit-row">
-              <button type="button" className="lit-primary" disabled={busy || saving} onClick={() => void save()}>{saving ? "Saving…" : "Save and continue"}</button>
-            </div>
-          </div>
-        )}
-        {err && <p className="lit-error" role="alert">{err}</p>}
       </section>
-      <details className="al-details">
-        <summary>What this covers ({objectives.length})</summary>
+
+      {phase === "do" ? (
+        <p className="ax-note">
+          {resource.kind === "paper"
+            ? "Do it without notes, in the time if you can, on paper or a whiteboard. The answers open once you've finished."
+            : "Work through the questions for this chapter. The booklet has no answers, so check against worked solutions or with your teacher where you can."}
+        </p>
+      ) : (
+        <section className="ax-block">
+          {resource.kind === "paper" ? (
+            <>
+              <p className="ax-block-t">Your mark{answers.length ? ", using the mark scheme" : ""}</p>
+              <div className="ax-marks"><input className="ax-input" inputMode="decimal" value={marks} onChange={(e) => setMarks(e.target.value)} aria-label="Marks" autoFocus /> <span>out of {max}</span></div>
+            </>
+          ) : (
+            <>
+              <p className="ax-block-t">How did it go?</p>
+              <div className="ax-choices" role="radiogroup" aria-label="How it went">
+                {RATINGS.map((x) => <button key={x.v} type="button" role="radio" aria-checked={rating === x.v} className="ax-choice" onClick={() => setRating(x.v)}>{x.label}</button>)}
+              </div>
+            </>
+          )}
+          <div style={{ display: "grid", gap: 10, marginTop: 18 }}>
+            <label className="ax-check"><input type="checkbox" checked={seen} onChange={(e) => setSeen(e.target.checked)} /> I&apos;d seen these questions before</label>
+            <label className="ax-check"><input type="checkbox" checked={helped} onChange={(e) => setHelped(e.target.checked)} /> I used notes, hints or the answers while doing it</label>
+          </div>
+          {err && <p className="ax-error" role="alert">{err}</p>}
+        </section>
+      )}
+
+      <details className="ax-block">
+        <summary className="ax-block-t" style={{ cursor: "pointer" }}>What this covers ({objectives.length})</summary>
         <Objectives objectives={objectives} />
       </details>
     </>
   );
 }
 
-function SessionDone({ workspaceId, summary }: { workspaceId: string; summary: Summary | null }) {
+function SessionDone({ workspaceId, summary, subject }: { workspaceId: string; summary: Summary | null; subject: string }) {
   const lines: string[] = [];
   if (summary) {
     for (const a of summary.attempts) lines.push(a.maxMarks ? `${a.title}: ${a.marks} out of ${a.maxMarks}.` : `${a.title}: practised.`);
@@ -310,13 +327,13 @@ function SessionDone({ workspaceId, summary }: { workspaceId: string; summary: S
     if (summary.secure.length) lines.push(`Secure now: ${summary.secure.slice(0, 4).join("; ")}${summary.secure.length > 4 ? ` and ${summary.secure.length - 4} more` : ""}.`);
   }
   return (
-    <div className="al-session">
-      <h1 className="lit-h1">Session complete.</h1>
-      {summary && <p className="lit-lede">{summary.done} {summary.done === 1 ? "task" : "tasks"} done{summary.skipped ? `, ${summary.skipped} skipped` : ""}, {summary.minutes} min.</p>}
-      {lines.length > 0 ? <ul className="al-done">{lines.map((l, i) => <li key={i}>{l}</li>)}</ul> : <p className="lit-empty">Nothing was marked this time, so there&apos;s nothing new to show yet.</p>}
-      <div className="lit-row">
-        <Link href={alHref(workspaceId, "today")} className="lit-primary lit-primary--link">Back to Today</Link>
-        <Link href={alHref(workspaceId, "progress")} className="lit-more">See progress <ArrowRight size={14} aria-hidden /></Link>
+    <div className="ax-lesson" data-subject={subject}>
+      <h1 className="ax-lesson-h">Session complete</h1>
+      {summary && <p className="ax-lesson-why">{summary.done} {summary.done === 1 ? "task" : "tasks"} done{summary.skipped ? `, ${summary.skipped} skipped` : ""}, {summary.minutes} minutes.</p>}
+      {lines.length > 0 ? <ul className="ax-done-list">{lines.map((l, i) => <li key={i}>{l}</li>)}</ul> : <p className="ax-note">Nothing was marked this time, so there&apos;s nothing new to show yet.</p>}
+      <div className="ax-row" style={{ marginTop: 28 }}>
+        <Link href={alHref(workspaceId, "today")} className="ax-btn">Back to Today</Link>
+        <Link href={alHref(workspaceId, "progress")} className="ax-link">See progress <ArrowRight size={14} aria-hidden /></Link>
       </div>
     </div>
   );

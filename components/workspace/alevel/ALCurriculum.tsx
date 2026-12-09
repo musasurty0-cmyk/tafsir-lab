@@ -1,15 +1,15 @@
 "use client";
 
 /**
- * The curriculum: every unit of a subject in teaching order, with where
- * school is and how much of it is secure. Opening a unit shows its
- * objectives in the board's words, what each needs first, and what there is
- * to work from, with Learn, Practise and Test one tap away.
+ * The curriculum: every topic of a subject, grouped as the course groups
+ * them, with where school is and how much is secure. Opening a topic shows
+ * its objectives in the board's words, what each builds on, and what there
+ * is to work from, with Learn, Practise and Test one tap away.
  */
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import { SCHOOL, STATE } from "./words";
 import type { SchoolStatus } from "@/lib/alevel/school";
 
@@ -33,6 +33,9 @@ export default function ALCurriculum({ workspaceId }: { workspaceId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const base = `/api/workspaces/${workspaceId}/alevel`;
+
+  /* The sidebar's subject links change the query, not the component. */
+  useEffect(() => { const s = params.get("s"); if (s && s !== subject) { setSubject(s); setV(null); setOpen(null); } }, [params, subject]);
 
   const load = useCallback(async (s: string) => {
     const res = await fetch(`${base}/curriculum/${s}`);
@@ -58,33 +61,37 @@ export default function ALCurriculum({ workspaceId }: { workspaceId: string }) {
     await load(subject);
   }
 
-  /* Group units by module (Chemistry) or by stream (Maths); Biology is one list. */
   const groups: { title: string; units: Unit[] }[] = [];
   if (v) {
     for (const u of v.units) {
-      const title = u.module ?? (v.streams.length > 1 ? `Year ${u.year} ${v.streams.find((s) => s.id === u.stream)?.name ?? ""}` : `Year ${u.year}`);
-      const g = groups.at(-1);
-      if (g && g.title === title) g.units.push(u); else groups.push({ title, units: [u] });
+      const strand = v.streams.length > 1 && !u.module ? v.streams.find((s) => s.id === u.stream)?.name : null;
+      const title = u.module ?? (strand ? `Year ${u.year} ${strand}` : `Year ${u.year}`);
+      const g = groups.find((x) => x.title === title);
+      if (g) g.units.push(u); else groups.push({ title, units: [u] });
     }
   }
 
   return (
-    <div className="al-curr">
-      <div className="al-seg al-subject-seg" role="tablist" aria-label="Subject">
-        {SUBJECTS.map((s) => <button key={s.id} type="button" role="tab" aria-selected={subject === s.id} className="al-seg-b" onClick={() => pick(s.id)}>{s.label}</button>)}
+    <div className="ax-page" data-subject={subject}>
+      <div className="ax-tabs" role="tablist" aria-label="Subject">
+        {SUBJECTS.map((s) => (
+          <button key={s.id} type="button" role="tab" aria-selected={subject === s.id} className="ax-tab" data-subject={s.id} onClick={() => pick(s.id)}>
+            <span className="ax-dot" aria-hidden /> {s.label}
+          </button>
+        ))}
       </div>
-      {!v ? <p className="lit-hint">Loading…</p> : (
+      {!v ? <p className="ax-meta">Loading…</p> : (
         <>
-          <h1 className="lit-h1 al-curr-h">{v.subject.name}</h1>
-          <p className="lit-lede">
+          <h1 className="ax-h1">{v.subject.name}</h1>
+          <p className="ax-sub">
             {v.subject.board} {v.subject.qual}, {v.subject.version}.{" "}
-            {v.subject.sourceUrl && <a className="lit-more" href={v.subject.sourceUrl} target="_blank" rel="noopener noreferrer">Specification <ExternalLink size={12} aria-hidden /></a>}
+            {v.subject.sourceUrl && <a className="ax-link" href={v.subject.sourceUrl} target="_blank" rel="noopener noreferrer">Specification <ExternalLink size={12} aria-hidden /></a>}
           </p>
-          {error && <p className="lit-error" role="alert">{error}</p>}
+          {error && <p className="ax-error" role="alert">{error}</p>}
           {groups.map((g) => (
-            <section key={g.title} className="lit-group">
-              <h2 className="lit-h3">{g.title}</h2>
-              <ul className="al-units">
+            <section key={g.title} className="ax-group">
+              <h2 className="ax-group-h">{g.title}</h2>
+              <ul>
                 {g.units.map((u) => {
                   const total = u.objectives.length;
                   const secure = u.objectives.filter((o) => SECURE.has(o.state)).length;
@@ -92,44 +99,42 @@ export default function ALCurriculum({ workspaceId }: { workspaceId: string }) {
                   const due = u.objectives.filter((o) => o.review).length;
                   const isOpen = open === u.id;
                   return (
-                    <li key={u.id} className="al-unit" data-open={isOpen || undefined}>
-                      <button type="button" className="al-unit-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : u.id)}>
-                        <span className="al-unit-code">{u.code}</span>
-                        <span className="al-unit-t">{u.title}</span>
-                        <span className="al-school" data-s={u.throughout ? undefined : u.school}>{u.throughout ? "Throughout the course" : SCHOOL[u.school]}</span>
-                        <span className="al-meter" aria-label={`${secure} of ${total} secure`}>
-                          <i style={{ width: `${(secure / Math.max(1, total)) * 100}%` }} />
-                          <i data-k="started" style={{ width: `${(started / Math.max(1, total)) * 100}%` }} />
-                        </span>
-                        <span className="al-unit-n">{secure}/{total}{due ? ` · ${due} due` : ""}</span>
+                    <li key={u.id}>
+                      <button type="button" className="ax-unit-h" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : u.id)}>
+                        <ChevronRight size={14} aria-hidden />
+                        <span className="ax-unit-code">{u.code.replace(/^Year \d /, "")}</span>
+                        <span className="ax-unit-t">{u.title}</span>
+                        <span className="ax-tag" data-s={u.throughout ? "unsure" : u.school}>{u.throughout ? "Throughout" : u.school === "unsure" ? "" : SCHOOL[u.school]}</span>
+                        <span className="ax-bar" aria-hidden><i style={{ width: `${(secure / Math.max(1, total)) * 100}%` }} /><i style={{ width: `${(started / Math.max(1, total)) * 100}%` }} /></span>
+                        <span className="ax-unit-n">{secure}/{total}{due ? `, ${due} due` : ""}</span>
                       </button>
                       {isOpen && (
-                        <div className="al-unit-body">
-                          <div className="lit-row al-unit-actions">
-                            <button type="button" className="lit-soft" disabled={!!busy} onClick={() => void start(u.id, "learn")}>Learn</button>
-                            {u.resources.length > 0 && <button type="button" className="lit-soft" disabled={!!busy} onClick={() => void start(u.id, "practise")}>Practise</button>}
-                            {u.resources.some((r) => r.kind === "paper") && <button type="button" className="lit-soft" disabled={!!busy} onClick={() => void start(u.id, "test")}>Test</button>}
-                            <span className="lit-spacer" />
-                            {!u.throughout && <label className="al-school-set">
-                              <span>At school</span>
-                              <select className="lit-input" value={u.school} onChange={(e) => void setSchool(u.id, e.target.value === "auto" ? null : e.target.value as SchoolStatus)}>
-                                <option value="auto">From your class position</option>
-                                {(["taught", "missed", "current", "not_taught", "unsure"] as SchoolStatus[]).map((s) => <option key={s} value={s}>{SCHOOL[s]}</option>)}
+                        <div className="ax-unit-b">
+                          <div className="ax-unit-acts">
+                            <button type="button" className="ax-quiet ax-quiet--c" disabled={!!busy} onClick={() => void start(u.id, "learn")}>Learn</button>
+                            {u.resources.length > 0 && <button type="button" className="ax-quiet ax-quiet--c" disabled={!!busy} onClick={() => void start(u.id, "practise")}>Practise</button>}
+                            {u.resources.some((r) => r.kind === "paper") && <button type="button" className="ax-quiet ax-quiet--c" disabled={!!busy} onClick={() => void start(u.id, "test")}>Test</button>}
+                            <span className="ax-spacer" />
+                            {!u.throughout && (
+                              <select className="ax-select" aria-label="At school" value={u.school} onChange={(e) => void setSchool(u.id, e.target.value === "unsure" ? null : e.target.value as SchoolStatus)}>
+                                {(["unsure", "taught", "missed", "current", "not_taught"] as SchoolStatus[]).map((s) => <option key={s} value={s}>{s === "unsure" ? "School: not marked" : `School: ${SCHOOL[s].toLowerCase()}`}</option>)}
                               </select>
-                            </label>}
+                            )}
                           </div>
-                          <ol className="al-obj-list al-obj-list--unit">
+                          <ol className="ax-ul">
                             {u.objectives.map((o) => (
-                              <li key={o.id} className="al-obj">
-                                <p className="al-obj-code">{o.code} <span className="al-state" data-state={o.state}>{STATE[o.state]}{o.review ? ", due for review" : ""}</span></p>
-                                <p className="al-obj-text">{o.name}</p>
-                                {o.needs.length > 0 && <p className="al-needs">Builds on: {o.needs.map((n) => `${n.name} (${STATE[n.state].toLowerCase()})`).join("; ")}</p>}
+                              <li key={o.id}>
+                                <p className="ax-obj-c">{o.code} <span className="ax-state" data-state={o.state}>{STATE[o.state]}{o.review ? ", due for review" : ""}</span></p>
+                                <p className="ax-obj-x">{o.name}</p>
+                                {o.needs.length > 0 && <p className="ax-needs">Builds on {o.needs.map((n) => `${n.name} (${STATE[n.state].toLowerCase()})`).join("; ")}</p>}
                               </li>
                             ))}
                           </ol>
-                          {u.resources.length > 0 ? (
-                            <p className="lit-hint">To work from: {u.resources.map((r) => `${r.title}${r.marks ? ` (${r.marks} marks)` : r.pages ? ` (${r.pages})` : ""}${r.attempted ? ", done before" : ""}`).join("; ")}.</p>
-                          ) : <p className="lit-hint">No practice papers or booklets for this unit yet.</p>}
+                          <p className="ax-note">
+                            {u.resources.length > 0
+                              ? <>To work from: {u.resources.map((r) => `${r.title}${r.marks ? ` (${r.marks} marks)` : r.pages ? ` (${r.pages})` : ""}${r.attempted ? ", done before" : ""}`).join("; ")}.</>
+                              : "No practice papers or booklets for this topic yet."}
+                          </p>
                         </div>
                       )}
                     </li>

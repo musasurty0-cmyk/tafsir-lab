@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { index, type Curriculum, type Objective } from "./curriculum";
 import { mastery, masteryMap, type Evidence } from "./mastery";
-import { EMPTY_SCHOOL, objectiveStatus, unitStatus, type School } from "./school";
+import { EMPTY_SCHOOL, asSchool, nextUnits, objectiveStatus, unitStatus, type School, type Teacher } from "./school";
 import { candidates, plan, DEFAULT_PREFS, type Prefs } from "./scheduler";
 import type { Resource } from "./resources";
 
@@ -49,7 +49,8 @@ const ev = (objectiveId: string, score: number | null, daysAgo: number, more: Pa
   independent: true, selfMarked: false, unseen: true, at: ago(daysAgo), ...more,
 });
 
-const school = (s: Partial<School>): School => ({ ...EMPTY_SCHOOL, streams: {}, units: {}, assessments: [], ...s });
+const school = (s: Partial<School>): School => ({ ...EMPTY_SCHOOL, teachers: {}, units: {}, assessments: [], ...s });
+const T = (unit: string, id = "a"): Teacher => ({ id, name: "", unit, next: null });
 
 const paper = (id: string, objectives: string[], minutes = 60): Resource => ({
   id, kind: "paper", title: id, subject: "chemistry", objectives, units: [], marks: 50, minutes, pages: null, questions: null,
@@ -107,19 +108,26 @@ describe("mastery", () => {
 });
 
 describe("school", () => {
-  it("units before the class's count as taught only once confirmed", () => {
-    expect(unitStatus(ix, school({ streams: { chemistry: { unit: "c2" } } }), "c1")).toBe("unsure");
-    expect(unitStatus(ix, school({ streams: { chemistry: { unit: "c2", confirmed: true } } }), "c1")).toBe("taught");
-    expect(unitStatus(ix, school({ streams: { chemistry: { unit: "c2" } } }), "c3")).toBe("not_taught");
+  it("each teacher's topic is current, in any order; nothing else is assumed", () => {
+    const s = school({ teachers: { chemistry: [T("c3"), T("c1")] } });
+    expect(unitStatus(ix, s, "c3")).toBe("current");
+    expect(unitStatus(ix, s, "c1")).toBe("current");
+    expect(unitStatus(ix, s, "c2")).toBe("unsure");
   });
-  it("marking a unit missed wins, and evidence is untouched by it", () => {
-    const s = school({ streams: { chemistry: { unit: "c2", confirmed: true } }, units: { c1: "missed" } });
+  it("marking a unit wins, and evidence is untouched by it", () => {
+    const s = school({ teachers: { chemistry: [T("c2")] }, units: { c1: "missed", c3: "taught" } });
     expect(unitStatus(ix, s, "c1")).toBe("missed");
+    expect(objectiveStatus(ix, s, "c3a")).toBe("taught");
   });
-  it("the point reached inside the current unit splits it", () => {
-    const s = school({ streams: { chemistry: { unit: "c2", objective: "c2b" } } });
-    expect(objectiveStatus(ix, s, "c2a")).toBe("taught");
-    expect(objectiveStatus(ix, s, "c2b")).toBe("current");
+  it("gets ahead on what the teacher does next, or the next uncovered topic", () => {
+    expect(nextUnits(ix, C.subjects[0], school({ teachers: { chemistry: [{ ...T("c1"), next: "c3" }] } }), 1)).toEqual(["c3"]);
+    expect(nextUnits(ix, C.subjects[0], school({ teachers: { chemistry: [T("c1")] }, units: { c2: "taught" } }), 1)).toEqual(["c3"]);
+  });
+  it("reads the first version's one-class-per-stream positions", () => {
+    const s = asSchool({ v: 1, streams: { chemistry: { unit: "c2", confirmed: true }, pure: { unit: "m1" } }, units: { c1: "missed" }, assessments: [] });
+    expect(s.teachers.chemistry[0].unit).toBe("c2");
+    expect(s.teachers.maths[0].unit).toBe("m1");
+    expect(s.units.c1).toBe("missed");
   });
 });
 
@@ -128,7 +136,7 @@ describe("scheduler", () => {
     expect(candidates(run(EMPTY_SCHOOL, []))[0].kind).toBe("setup");
   });
   it("puts missed content ahead of the current topic, and learning first when nothing is known", () => {
-    const s = school({ streams: { chemistry: { unit: "c2", confirmed: true }, pure: { unit: "m1", confirmed: true } }, units: { c1: "missed" } });
+    const s = school({ teachers: { chemistry: [T("c2")], maths: [T("m1")] }, units: { c1: "missed" } });
     const t = candidates(run(s, []));
     const missed = t.findIndex((x) => x.reason === "missed"), current = t.findIndex((x) => x.reason === "current");
     expect(missed).toBeGreaterThanOrEqual(0);
@@ -136,20 +144,20 @@ describe("scheduler", () => {
     expect(t[missed].kind).toBe("learn");
   });
   it("checks taught-but-unchecked work with a paper, not by reteaching it", () => {
-    const s = school({ streams: { chemistry: { unit: "c3", confirmed: true }, pure: { unit: "m1" } } });
+    const s = school({ teachers: { chemistry: [T("c3")], maths: [T("m1")] }, units: { c1: "taught", c2: "taught" } });
     const t = candidates(run(s, [], {}, [paper("paper:t1", ["c1a", "c1b"])]));
     const check = t.find((x) => x.unit === "c1")!;
     expect(check.kind).toBe("check");
     expect(check.resource).toBe("paper:t1");
   });
   it("does not reteach a student who is already secure", () => {
-    const s = school({ streams: { chemistry: { unit: "c2", confirmed: true }, pure: { unit: "m1" } } });
+    const s = school({ teachers: { chemistry: [T("c2")], maths: [T("m1")] }, units: { c1: "taught" } });
     const e = ["c1a", "c1b"].flatMap((id) => [ev(id, 0.9, 3), ev(id, 0.95, 1, { dimension: "exam" })]);
     const t = candidates(run(s, e));
     expect(t.some((x) => x.unit === "c1" && (x.kind === "learn" || x.kind === "check"))).toBe(false);
   });
   it("traces a repeated failure back to a weak essential prerequisite", () => {
-    const s = school({ streams: { pure: { unit: "m2" }, chemistry: { unit: "c1" } } });
+    const s = school({ teachers: { maths: [T("m2")], chemistry: [T("c1")] } });
     const e = [ev("m2a", 0.1, 2), ev("m2a", 0.2, 1), ev("m1a", 0.3, 5)];
     const t = candidates(run(s, e));
     const pre = t.find((x) => x.reason === "prerequisite");
@@ -158,28 +166,28 @@ describe("scheduler", () => {
     expect(pre?.why).toContain("Objective m2a");
   });
   it("keeps a share of the plan for reviews even with a large backlog", () => {
-    const s = school({ streams: { chemistry: { unit: "c3", confirmed: true }, pure: { unit: "m2", confirmed: true } }, units: { c1: "missed", c2: "missed", m1: "missed" } });
+    const s = school({ teachers: { chemistry: [T("c3")], maths: [T("m2")] }, units: { c1: "missed", c2: "missed", m1: "missed" } });
     const e = [ev("c3a", 0.9, 30), ev("c3a", 0.9, 29)];
     const p = plan(run(s, e, { minutes: 60, mode: "catch_up" }));
     expect(p.tasks[0].reason).toBe("review");
   });
   it("only gets ahead once the backlog is small", () => {
-    const behind = school({ streams: { chemistry: { unit: "c2", confirmed: true }, pure: { unit: "m1" } }, units: { c1: "missed" } });
+    const behind = school({ teachers: { chemistry: [T("c2")], maths: [T("m1")] }, units: { c1: "missed" } });
     const many = { ...C, subjects: C.subjects };
     void many;
-    const caughtUp = school({ streams: { chemistry: { unit: "c2", confirmed: true }, pure: { unit: "m1" } } });
+    const caughtUp = school({ teachers: { chemistry: [T("c2")], maths: [T("m1")] }, units: { c1: "taught" } });
     const secure = ["c1a", "c1b", "c2a", "c2b"].flatMap((id) => [ev(id, 0.9, 3), ev(id, 0.95, 1, { dimension: "exam" })]);
     expect(candidates(run(caughtUp, secure)).some((x) => x.reason === "ahead" && x.unit === "c3")).toBe(true);
     expect(candidates(run(behind, [], { mode: "catch_up" })).some((x) => x.reason === "ahead")).toBe(false);
   });
   it("keeps low-energy sessions short", () => {
-    const s = school({ streams: { chemistry: { unit: "c2", confirmed: true }, pure: { unit: "m2" } }, units: { c1: "missed" } });
+    const s = school({ teachers: { chemistry: [T("c2")], maths: [T("m2")] }, units: { c1: "missed" } });
     const p = plan(run(s, [], { energy: "low", minutes: null }, [paper("paper:t1", ["c1a", "c1b"], 60)]));
     expect(p.minutes).toBeLessThanOrEqual(45);
     expect(p.tasks.every((t) => t.minutes[1] <= 25)).toBe(true);
   });
   it("respects a subject focus and skipped tasks", () => {
-    const s = school({ streams: { chemistry: { unit: "c2" }, pure: { unit: "m2" } } });
+    const s = school({ teachers: { chemistry: [T("c2")], maths: [T("m2")] } });
     const only = candidates(run(s, [], { subject: "maths" }));
     expect(only.every((t) => t.subject === "maths")).toBe(true);
     const first = candidates(run(s, []))[0];
@@ -187,14 +195,14 @@ describe("scheduler", () => {
     expect(again.some((t) => t.key === first.key)).toBe(false);
   });
   it("moves on once evidence comes in", () => {
-    const s = school({ streams: { chemistry: { unit: "c2" }, pure: { unit: "m2" } } });
+    const s = school({ teachers: { chemistry: [T("c2")], maths: [T("m2")] } });
     const before = candidates(run(s, []))[0];
     const done = before.focus.flatMap((id) => [ev(id, 0.9, 3), ev(id, 0.9, 1, { dimension: "exam" })]);
     const after = candidates(run(s, done))[0];
     expect(after.key).not.toBe(before.key);
   });
   it("never lets a missed day pile into an overwhelming plan", () => {
-    const s = school({ streams: { chemistry: { unit: "c3", confirmed: true }, pure: { unit: "m2", confirmed: true } } });
+    const s = school({ teachers: { chemistry: [T("c3")], maths: [T("m2")] }, units: { c1: "taught", c2: "taught", m1: "taught" } });
     const e = ["c1a", "c1b", "c2a", "c2b", "m1a"].flatMap((id) => [ev(id, 0.9, 40), ev(id, 0.9, 39)]);
     const p = plan(run(s, e, { minutes: 60 }));
     expect(p.minutes).toBeLessThanOrEqual(75);

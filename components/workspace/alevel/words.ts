@@ -52,3 +52,6 @@ export function coverLine(t: Pick<TaskView, "focusNames" | "focus">, max = 2): s
   const more = t.focus.length - Math.min(max, t.focusNames.length);
   return more > 0 ? `${names}, and ${more} more` : names;
 }
+
+/** "Mr Khan", or "Teacher 1" when no name was given. */
+export const teacherName = (t: { id: string; name: string }) => t.name || `Teacher ${t.id.charCodeAt(0) - 96}`;

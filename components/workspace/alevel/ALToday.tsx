@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * Today: one thing to do, one button to start it. Below it, the rest of the
- * day's plan, each line with its reason; below that, where each subject
- * stands. The time and energy pickers change the plan in place; the plan
- * itself is never something to manage.
+ * Today: one thing to do and one button to start it. Below it, the rest of
+ * the day's plan, each line with its reason; below that, the three subjects.
+ * Time and energy change the plan in place; the plan itself is never
+ * something to manage.
  */
 
 import Link from "next/link";
@@ -13,8 +13,9 @@ import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import type { TaskView } from "@/lib/services/alevel.service";
 import type { Energy } from "@/lib/alevel/scheduler";
-import { alHref } from "./ALShell";
-import { REASON, coverLine, minutesRange, taskTitle } from "./words";
+import { alHref } from "./href";
+import Glyph from "./Glyph";
+import { REASON, coverLine, minutesRange, taskTitle, teacherName } from "./words";
 
 type Today = {
   prefs: { minutes: number | null; energy: Energy; mode: string; subject: string | null };
@@ -25,30 +26,31 @@ type Today = {
   subjects: {
     id: string; name: string; qual: string; total: number; counts: Record<string, number>;
     review: number; missedOpen: number; taughtOpen: number; positioned: boolean;
-    streams: { id: string; name: string; unit: { id: string; code: string; title: string } | null }[];
+    teachers: { id: string; name: string; unit: { id: string; code: string; title: string } | null }[];
   }[];
   setup: boolean;
 };
 
-const TIMES: { v: number | null; label: string }[] = [
-  { v: 15, label: "15 min" }, { v: 30, label: "30 min" }, { v: 60, label: "1 hour" }, { v: 90, label: "1½ hours" },
-  { v: 120, label: "2 hours" }, { v: 180, label: "3 hours" }, { v: null, label: "No limit" },
+const TIMES: { v: string; label: string }[] = [
+  { v: "15", label: "15 minutes" }, { v: "30", label: "30 minutes" }, { v: "60", label: "1 hour" }, { v: "90", label: "1½ hours" },
+  { v: "120", label: "2 hours" }, { v: "180", label: "3 hours" }, { v: "open", label: "No time limit" },
 ];
-const ENERGY: { v: Energy; label: string }[] = [{ v: "low", label: "Low energy" }, { v: "normal", label: "Normal" }, { v: "high", label: "High focus" }];
+const ENERGY: { v: Energy; label: string }[] = [{ v: "low", label: "Low energy" }, { v: "normal", label: "Normal energy" }, { v: "high", label: "High focus" }];
 
 function greeting(d = new Date()) {
   const h = d.getHours();
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
+const todayLine = () => new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
 export default function ALToday({ workspaceId, initial }: { workspaceId: string; initial: Today }) {
   const router = useRouter();
   const [t, setT] = useState(initial);
   const [minutes, setMinutes] = useState<number | null>(initial.prefs.minutes);
   const [energy, setEnergy] = useState<Energy>(initial.prefs.energy);
+  const [saved, setSaved] = useState({ minutes: initial.prefs.minutes, energy: initial.prefs.energy });
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState({ minutes: initial.prefs.minutes, energy: initial.prefs.energy });
   const changed = minutes !== saved.minutes || energy !== saved.energy;
 
   async function replan(m: number | null, e: Energy) {
@@ -78,16 +80,24 @@ export default function ALToday({ workspaceId, initial }: { workspaceId: string;
     setSaved({ minutes, energy });
   }
 
+  const head = (
+    <>
+      <p className="ax-kicker">{todayLine()}</p>
+      <h1 className="ax-h1">{greeting()}</h1>
+    </>
+  );
+
   if (t.setup) {
     return (
-      <div className="al-today">
-        <h1 className="lit-h1">{greeting()}.</h1>
-        <section className="lit-continue al-hero">
-          <p className="lit-k">First</p>
-          <p className="lit-continue-t">Where are your classes?</p>
-          <p className="lit-continue-m">Pick the topic each class is on, and mark anything you missed. It takes a minute, and everything after this is planned for you.</p>
-          <div className="lit-row">
-            <Link href={`${alHref(workspaceId, "settings")}#school`} className="lit-primary lit-primary--link">Set up</Link>
+      <div className="ax-page">
+        {head}
+        <section className="ax-next" data-subject="maths">
+          <div className="ax-glyph"><Glyph subject="maths" /></div>
+          <div>
+            <p className="ax-next-k">First</p>
+            <p className="ax-next-t">What are your teachers on?</p>
+            <p className="ax-next-why">Each subject has two teachers. Pick what each is teaching now, and tap anything already covered or missed. After that, every session is planned for you.</p>
+            <div className="ax-row"><Link href={`${alHref(workspaceId, "settings")}#school`} className="ax-btn ax-btn--ink">Set up</Link></div>
           </div>
         </section>
       </div>
@@ -97,85 +107,94 @@ export default function ALToday({ workspaceId, initial }: { workspaceId: string;
   const first = t.plan[0];
   const rest = t.plan.slice(1);
   return (
-    <div className="al-today">
-      <h1 className="lit-h1">{greeting()}.</h1>
+    <div className="ax-page">
+      {head}
 
       {t.session ? (
-        <section className="lit-continue al-hero" aria-label="Resume">
-          <p className="lit-k">{t.session.task.subjectName} · in progress</p>
-          <p className="lit-continue-t">{taskTitle(t.session.task)}</p>
-          <p className="lit-continue-m">{t.session.done ? `${t.session.done} done in this session so far.` : "Pick up where you left off."}</p>
-          <div className="lit-row">
-            <Link href={`/workspaces/${workspaceId}/alevel/session/${t.session.id}`} className="lit-primary lit-primary--link">Resume where you left off</Link>
+        <section className="ax-next" data-subject={t.session.task.subject} aria-label="Resume">
+          <div className="ax-glyph"><Glyph subject={t.session.task.subject} /></div>
+          <div>
+            <p className="ax-next-k">{t.session.task.subjectName} · in progress</p>
+            <p className="ax-next-t">{taskTitle(t.session.task)}</p>
+            <p className="ax-next-why">{t.session.done ? `${t.session.done} done in this session so far.` : "Pick up where you left off."}</p>
+            <div className="ax-row"><Link href={`/workspaces/${workspaceId}/alevel/session/${t.session.id}`} className="ax-btn">Resume</Link></div>
           </div>
         </section>
       ) : first ? (
-        <section className="lit-continue al-hero" aria-label="Start">
-          <p className="lit-k">{first.subjectName} · {REASON[first.reason]}</p>
-          <p className="lit-continue-t">{taskTitle(first)}</p>
-          <p className="lit-continue-m">{first.why} {first.resourceView ? `Using ${first.resourceView.title}.` : ""}</p>
-          {!first.resourceView && <p className="al-cover">{coverLine(first, 3)}</p>}
-          <p className="al-time">{minutesRange(first.minutes)}</p>
-          <div className="lit-row">
-            <button type="button" className="lit-primary" disabled={!!busy} onClick={() => void start()}>{busy === "primary" ? "Starting…" : "Start"}</button>
+        <section className="ax-next" data-subject={first.subject} aria-label="Up next">
+          <div className="ax-glyph"><Glyph subject={first.subject} /></div>
+          <div>
+            <p className="ax-next-k">{first.subjectName} · {REASON[first.reason]}</p>
+            <p className="ax-next-t">{taskTitle(first)}</p>
+            <p className="ax-next-why">{first.why}</p>
+            <p className="ax-next-cover">{first.resourceView ? first.resourceView.title : coverLine(first, 3)}</p>
+            <div className="ax-row">
+              <button type="button" className="ax-btn" disabled={!!busy} onClick={() => void start()}>{busy === "primary" ? "Starting…" : "Start"}</button>
+              <span className="ax-meta">{minutesRange(first.minutes)}</span>
+            </div>
+            {error && <p className="ax-error" role="alert">{error}</p>}
           </div>
-          {error && <p className="lit-error" role="alert">{error}</p>}
         </section>
       ) : (
-        <section className="lit-continue al-hero">
-          <p className="lit-continue-t">You&apos;re up to date.</p>
-          <p className="lit-continue-m">Nothing is missed, due or unchecked. Move your classes on in Settings when they move on, or learn ahead from the Curriculum.</p>
-          <div className="lit-row"><Link href={alHref(workspaceId, "curriculum")} className="lit-more">Open the curriculum <ArrowRight size={14} aria-hidden /></Link></div>
+        <section className="ax-next">
+          <div className="ax-glyph"><Glyph subject="maths" /></div>
+          <div>
+            <p className="ax-next-t">You&apos;re up to date</p>
+            <p className="ax-next-why">Nothing missed, due or unchecked. When a teacher moves on, change it in Settings, or learn ahead from the Curriculum.</p>
+            <div className="ax-row"><Link href={alHref(workspaceId, "curriculum")} className="ax-link">Open the curriculum <ArrowRight size={14} aria-hidden /></Link></div>
+          </div>
         </section>
       )}
 
-      <div className="al-pickers" role="group" aria-label="Today's time and energy">
-        <div className="al-seg" role="radiogroup" aria-label="Time">
-          {TIMES.map((x) => (
-            <button key={String(x.v)} type="button" role="radio" aria-checked={minutes === x.v} className="al-seg-b" onClick={() => void replan(x.v, energy)}>{x.label}</button>
-          ))}
-        </div>
-        <div className="al-seg" role="radiogroup" aria-label="Energy">
-          {ENERGY.map((x) => (
-            <button key={x.v} type="button" role="radio" aria-checked={energy === x.v} className="al-seg-b" onClick={() => void replan(minutes, x.v)}>{x.label}</button>
-          ))}
-        </div>
-        {changed && <button type="button" className="lit-more" onClick={() => void keep()}>Make this my usual</button>}
+      <div className="ax-prefs">
+        <span className="ax-prefs-l">Today</span>
+        <select className="ax-select" aria-label="Time today" value={minutes == null ? "open" : String(minutes)} onChange={(e) => void replan(e.target.value === "open" ? null : Number(e.target.value), energy)}>
+          {TIMES.map((x) => <option key={x.v} value={x.v}>{x.label}</option>)}
+          {minutes != null && !TIMES.some((x) => x.v === String(minutes)) && <option value={String(minutes)}>{minutes} minutes</option>}
+        </select>
+        <select className="ax-select" aria-label="Energy" value={energy} onChange={(e) => void replan(minutes, e.target.value as Energy)}>
+          {ENERGY.map((x) => <option key={x.v} value={x.v}>{x.label}</option>)}
+        </select>
+        {changed && <button type="button" className="ax-quiet" onClick={() => void keep()}>Make this my usual</button>}
       </div>
 
       {rest.length > 0 && (
-        <section className="al-plan" aria-label="Today's plan">
-          <div className="lit-section-head"><h2 className="lit-h2">Then</h2><span className="lit-count">about {Math.round(t.minutes / 5) * 5} min in all</span></div>
-          <ol className="al-list">
-            {rest.map((x) => (
-              <li key={x.key} className="al-item">
-                <div className="al-item-main">
-                  <p className="al-item-t">{taskTitle(x)}</p>
-                  <p className="al-item-m">{x.subjectName} · {REASON[x.reason]} · {minutesRange(x.minutes)}</p>
-                  <p className="al-item-c">{x.resourceView ? x.resourceView.title : coverLine(x)}</p>
+        <section className="ax-section" aria-label="The plan">
+          <div className="ax-section-head"><h2 className="ax-h2">Then</h2><span className="ax-meta">about {Math.round(t.minutes / 5) * 5} minutes in all</span></div>
+          <ol className="ax-plan">
+            {rest.map((x, i) => (
+              <li key={x.key} className="ax-task" data-subject={x.subject}>
+                <span className="ax-task-n">{i + 2}</span>
+                <div style={{ minWidth: 0 }}>
+                  <p className="ax-task-t">{taskTitle(x)}</p>
+                  <p className="ax-task-m">{x.subjectName} · {REASON[x.reason]} · {minutesRange(x.minutes)} · {x.resourceView ? x.resourceView.title : coverLine(x)}</p>
                 </div>
-                <button type="button" className="lit-link-btn" disabled={!!busy} onClick={() => void start(x.key)}>{busy === x.key ? "Starting…" : "Start this"}</button>
+                <button type="button" className="ax-quiet ax-quiet--c ax-task-go" disabled={!!busy} onClick={() => void start(x.key)}>{busy === x.key ? "Starting…" : "Start"}</button>
               </li>
             ))}
           </ol>
         </section>
       )}
 
-      <section className="al-subjects" aria-label="Subjects">
-        <div className="lit-section-head"><h2 className="lit-h2">Where you are</h2></div>
-        <div className="lit-tiles al-tiles">
+      <section className="ax-section" aria-label="Subjects">
+        <div className="ax-section-head"><h2 className="ax-h2">Subjects</h2></div>
+        <div className="ax-courses">
           {t.subjects.map((s) => {
             const secure = (s.counts.secure ?? 0) + (s.counts.mastered ?? 0) + (s.counts.retained ?? 0);
+            const started = (s.counts.learning ?? 0) + (s.counts.developing ?? 0);
+            const on = s.teachers.filter((x) => x.unit);
             return (
-              <Link key={s.id} href={`${alHref(workspaceId, "curriculum")}?s=${s.id}`} className="lit-tile">
-                <p className="lit-k">{s.name}</p>
-                <p className="lit-tile-t">{secure} of {s.total} secure</p>
-                <p className="lit-tile-m">
-                  {s.streams.filter((x) => x.unit).map((x) => `${s.streams.length > 1 ? `${x.name}: ` : "In class: "}${x.unit!.title}`).join(" · ") || "Class position not set"}
-                </p>
-                {(s.missedOpen > 0 || s.review > 0) && (
-                  <p className="lit-tile-m">{[s.missedOpen ? `${s.missedOpen} missed to catch up` : "", s.review ? `${s.review} due for review` : ""].filter(Boolean).join(" · ")}</p>
-                )}
+              <Link key={s.id} href={`${alHref(workspaceId, "curriculum")}?s=${s.id}`} className="ax-course" data-subject={s.id}>
+                <div className="ax-course-art"><Glyph subject={s.id} /></div>
+                <div className="ax-course-b">
+                  <p className="ax-course-n">{s.name}</p>
+                  <p className="ax-course-s">{secure} of {s.total} secure{s.review ? ` · ${s.review} due` : ""}</p>
+                  <div className="ax-bar" aria-hidden><i style={{ width: `${(secure / s.total) * 100}%` }} /><i style={{ width: `${(started / s.total) * 100}%` }} /></div>
+                  <div className="ax-course-l">
+                    {on.length ? on.map((x) => <span key={x.id}>{teacherName(x)}: {x.unit!.title}</span>) : <span>Not set up yet</span>}
+                    {s.missedOpen > 0 && <span>{s.missedOpen} missed to catch up</span>}
+                  </div>
+                </div>
               </Link>
             );
           })}
