@@ -16,6 +16,7 @@ import { asSchool, objectiveStatus, unitStatus, hasPosition, teachersOf, type Sc
 import { candidates, plan, BASE, DEFAULT_PREFS, type Energy, type Mode, type Prefs, type Task } from "@/lib/alevel/scheduler";
 import { NEW_PER_DAY } from "@/lib/alevel/cards";
 import { LAB, labFor } from "@/lib/alevel/lab";
+import { QUAL, estimate, fullSets, gradePapers, seriesLabel, type Boundaries, type OfficialAttempt } from "@/lib/alevel/grades";
 import { resources as listResources, byObjective, bundleId, bundleParts, questionKeys, type Resource } from "@/lib/alevel/resources";
 import { asCatalog, type Catalog } from "@/lib/dunya/catalog";
 import { isCategory, categoryLabel } from "@/lib/alevel/mistakes";
@@ -690,15 +691,36 @@ export async function progressView(workspaceId: string, userId: string) {
   const counts = new Map<string, number>();
   for (const m of mistakes) if (m.category && new Date(m.at).getTime() >= monthAgo) counts.set(m.category, (counts.get(m.category) ?? 0) + 1);
   const patterns = [...counts].sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ id, label: categoryLabel(id), n }));
+  /* Grades: official past papers only, against their own series' boundaries. */
+  const B = (c.ix.c.boundaries?.boundaries ?? {}) as Boundaries;
+  const official: OfficialAttempt[] = attempts.filter((a) => a.kind === "external").flatMap((a) => {
+    const m = (a.questions as { official?: boolean; subject?: string; series?: string; paper?: string }[])[0];
+    return m?.official && m.subject && m.series && m.paper && a.marks != null && a.maxMarks != null
+      ? [{ id: a.id, subject: m.subject, series: m.series, paper: m.paper, marks: a.marks, maxMarks: a.maxMarks, at: a.at, unseen: a.unseen, assisted: a.assisted }] : [];
+  });
+  const grades = Object.fromEntries(["biology", "chemistry", "maths"].map((subj) => {
+    const results = gradePapers(official.filter((o) => o.subject === subj), B);
+    return [subj, {
+      papers: results.sort((x, y) => y.at.getTime() - x.at.getTime()).map((r) => ({ id: r.id, series: seriesLabel(r.series), paper: r.paper, marks: r.marks, max: r.maxMarks, grade: r.grade, next: r.next, toNext: r.toNext, aStarGap: r.aStarGap, at: r.at.toISOString(), unseen: r.unseen, assisted: r.assisted })),
+      full: fullSets(results, B).map((f) => ({ ...f, series: seriesLabel(f.series) })),
+      estimate: (() => { const e = estimate(results); return { ...e, weakest: e.weakest ? { ...e.weakest, series: seriesLabel(e.weakest.series) } : null }; })(),
+    }];
+  }));
+  /* What can be logged as official: each subject's series and papers with published boundaries. */
+  const officialSeries = Object.fromEntries(["biology", "chemistry", "maths"].map((subj) => [subj,
+    Object.entries(B[QUAL[subj]] ?? {}).filter(([, v]) => v.papers && Object.keys(v.papers).length).sort((x, y) => y[0].localeCompare(x[0]))
+      .map(([key, v]) => ({ key, label: seriesLabel(key), papers: Object.entries(v.papers!).map(([n, r]) => ({ n, max: r.max, name: r.name ?? null })) }))]));
   return {
+    grades, officialSeries, boundarySource: c.ix.c.boundaries?.source ?? null,
     mistakes: mistakes.slice(0, 30),
     patterns,
     subjects: t.subjects.map((s) => ({ ...s, school: units.find((u) => u.id === s.id)!.school })),
     attempts: attempts.map((a) => {
       const r = c.resources.find((x) => x.id === a.ref);
-      const ext = a.kind === "external" ? (a.questions as { title?: string; subject?: string; series?: string }[])[0] : null;
+      const ext = a.kind === "external" ? (a.questions as { title?: string; subject?: string; series?: string; official?: boolean }[])[0] : null;
+      const when = ext?.series ? (ext.official ? seriesLabel(ext.series) : ext.series) : null;
       return {
-        id: a.id, title: ext ? `${ext.title}${ext.series ? ` (${ext.series})` : ""}` : r?.title ?? a.ref, subject: ext?.subject ?? r?.subject ?? "", kind: a.kind, marks: a.marks, maxMarks: a.maxMarks,
+        id: a.id, title: ext ? `${ext.title}${when ? ` (${when})` : ""}` : r?.title ?? a.ref, subject: ext?.subject ?? r?.subject ?? "", kind: a.kind, marks: a.marks, maxMarks: a.maxMarks,
         rating: (a.questions as { rating?: string }[])[0]?.rating ?? null, unseen: a.unseen, assisted: a.assisted, at: a.at.toISOString(),
       };
     }),
@@ -725,19 +747,28 @@ export async function questionImageName(key: string): Promise<string | null> {
 export async function logExternal(workspaceId: string, userId: string, body: unknown) {
   await gate(workspaceId, userId);
   const ix = await curriculum();
-  const b = (body ?? {}) as { subject?: unknown; title?: unknown; series?: unknown; date?: unknown; marks?: unknown; maxMarks?: unknown; minutes?: unknown; seen?: unknown; assisted?: unknown; units?: unknown; note?: unknown; idem?: unknown };
+  const b = (body ?? {}) as { subject?: unknown; title?: unknown; series?: unknown; paper?: unknown; official?: unknown; date?: unknown; marks?: unknown; maxMarks?: unknown; minutes?: unknown; seen?: unknown; assisted?: unknown; units?: unknown; note?: unknown; idem?: unknown };
   const key = idem(b.idem);
   const subject = typeof b.subject === "string" && ix.subject.has(b.subject) && b.subject !== "prior" ? b.subject : null;
   if (!subject) throw new ALevelError("Pick the subject.", "INVALID");
-  const title = typeof b.title === "string" && b.title.trim() ? b.title.trim().slice(0, 120) : null;
+  /* An official past paper names its series and paper, and its total comes from the published boundaries. */
+  const official = b.official === true;
+  let series: string | null = null, paper: string | null = null, officialMax: number | null = null;
+  if (official) {
+    const ser = ix.c.boundaries?.boundaries?.[QUAL[subject]]?.[String(b.series)];
+    const row = ser?.papers?.[String(b.paper)];
+    if (!ser || !row) throw new ALevelError("Pick a series and paper that have published boundaries.", "INVALID");
+    series = String(b.series); paper = String(b.paper); officialMax = row.max;
+  }
+  const title = official ? `Paper ${paper}` : typeof b.title === "string" && b.title.trim() ? b.title.trim().slice(0, 120) : null;
   if (!title) throw new ALevelError("Name the paper, e.g. June 2023 Paper 1.", "INVALID");
-  const max = Number(b.maxMarks), marks = Number(b.marks);
+  const max = officialMax ?? Number(b.maxMarks), marks = Number(b.marks);
   if (!Number.isFinite(max) || max <= 0 || max > 400) throw new ALevelError("Enter the paper's total marks.", "INVALID");
   if (!Number.isFinite(marks) || marks < 0 || marks > max) throw new ALevelError(`Enter your mark, from 0 to ${max}.`, "INVALID");
   const date = typeof b.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? new Date(`${b.date}T12:00:00Z`) : new Date();
   const units = Array.isArray(b.units) ? (b.units as unknown[]).filter((u): u is string => typeof u === "string" && ix.unitSubject.get(u) === subject).slice(0, 60) : [];
   const unseen = b.seen !== true, assisted = b.assisted === true, score = marks / max;
-  const meta = { subject, title, series: typeof b.series === "string" ? b.series.slice(0, 40) : null, units, note: typeof b.note === "string" ? b.note.slice(0, 1000) : null };
+  const meta = { subject, title, official, paper, series: official ? series : typeof b.series === "string" ? b.series.slice(0, 40) : null, units, note: typeof b.note === "string" ? b.note.slice(0, 1000) : null };
   return db.$transaction(async (tx) => {
     const existing = await tx.alAttempt.findUnique({ where: { idemKey: key } });
     if (existing) return { id: existing.id };

@@ -98,6 +98,8 @@ export interface Curriculum {
   tests: Record<string, string[]>;
   /** Each practice paper's questions and parts, by paper id. */
   papers?: Record<string, PaperMap>;
+  /** Published grade boundaries by qualification and series (lib/alevel/grades.ts). */
+  boundaries?: { source: string; boundaries: Record<string, Record<string, { overall?: { max: number; "A*": number; A: number; B: number; C: number; D: number; E: number }; papers?: Record<string, { max: number; "A*": number; A: number; B: number; C: number; D: number; E: number; name?: string }> }>> } | null;
   note?: string;
 }
 

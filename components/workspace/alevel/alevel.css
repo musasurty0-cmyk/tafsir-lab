@@ -499,3 +499,6 @@
 @media (max-width: 720px) { .ax-titr { grid-template-columns: 1fr; } .ax-lab-canvas { height: 300px; } }
 .ax-lablink { display: block; text-decoration: none; color: inherit; } .ax-lablink:hover { background: var(--ax-surface-2); }
 .ax-table td[data-gap] { color: var(--ax-bad); font-weight: 700; }
+.ax-grade-block { margin-top: 22px; }
+.ax-grade-big { margin-left: auto; min-width: 48px; height: 40px; padding: 0 12px; border-radius: 12px; display: grid; place-items: center; background: var(--c-soft); color: var(--c-ink); font-size: 20px; font-weight: 800; }
+.ax-unit-n { white-space: nowrap; }

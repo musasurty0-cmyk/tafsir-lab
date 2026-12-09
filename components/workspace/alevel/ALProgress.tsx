@@ -8,10 +8,18 @@
 import Link from "next/link";
 import { STATE } from "./words";
 import { alHref } from "./href";
-import { Coverage, LogPaper } from "./ALProgressTools";
+import { Coverage, LogPaper, type OfficialSeries } from "./ALProgressTools";
 
 type Mistake = { attempt: string; at: string; paper: string; subject: string; part: string; lost: number; max: number; category: string | null; categoryLabel: string | null; objectives: string[]; partId: string; text: string; objectiveId: string | null };
+type GradeData = {
+  papers: { id: string; series: string; paper: string; marks: number; max: number; grade: string; next: string | null; toNext: number | null; aStarGap: number; at: string; unseen: boolean; assisted: boolean }[];
+  full: { series: string; total: number; max: number; grade: string; toNext: number | null; next: string | null }[];
+  estimate: { status: "none" | "thin" | "provisional"; grade: string | null; basedOn: number; independent: number; sinceDays: number | null; note: string; weakest: { paper: string; series: string; aStarGap: number } | null };
+};
 type Data = {
+  grades: Record<string, GradeData>;
+  officialSeries: OfficialSeries;
+  boundarySource: string | null;
   mistakes: Mistake[];
   patterns: { id: string; label: string; n: number }[];
   subjects: { id: string; name: string; qual: string; total: number; counts: Record<string, number>; review: number; missedOpen: number; taughtOpen: number; school: Record<string, number> }[];
@@ -54,7 +62,7 @@ export default function ALProgress({ workspaceId, data }: { workspaceId: string;
 
       <section className="ax-section">
         <div className="ax-section-head"><h2 className="ax-h2">Marked work</h2></div>
-        <LogPaper workspaceId={workspaceId} />
+        <LogPaper workspaceId={workspaceId} official={data.officialSeries} />
         {data.attempts.length === 0 ? <p className="ax-empty">Nothing marked yet. Your first paper or booklet section will show here.</p> : (
           <ul className="ax-list">
             {data.attempts.map((a) => (
@@ -108,8 +116,35 @@ export default function ALProgress({ workspaceId, data }: { workspaceId: string;
       </section>
 
       <section className="ax-section">
-        <div className="ax-section-head"><h2 className="ax-h2">Grade estimate</h2></div>
-        <div className="ax-callout">Not enough evidence yet. An estimate needs full past papers marked against their own grade boundaries; topic tests and booklets can&apos;t give one.</div>
+        <div className="ax-section-head"><h2 className="ax-h2">Grades</h2><span className="ax-meta">official past papers only</span></div>
+        {data.subjects.map((s) => {
+          const g = data.grades[s.id];
+          if (!g) return null;
+          const e = g.estimate;
+          return (
+            <div key={s.id} className="ax-grade-block" data-subject={s.id}>
+              <div className="ax-prog-h"><span className="ax-dot" aria-hidden /><h3 className="ax-h2">{s.name}</h3>
+                {e.status === "provisional" && <span className="ax-grade-big">{e.grade}</span>}
+              </div>
+              <p className="ax-note" style={{ marginTop: 4 }}>{e.note}{e.weakest && e.status !== "none" ? ` Furthest from A*: ${e.weakest.series} Paper ${e.weakest.paper}, ${e.weakest.aStarGap > 0 ? `${e.weakest.aStarGap} marks short` : "at A*"}.` : ""}</p>
+              {g.full.map((f) => <p key={f.series} className="ax-li-t">{f.series}, all papers: {f.total}/{f.max}, grade <b>{f.grade}</b>{f.next ? ` (${f.toNext} marks from ${f.next})` : ""}</p>)}
+              {g.papers.length > 0 && (
+                <ul className="ax-list">
+                  {g.papers.slice(0, 8).map((p) => (
+                    <li key={p.id} className="ax-li">
+                      <div className="ax-li-main">
+                        <p className="ax-li-t">{p.series}, Paper {p.paper}</p>
+                        <p className="ax-li-m">{new Date(p.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}{p.unseen ? "" : " · seen before"}{p.assisted ? " · with help" : ""}{p.next ? ` · ${p.toNext} marks from ${p.next}` : ""}</p>
+                      </div>
+                      <span className="ax-meta" style={{ fontSize: 15, fontWeight: 600, color: "var(--ax-text)" }}>{p.marks}/{p.max} · {p.grade}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+        {data.boundarySource && <p className="ax-note">Boundaries: the boards&apos; published grade boundaries for each series. They change every series, so a grade here says how a paper would have been graded then, not what you will get.</p>}
       </section>
     </div>
   );
