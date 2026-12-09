@@ -13,7 +13,8 @@ import { getWorkspaceWithRole } from "@/lib/services/workspaces.service";
 import { asCurriculum, index, objectiveName, type Index, type SubjectId } from "@/lib/alevel/curriculum";
 import { masteryMap, EMPTY, isSecure, type Dimension, type Evidence, type Mastery, type State } from "@/lib/alevel/mastery";
 import { asSchool, objectiveStatus, unitStatus, hasPosition, teachersOf, type School, type SchoolStatus, type Teacher, type Assessment } from "@/lib/alevel/school";
-import { candidates, plan, DEFAULT_PREFS, type Energy, type Mode, type Prefs, type Task } from "@/lib/alevel/scheduler";
+import { candidates, plan, BASE, DEFAULT_PREFS, type Energy, type Mode, type Prefs, type Task } from "@/lib/alevel/scheduler";
+import { NEW_PER_DAY } from "@/lib/alevel/cards";
 import { resources as listResources, byObjective, type Resource } from "@/lib/alevel/resources";
 import { asCatalog, type Catalog } from "@/lib/dunya/catalog";
 import { isCategory, categoryLabel } from "@/lib/alevel/mistakes";
@@ -87,20 +88,47 @@ async function evidenceOf(workspaceId: string, userId: string): Promise<Evidence
   return rows.map((r) => ({ ...r, dimension: r.dimension as Dimension }));
 }
 
+/* ── Flashcards in the plan ── */
+
+/** Reviews due now, and today's share of new cards (lib/alevel/cards.ts NEW_PER_DAY). */
+async function cardsDue(workspaceId: string, userId: string, now = new Date()) {
+  const day = new Date(now); day.setHours(0, 0, 0, 0);
+  const [due, introduced, fresh] = await Promise.all([
+    db.alCard.count({ where: { workspaceId, userId, suspended: false, state: { not: 0 }, due: { lte: now } } }),
+    db.alCardReview.count({ where: { userId, state: 0, at: { gte: day }, source: "app" } }),
+    db.alCard.count({ where: { workspaceId, userId, suspended: false, state: 0 } }),
+  ]);
+  return { due, fresh: Math.min(fresh, Math.max(0, NEW_PER_DAY - introduced)) };
+}
+
+/** Due flashcards as a task: first in a session, about eight seconds a review, longer for new cards. */
+function cardsTask(cards: { due: number; fresh: number }, now: Date): Task | null {
+  const n = cards.due + cards.fresh;
+  if (!n) return null;
+  const mins = Math.min(25, Math.max(3, Math.ceil((cards.due * 8 + cards.fresh * 20) / 60)));
+  return {
+    key: `cards:${now.toISOString().slice(0, 10)}`, kind: "cards", reason: "cards",
+    why: `${cards.due ? `${cards.due} due` : ""}${cards.due && cards.fresh ? " and " : ""}${cards.fresh ? `${cards.fresh} new` : ""}. They come back just before you'd forget them.`,
+    subject: "maths", unit: "", focus: [], objectives: [], resource: null,
+    minutes: [Math.max(2, Math.round(mins * 0.7)), Math.round(mins * 1.3)], score: BASE.cards,
+  };
+}
+
 /** Everything the scheduler needs, read once. */
 export async function context(workspaceId: string, userId: string, now = new Date()) {
   await gate(workspaceId, userId);
-  const [ix, cat, st, ev, attempts, sessions] = await Promise.all([
+  const [ix, cat, st, ev, attempts, sessions, cards] = await Promise.all([
     curriculum(), catalog(), state(workspaceId, userId), evidenceOf(workspaceId, userId),
     db.alAttempt.findMany({ where: { workspaceId, userId }, select: { ref: true, at: true }, orderBy: { at: "asc" } }),
     db.alSession.findMany({ where: { workspaceId, userId, startedAt: { gte: new Date(now.getTime() - 2 * 86_400_000) } }, orderBy: { startedAt: "desc" }, take: 10 }),
+    cardsDue(workspaceId, userId, now),
   ]);
   const res = listResources(ix, cat);
   const used = new Map<string, Date>();
   for (const a of attempts) used.set(a.ref, a.at);
   const recent: { unit: string; at: Date }[] = [];
   for (const s of sessions) for (const t of asLog(s.tasks)) if (t.doneAt) recent.push({ unit: t.task.unit, at: new Date(t.doneAt) });
-  return { ix, catalog: cat, ...st, evidence: ev, mastery: masteryMap(ev, now), resources: res, byObj: byObjective(res), used, recent, sessions, now };
+  return { ix, catalog: cat, ...st, evidence: ev, mastery: masteryMap(ev, now), resources: res, byObj: byObjective(res), used, recent, sessions, now, cards };
 }
 type Ctx = Awaited<ReturnType<typeof context>>;
 
@@ -128,6 +156,10 @@ const spent = (log: LogEntry[]) => log.filter((e) => e.status === "done").reduce
 
 /** The next task for a session: worked out fresh, for the time that is left. */
 function nextTask(c: Ctx, prefs: Prefs, log: LogEntry[], minutes: number | null): Task | null {
+  if (!log.some((e) => e.task.kind === "cards")) {
+    const ct = cardsTask(c.cards, c.now);
+    if (ct) return ct;
+  }
   const skip = new Set(log.map((e) => e.task.key));
   const usedRes = new Set(log.map((e) => e.task.resource).filter(Boolean) as string[]);
   const left = minutes == null ? null : Math.max(0, minutes - spent(log));
@@ -149,7 +181,8 @@ export async function startSession(workspaceId: string, userId: string, body: un
   /* Starting from a chosen task (from the plan or the curriculum), or the best one. */
   let first: Task | null = null;
   if (typeof b.task === "string") first = candidates(inputFor(c, prefs)).find((t) => t.key === b.task) ?? null;
-  if (!first) first = plan(inputFor(c, prefs)).tasks[0] ?? null;
+  if (!first && typeof b.task === "string" && b.task.startsWith("cards:")) first = cardsTask(c.cards, c.now);
+  if (!first) first = cardsTask(c.cards, c.now) ?? plan(inputFor(c, prefs)).tasks[0] ?? null;
   if (!first || first.kind === "setup") throw new ALevelError("Tell me where your classes are first.", "INVALID");
   const log: LogEntry[] = [{ task: first, status: "doing", startedAt: new Date().toISOString() }];
   const s = await db.alSession.create({
@@ -409,7 +442,7 @@ export function taskView(c: { ix: Index; resources: Resource[] }, t: Task): Task
   const r = t.resource ? c.resources.find((x) => x.id === t.resource) ?? null : null;
   return {
     ...t,
-    unitTitle: u?.title ?? "", unitCode: u?.code ?? "", subjectName: c.ix.subject.get(t.subject)?.name ?? "",
+    unitTitle: u?.title ?? "", unitCode: u?.code ?? "", subjectName: t.kind === "cards" ? "Flashcards" : c.ix.subject.get(t.subject)?.name ?? "",
     focusNames: t.focus.slice(0, 6).map((id) => {
       const o = c.ix.objective.get(id);
       if (!o) return id;
@@ -428,6 +461,9 @@ export async function today(workspaceId: string, userId: string, override: unkno
   const c = await context(workspaceId, userId);
   const prefs = override ? asPrefs({ ...c.prefs, ...(override as object) }) : c.prefs;
   const p = plan(inputFor(c, prefs));
+  /* Due flashcards open the day, unless setup comes first. */
+  const ct = p.tasks[0]?.kind === "setup" ? null : cardsTask(c.cards, c.now);
+  if (ct) { p.tasks.unshift(ct); p.minutes += Math.round((ct.minutes[0] + ct.minutes[1]) / 2); }
   const open = await openSession(workspaceId, userId);
   const openLog = open ? asLog(open.tasks) : [];
   const current = openLog.find((e) => e.status === "doing");
@@ -455,6 +491,7 @@ export async function today(workspaceId: string, userId: string, override: unkno
     others: p.others.slice(0, 8).map((t) => taskView(c, t)),
     session: open && current ? { id: open.id, task: taskView(c, current.task), done: openLog.filter((e) => e.status === "done").length } : null,
     subjects,
+    cards: c.cards,
     setup: p.tasks[0]?.kind === "setup",
   };
 }
@@ -570,8 +607,11 @@ export async function progressView(workspaceId: string, userId: string) {
   const mistakes = attempts.flatMap((a) => {
     const r = c.resources.find((x) => x.id === a.ref);
     const rows = (Array.isArray(a.questions) ? a.questions : []) as Row[];
+    const paperId = a.ref.replace(/^paper:/, "");
+    const parts = (c.ix.c.papers?.[paperId]?.questions ?? []).flatMap((x) => x.parts);
     return rows.filter((q) => typeof q.max === "number" && q.marks < q.max).map((q) => ({
       attempt: a.id, at: a.at.toISOString(), paper: r?.title ?? a.ref, subject: r?.subject ?? "", part: q.label, lost: q.max - q.marks, max: q.max,
+      partId: q.id, text: parts.find((p) => p.id === q.id)?.text ?? "", objectiveId: q.objectives?.[0] ?? null,
       category: q.category, categoryLabel: q.category ? categoryLabel(q.category) : null,
       objectives: (q.objectives ?? []).map((id) => { const o = c.ix.objective.get(id); return o ? objectiveName(o, 60) : id; }),
     }));

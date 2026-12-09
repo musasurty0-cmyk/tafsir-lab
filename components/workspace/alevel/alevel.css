@@ -395,3 +395,40 @@
 .ax-patterns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .ax-pattern { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 11px; border-radius: 9px; background: var(--ax-bad-soft); color: var(--ax-bad); font-size: 13.5px; font-weight: 600; }
 .ax-pattern b { font-variant-numeric: tabular-nums; }
+
+/* ── Flashcards ── */
+.ax { --cards: #b5793b; }
+[data-theme="dark"] .ax { --cards: #dba566; }
+.ax [data-subject="cards"] { --c: var(--cards); }
+.ax-narrow { max-width: 680px; }
+.ax-rv { display: grid; gap: 14px; }
+.ax-rv-k { font-size: 13px; font-weight: 600; color: var(--ax-text-3); font-variant-numeric: tabular-nums; }
+.ax-rv-card { min-height: 220px; padding: 30px 32px; border-radius: 22px; background: var(--ax-surface); font-size: 20px; line-height: 1.5; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.04); overflow-wrap: anywhere; }
+.ax-rv-face img { max-width: 100%; height: auto; border-radius: 10px; margin: 8px 0; }
+.ax-rv-face :where(ul, ol) { padding-left: 22px; list-style: revert; }
+.ax-rv-face table { border-collapse: collapse; font-size: 16px; }
+.ax-rv-face :where(td, th) { padding: 4px 8px; background: var(--ax-bg); }
+.ax-rv-rule { border: 0; height: 2px; margin: 22px 0; background: var(--ax-surface-2); }
+.ax-rv-acts { min-height: 64px; display: flex; align-items: center; justify-content: center; }
+.ax-rv-show { min-width: 220px; height: 52px; font-size: 16px; }
+.ax-rv-grades { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ax-grade { display: grid; gap: 2px; min-height: 60px; }
+.ax-grade small { font-size: 12.5px; font-weight: 500; color: var(--ax-text-3); }
+.ax-grade[data-g="1"] { color: var(--ax-bad); }
+.ax-grade[data-g="4"] { color: var(--biology); }
+.ax-rv-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ax-rv-tools .ax-meta { margin-left: auto; }
+.ax-rv-done { padding: 26px 28px; border-radius: 20px; background: var(--ax-surface); }
+.ax-deck-h { grid-template-columns: 16px minmax(0, 1fr) auto 50px; }
+.ax-cards { display: grid; gap: 2px; }
+.ax-cardrow { display: flex; align-items: flex-start; gap: 12px; padding: 10px 8px; border-radius: 10px; }
+.ax-cardrow:hover { background: var(--ax-hover); }
+.ax-cardrow[data-off] { opacity: 0.55; }
+.ax-area { height: auto; padding: 10px 12px; resize: vertical; line-height: 1.45; font: inherit; font-size: 15px; }
+.ax-file-pick { position: relative; overflow: hidden; cursor: pointer; }
+.ax-file-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.ax-file-pick[aria-disabled] { opacity: 0.6; pointer-events: none; }
+@media (max-width: 720px) {
+  .ax-rv-card { padding: 22px; font-size: 18px; }
+  .ax-rv-grades { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -9,7 +9,7 @@ import Link from "next/link";
 import { STATE } from "./words";
 import { alHref } from "./href";
 
-type Mistake = { attempt: string; at: string; paper: string; subject: string; part: string; lost: number; max: number; category: string | null; categoryLabel: string | null; objectives: string[] };
+type Mistake = { attempt: string; at: string; paper: string; subject: string; part: string; lost: number; max: number; category: string | null; categoryLabel: string | null; objectives: string[]; partId: string; text: string; objectiveId: string | null };
 type Data = {
   mistakes: Mistake[];
   patterns: { id: string; label: string; n: number }[];
@@ -92,6 +92,7 @@ export default function ALProgress({ workspaceId, data }: { workspaceId: string;
                     <p className="ax-li-m">{m.objectives.join("; ") || "Objective not mapped"}</p>
                   </div>
                   <span className="ax-meta">−{m.lost} of {m.max}</span>
+                  <Link className="ax-quiet ax-quiet--c" href={`${alHref(workspaceId, "flashcards")}?${new URLSearchParams({ front: `${m.paper}, ${m.part}: ${m.text}`.slice(0, 600), origin: `mistake:${m.attempt}:${m.partId}`, ...(m.objectiveId ? { objective: m.objectiveId } : {}) })}#new`}>Make a card</Link>
                 </li>
               ))}
             </ul>

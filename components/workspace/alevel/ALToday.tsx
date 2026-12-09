@@ -15,7 +15,7 @@ import type { TaskView } from "@/lib/services/alevel.service";
 import type { Energy } from "@/lib/alevel/scheduler";
 import { alHref } from "./href";
 import Glyph from "./Glyph";
-import { REASON, coverLine, minutesRange, taskTitle, teacherName } from "./words";
+import { REASON, coverLine, minutesRange, taskSubject, taskTitle, teacherName } from "./words";
 
 type Today = {
   prefs: { minutes: number | null; energy: Energy; mode: string; subject: string | null };
@@ -111,8 +111,8 @@ export default function ALToday({ workspaceId, initial }: { workspaceId: string;
       {head}
 
       {t.session ? (
-        <section className="ax-next" data-subject={t.session.task.subject} aria-label="Resume">
-          <div className="ax-glyph"><Glyph subject={t.session.task.subject} /></div>
+        <section className="ax-next" data-subject={taskSubject(t.session.task)} aria-label="Resume">
+          <div className="ax-glyph"><Glyph subject={taskSubject(t.session.task)} /></div>
           <div>
             <p className="ax-next-k">{t.session.task.subjectName} · in progress</p>
             <p className="ax-next-t">{taskTitle(t.session.task)}</p>
@@ -121,13 +121,13 @@ export default function ALToday({ workspaceId, initial }: { workspaceId: string;
           </div>
         </section>
       ) : first ? (
-        <section className="ax-next" data-subject={first.subject} aria-label="Up next">
-          <div className="ax-glyph"><Glyph subject={first.subject} /></div>
+        <section className="ax-next" data-subject={taskSubject(first)} aria-label="Up next">
+          <div className="ax-glyph"><Glyph subject={taskSubject(first)} /></div>
           <div>
             <p className="ax-next-k">{first.subjectName} · {REASON[first.reason]}</p>
             <p className="ax-next-t">{taskTitle(first)}</p>
             <p className="ax-next-why">{first.why}</p>
-            <p className="ax-next-cover">{first.resourceView ? first.resourceView.title : coverLine(first, 3)}</p>
+            {first.kind !== "cards" && <p className="ax-next-cover">{first.resourceView ? first.resourceView.title : coverLine(first, 3)}</p>}
             <div className="ax-row">
               <button type="button" className="ax-btn" disabled={!!busy} onClick={() => void start()}>{busy === "primary" ? "Starting…" : "Start"}</button>
               <span className="ax-meta">{minutesRange(first.minutes)}</span>
@@ -163,11 +163,11 @@ export default function ALToday({ workspaceId, initial }: { workspaceId: string;
           <div className="ax-section-head"><h2 className="ax-h2">Then</h2><span className="ax-meta">about {Math.round(t.minutes / 5) * 5} minutes in all</span></div>
           <ol className="ax-plan">
             {rest.map((x, i) => (
-              <li key={x.key} className="ax-task" data-subject={x.subject}>
+              <li key={x.key} className="ax-task" data-subject={taskSubject(x)}>
                 <span className="ax-task-n">{i + 2}</span>
                 <div style={{ minWidth: 0 }}>
                   <p className="ax-task-t">{taskTitle(x)}</p>
-                  <p className="ax-task-m">{x.subjectName} · {REASON[x.reason]} · {minutesRange(x.minutes)} · {x.resourceView ? x.resourceView.title : coverLine(x)}</p>
+                  <p className="ax-task-m">{x.subjectName} · {REASON[x.reason]} · {minutesRange(x.minutes)}{x.kind === "cards" ? "" : ` · ${x.resourceView ? x.resourceView.title : coverLine(x)}`}</p>
                 </div>
                 <button type="button" className="ax-quiet ax-quiet--c ax-task-go" disabled={!!busy} onClick={() => void start(x.key)}>{busy === x.key ? "Starting…" : "Start"}</button>
               </li>

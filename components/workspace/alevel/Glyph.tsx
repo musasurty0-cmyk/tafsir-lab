@@ -33,6 +33,15 @@ export default function Glyph({ subject }: { subject: string }) {
       </svg>
     );
   }
+  if (subject === "cards") {
+    return (
+      <svg viewBox="0 0 40 40" aria-hidden>
+        <rect {...s} x="11" y="7" width="20" height="26" rx="4" transform="rotate(10 21 20)" opacity={0.6} />
+        <rect {...s} x="8" y="8" width="20" height="26" rx="4" />
+        <path {...s} strokeWidth={2} d="M13 17h10M13 23h7" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 40 40" aria-hidden>
       <path {...s} d="M8 30V10l12 10 12-10v20" />

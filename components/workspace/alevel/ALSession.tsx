@@ -21,7 +21,8 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, ExternalLink, X } from "lucide-react";
 import type { TaskView } from "@/lib/services/alevel.service";
 import { alHref } from "./href";
-import { REASON, STATE, key, minutesRange, taskTitle } from "./words";
+import { REASON, STATE, key, minutesRange, taskSubject, taskTitle } from "./words";
+import ALReview from "./ALReview";
 import { categories } from "@/lib/alevel/mistakes";
 
 type Obj = { id: string; code: string; name: string; text: string; points: string[]; guidance: string | null; page: number | null; state: keyof typeof STATE; title: string | null };
@@ -96,7 +97,7 @@ export default function ALSession({ workspaceId, sessionId }: { workspaceId: str
   const { task, objectives, resource } = v.current;
   const pct = v.minutes ? Math.min(100, (v.spent / v.minutes) * 100) : Math.min(100, v.log.filter((e) => e.status !== "doing").length * 20);
   return (
-    <div className="ax-session" data-subject={task.subject}>
+    <div className="ax-session" data-subject={taskSubject(task)}>
       <div className="ax-sess-top">
         <Link href={alHref(workspaceId, "today")} className="ax-quiet" aria-label="Back to Today"><X size={18} aria-hidden /></Link>
         <div className="ax-progress" aria-label={v.minutes ? `${v.spent} of ${v.minutes} minutes` : "Session"}><i style={{ width: `${Math.max(4, pct)}%` }} /></div>
@@ -104,11 +105,13 @@ export default function ALSession({ workspaceId, sessionId }: { workspaceId: str
       </div>
 
       <div className="ax-lesson">
-        <p className="ax-lesson-k">{task.subjectName} · {task.unitCode} · {REASON[task.reason]}</p>
+        <p className="ax-lesson-k">{task.kind === "cards" ? "Flashcards · due today" : `${task.subjectName} · ${task.unitCode} · ${REASON[task.reason]}`}</p>
         <h1 className="ax-lesson-h">{taskTitle(task)}</h1>
         <p className="ax-lesson-why">{task.why} {minutesRange(task.minutes)}.</p>
 
-        {task.kind === "learn" || !resource
+        {task.kind === "cards"
+          ? <Cards key={task.key} workspaceId={workspaceId} setAction={setAction} />
+          : task.kind === "learn" || !resource
           ? <Learn key={task.key} workspaceId={workspaceId} sessionId={sessionId} objectives={objectives} source={v.current.source} setAction={setAction} />
           : <Work key={task.key} workspaceId={workspaceId} sessionId={sessionId} task={task} resource={resource} objectives={objectives} names={v.current.names} setAction={setAction} />}
 
@@ -120,6 +123,16 @@ export default function ALSession({ workspaceId, sessionId }: { workspaceId: str
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Due flashcards inside a session: review them, then carry on (or carry on early). */
+function Cards({ workspaceId, setAction }: { workspaceId: string; setAction: (a: Action) => void }) {
+  useEffect(() => { setAction({ label: "Finish for now", run: async () => true }); }, [setAction]);
+  return (
+    <div className="ax-block">
+      <ALReview workspaceId={workspaceId} onDone={() => setAction({ label: "Continue", run: async () => true })} />
     </div>
   );
 }

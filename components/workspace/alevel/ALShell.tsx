@@ -8,13 +8,15 @@
  *   Progress    what the evidence shows, subject by subject
  *   Settings    what each teacher is on, and how you like to study
  *
- * Practise, flashcards and the laboratory join the sidebar when they work.
+ *   Flashcards  due cards, decks, your own cards, Anki imports
+ *
+ * Practise and the laboratory join the sidebar when they work.
  */
 
 import "./alevel.css";
 import Link from "next/link";
 import { useLayoutEffect } from "react";
-import { BookOpen, ChartNoAxesColumn, Settings2, Sun } from "lucide-react";
+import { BookOpen, ChartNoAxesColumn, Layers, Settings2, Sun } from "lucide-react";
 import Rail from "../Rail";
 import { alHref, type ALSection } from "./href";
 
@@ -23,6 +25,7 @@ export { alHref, type ALSection };
 const PLACES: { id: ALSection; label: string; Icon: typeof Sun }[] = [
   { id: "today", label: "Today", Icon: Sun },
   { id: "curriculum", label: "Curriculum", Icon: BookOpen },
+  { id: "flashcards", label: "Flashcards", Icon: Layers },
   { id: "progress", label: "Progress", Icon: ChartNoAxesColumn },
   { id: "settings", label: "Settings", Icon: Settings2 },
 ];

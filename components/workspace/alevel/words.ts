@@ -6,11 +6,12 @@ import type { State } from "@/lib/alevel/mastery";
 import type { SchoolStatus } from "@/lib/alevel/school";
 
 const VERB: Record<TaskKind, string> = {
-  learn: "Learn", check: "Check", practise: "Practise", review: "Review", exam: "Exam questions on", setup: "Set up",
+  learn: "Learn", check: "Check", practise: "Practise", review: "Review", exam: "Exam questions on", cards: "Flashcards", setup: "Set up",
 };
 
 export function taskTitle(t: Pick<TaskView, "kind" | "unitTitle" | "resourceView">): string {
   if (t.kind === "setup") return "Where are your classes?";
+  if (t.kind === "cards") return "Flashcards";
   const u = t.unitTitle;
   /* "Learn amount of substance", but "Learn DNA…" keeps its capitals. */
   /* Lower the first letter only when nothing else in it is capitalised (a name, a title in title case). */
@@ -28,6 +29,7 @@ export const REASON: Record<Reason, string> = {
   weakness: "Went wrong twice",
   exam: "Exam practice",
   ahead: "Ahead of class",
+  cards: "Due today",
   setup: "Setup",
 };
 
@@ -55,3 +57,6 @@ export function coverLine(t: Pick<TaskView, "focusNames" | "focus">, max = 2): s
 
 /** "Mr Khan", or "Teacher 1" when no name was given. */
 export const teacherName = (t: { id: string; name: string }) => t.name || `Teacher ${t.id.charCodeAt(0) - 96}`;
+
+/** The colour and drawing a task wears: its subject, or the flashcards' own. */
+export const taskSubject = (t: { kind: string; subject: string }) => (t.kind === "cards" ? "cards" : t.subject);

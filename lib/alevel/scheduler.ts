@@ -30,8 +30,8 @@ import { EMPTY, isSecure, type Mastery } from "./mastery";
 import { hasPosition, nextUnits, objectiveStatus, type School } from "./school";
 import type { Resource } from "./resources";
 
-export type TaskKind = "learn" | "check" | "practise" | "review" | "exam" | "setup";
-export type Reason = "prerequisite" | "missed" | "current" | "review" | "unchecked" | "consolidate" | "weakness" | "exam" | "ahead" | "setup";
+export type TaskKind = "learn" | "check" | "practise" | "review" | "exam" | "cards" | "setup";
+export type Reason = "prerequisite" | "missed" | "current" | "review" | "unchecked" | "consolidate" | "weakness" | "exam" | "ahead" | "cards" | "setup";
 export type Mode = "recommended" | "catch_up" | "get_ahead" | "exam" | "review" | "weakness" | "maintenance";
 export type Energy = "low" | "normal" | "high";
 
@@ -82,7 +82,7 @@ export interface Input {
 }
 
 export const BASE: Record<Reason, number> = {
-  prerequisite: 100, missed: 90, current: 80, review: 72, unchecked: 70, consolidate: 66, weakness: 62, exam: 45, ahead: 35, setup: 200,
+  prerequisite: 100, missed: 90, current: 80, review: 72, unchecked: 70, consolidate: 66, weakness: 62, exam: 45, ahead: 35, cards: 150, setup: 200,
 };
 
 const WHY: Record<Reason, (name: string) => string> = {
@@ -95,6 +95,7 @@ const WHY: Record<Reason, (name: string) => string> = {
   weakness: () => "This went wrong twice in a row.",
   exam: () => "Secure, but not yet shown on exam-style questions.",
   ahead: () => "Your class gets here next. Learn it first.",
+  cards: () => "Due today, so they stay remembered.",
   setup: () => "Tell me where each class has got to, and I can plan from there.",
 };
 
