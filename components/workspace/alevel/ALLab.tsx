@@ -15,6 +15,8 @@ import Glyph from "./Glyph";
 import LabTangent from "./lab/LabTangent";
 import LabShapes from "./lab/LabShapes";
 import LabTitration from "./lab/LabTitration";
+import LabEquilibrium from "./lab/LabEquilibrium";
+import LabEnzymes from "./lab/LabEnzymes";
 import { key } from "./words";
 
 export default function ALLab({ workspaceId }: { workspaceId: string }) {
@@ -44,6 +46,8 @@ export default function ALLab({ workspaceId }: { workspaceId: string }) {
           {mod.id === "tangent" && <LabTangent onResult={onResult} />}
           {mod.id === "shapes" && <LabShapes onResult={onResult} />}
           {mod.id === "titration" && <LabTitration onResult={onResult} />}
+          {mod.id === "equilibrium" && <LabEquilibrium onResult={onResult} />}
+          {mod.id === "enzymes" && <LabEnzymes onResult={onResult} />}
         </div>
         {saved > 0 && <p className="ax-note" aria-live="polite">{saved === 1 ? "Your answer was recorded" : `${saved} answers recorded`} as evidence for this topic.</p>}
       </div>

@@ -502,3 +502,5 @@
 .ax-grade-block { margin-top: 22px; }
 .ax-grade-big { margin-left: auto; min-width: 48px; height: 40px; padding: 0 12px; border-radius: 12px; display: grid; place-items: center; background: var(--c-soft); color: var(--c-ink); font-size: 20px; font-weight: 800; }
 .ax-unit-n { white-space: nowrap; }
+.ax-rates { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 6px 10px; align-items: center; font-size: 13px; color: var(--ax-text-2); }
+.ax-rates i { display: block; height: 10px; border-radius: 99px; transition: width 120ms linear; min-width: 2px; }

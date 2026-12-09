@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOLECULES, dipole, newTitration, endPoint, concordant } from "./lab";
+import { MOLECULES, dipole, newTitration, endPoint, concordant, settle, rateConstants, enzymeRate } from "./lab";
 
 const mol = (id: string) => MOLECULES.find((m) => m.id === id)!;
 
@@ -29,5 +29,39 @@ describe("titration", () => {
   it("finds concordant titres within 0.10 cm³", () => {
     expect(concordant([23.4, 22.85, 22.90, 23.1])).toEqual([22.85, 22.9]);
     expect(concordant([22.0, 22.5])).toEqual([]);
+  });
+});
+
+describe("equilibrium", () => {
+  const start = { A: 1, B: 1, C: 0, T: 400, catalyst: false };
+  const eq = settle(start);
+  it("settles where the rates are equal, and Kc = kf/kr", () => {
+    const { Kc } = rateConstants(400, false);
+    expect(eq.C / (eq.A * eq.B)).toBeCloseTo(Kc, 1);
+  });
+  it("adding A shifts it right", () => {
+    const after = settle({ ...eq, A: eq.A + 0.5 });
+    expect(after.C).toBeGreaterThan(eq.C);
+  });
+  it("heating an exothermic reaction shifts it left and lowers Kc", () => {
+    expect(rateConstants(450, false).Kc).toBeLessThan(rateConstants(400, false).Kc);
+    expect(settle({ ...eq, T: 450 }).C).toBeLessThan(eq.C);
+  });
+  it("more pressure (half the volume) shifts it towards fewer moles of gas", () => {
+    const squeezed = settle({ ...eq, A: eq.A * 2, B: eq.B * 2, C: eq.C * 2 });
+    expect(squeezed.C / (squeezed.A + squeezed.B + squeezed.C)).toBeGreaterThan(eq.C / (eq.A + eq.B + eq.C));
+  });
+  it("a catalyst speeds both directions and leaves Kc alone", () => {
+    const a = rateConstants(400, false), b = rateConstants(400, true);
+    expect(b.kf).toBeGreaterThan(a.kf);
+    expect(b.Kc / a.Kc).toBeCloseTo(1, 9);
+  });
+});
+
+describe("enzymes", () => {
+  it("rate roughly doubles every 10 °C below the optimum, then falls", () => {
+    expect(enzymeRate(30) / enzymeRate(20)).toBeGreaterThan(1.8);
+    expect(enzymeRate(30) / enzymeRate(20)).toBeLessThan(2.1);
+    expect(enzymeRate(60)).toBeLessThan(enzymeRate(40));
   });
 });
