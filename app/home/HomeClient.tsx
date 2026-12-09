@@ -333,6 +333,8 @@ function WorkspaceCard({
     ? "Arabic study"
     : ws.kind === "literacy"
     ? "Islamic literacy"
+    : ws.kind === "alevel"
+    ? "A levels"
     : isHadithWs
     ? (ws._count.surahs === 0
         ? `${HADITH_COUNT} hadith`

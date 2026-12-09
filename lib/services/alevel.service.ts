@@ -1,0 +1,530 @@
+/**
+ * The A-level study workspace (kind 'alevel'): curriculum, school position,
+ * evidence, sessions and the day's plan. Pure rules live in lib/alevel; this
+ * file reads and writes the database and checks access.
+ *
+ * Sessions are dynamic: a session keeps a log of what was done, and the next
+ * task is worked out fresh after each one, for the time that is left.
+ */
+
+import type { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { getWorkspaceWithRole } from "@/lib/services/workspaces.service";
+import { asCurriculum, index, objectiveName, type Index, type SubjectId } from "@/lib/alevel/curriculum";
+import { masteryMap, EMPTY, isSecure, type Dimension, type Evidence, type Mastery, type State } from "@/lib/alevel/mastery";
+import { asSchool, objectiveStatus, unitStatus, hasPosition, type School, type SchoolStatus, type StreamPosition, type Assessment } from "@/lib/alevel/school";
+import { candidates, plan, DEFAULT_PREFS, type Energy, type Mode, type Prefs, type Task } from "@/lib/alevel/scheduler";
+import { resources as listResources, byObjective, type Resource } from "@/lib/alevel/resources";
+import { asCatalog, type Catalog } from "@/lib/dunya/catalog";
+import { PLAN_ID } from "@/lib/dunya/gate";
+
+export class ALevelError extends Error {
+  constructor(message: string, public readonly code: "NOT_FOUND" | "FORBIDDEN" | "INVALID" | "UNAVAILABLE" | "CONFLICT") {
+    super(message);
+    this.name = "ALevelError";
+  }
+}
+
+export async function gate(workspaceId: string, userId: string) {
+  const g = await getWorkspaceWithRole(workspaceId, userId);
+  if (g.workspace.kind !== "alevel") throw new ALevelError("This isn't an A-level workspace.", "NOT_FOUND");
+  return g;
+}
+
+/* ── The curriculum and the paper list, cached by version ── */
+
+let cached: { version: number; ix: Index; checked: number } | null = null;
+export async function curriculum(): Promise<Index> {
+  const now = Date.now();
+  if (cached && now - cached.checked < 60_000) return cached.ix;
+  const head = await db.alCurriculum.findUnique({ where: { id: "alevel" }, select: { version: true } });
+  if (!head) throw new ALevelError("The curriculum hasn't been loaded yet.", "UNAVAILABLE");
+  if (cached && cached.version === head.version) { cached.checked = now; return cached.ix; }
+  const row = await db.alCurriculum.findUnique({ where: { id: "alevel" } });
+  const c = asCurriculum(row?.data);
+  if (!row || !c) throw new ALevelError("The curriculum couldn't be read.", "UNAVAILABLE");
+  cached = { version: row.version, ix: index(c), checked: now };
+  return cached.ix;
+}
+
+let catalogCache: { at: number; catalog: Catalog } | null = null;
+export async function catalog(): Promise<Catalog> {
+  if (catalogCache && Date.now() - catalogCache.at < 300_000) return catalogCache.catalog;
+  const row = await db.dunyaPlan.findUnique({ where: { id: PLAN_ID }, select: { catalog: true } }).catch(() => null);
+  catalogCache = { at: Date.now(), catalog: asCatalog(row?.catalog) };
+  return catalogCache.catalog;
+}
+
+/* ── State ── */
+
+const MODES: Mode[] = ["recommended", "catch_up", "get_ahead", "exam", "review", "weakness", "maintenance"];
+const ENERGY: Energy[] = ["low", "normal", "high"];
+const SUBJECTS: SubjectId[] = ["biology", "chemistry", "maths"];
+
+export function asPrefs(raw: unknown): Prefs {
+  const p = (raw ?? {}) as Partial<Prefs>;
+  return {
+    minutes: p.minutes === null ? null : typeof p.minutes === "number" && p.minutes >= 5 && p.minutes <= 600 ? Math.round(p.minutes) : DEFAULT_PREFS.minutes,
+    energy: ENERGY.includes(p.energy as Energy) ? p.energy as Energy : "normal",
+    mode: MODES.includes(p.mode as Mode) ? p.mode as Mode : "recommended",
+    subject: SUBJECTS.includes(p.subject as SubjectId) ? p.subject as SubjectId : null,
+    ahead: typeof p.ahead === "number" && p.ahead >= 1 && p.ahead <= 4 ? Math.round(p.ahead) : 1,
+  };
+}
+
+export async function state(workspaceId: string, userId: string) {
+  const row = await db.alState.findUnique({ where: { workspaceId_userId: { workspaceId, userId } } });
+  return { school: asSchool(row?.school), prefs: asPrefs(row?.prefs), onboardedAt: row?.onboardedAt ?? null };
+}
+
+async function evidenceOf(workspaceId: string, userId: string): Promise<Evidence[]> {
+  const rows = await db.alEvidence.findMany({
+    where: { workspaceId, userId },
+    select: { objectiveId: true, dimension: true, source: true, ref: true, score: true, independent: true, selfMarked: true, unseen: true, at: true },
+    orderBy: { at: "asc" },
+  });
+  return rows.map((r) => ({ ...r, dimension: r.dimension as Dimension }));
+}
+
+/** Everything the scheduler needs, read once. */
+export async function context(workspaceId: string, userId: string, now = new Date()) {
+  await gate(workspaceId, userId);
+  const [ix, cat, st, ev, attempts, sessions] = await Promise.all([
+    curriculum(), catalog(), state(workspaceId, userId), evidenceOf(workspaceId, userId),
+    db.alAttempt.findMany({ where: { workspaceId, userId }, select: { ref: true, at: true }, orderBy: { at: "asc" } }),
+    db.alSession.findMany({ where: { workspaceId, userId, startedAt: { gte: new Date(now.getTime() - 2 * 86_400_000) } }, orderBy: { startedAt: "desc" }, take: 10 }),
+  ]);
+  const res = listResources(ix, cat);
+  const used = new Map<string, Date>();
+  for (const a of attempts) used.set(a.ref, a.at);
+  const recent: { unit: string; at: Date }[] = [];
+  for (const s of sessions) for (const t of asLog(s.tasks)) if (t.doneAt) recent.push({ unit: t.task.unit, at: new Date(t.doneAt) });
+  return { ix, catalog: cat, ...st, evidence: ev, mastery: masteryMap(ev, now), resources: res, byObj: byObjective(res), used, recent, sessions, now };
+}
+type Ctx = Awaited<ReturnType<typeof context>>;
+
+/* ── Sessions ── */
+
+export interface LogEntry { task: Task; status: "doing" | "done" | "skipped"; startedAt: string; doneAt?: string }
+function asLog(raw: unknown): LogEntry[] {
+  return Array.isArray(raw) ? (raw as LogEntry[]).filter((e) => e && e.task && typeof e.task.key === "string") : [];
+}
+
+/** The session still going, if any: started in the last 12 hours and not ended. */
+async function openSession(workspaceId: string, userId: string) {
+  return db.alSession.findFirst({
+    where: { workspaceId, userId, endedAt: null, updatedAt: { gte: new Date(Date.now() - 12 * 3_600_000) } },
+    orderBy: { startedAt: "desc" },
+  });
+}
+
+function inputFor(c: Ctx, prefs: Prefs, skip?: Set<string>) {
+  return { ix: c.ix, school: c.school, mastery: c.mastery, resources: c.byObj, prefs, now: c.now, recent: c.recent, used: c.used, skip };
+}
+
+/** Minutes spent on a log so far, counting finished tasks at their estimate. */
+const spent = (log: LogEntry[]) => log.filter((e) => e.status === "done").reduce((n, e) => n + (e.task.minutes[0] + e.task.minutes[1]) / 2, 0);
+
+/** The next task for a session: worked out fresh, for the time that is left. */
+function nextTask(c: Ctx, prefs: Prefs, log: LogEntry[], minutes: number | null): Task | null {
+  const skip = new Set(log.map((e) => e.task.key));
+  const usedRes = new Set(log.map((e) => e.task.resource).filter(Boolean) as string[]);
+  const left = minutes == null ? null : Math.max(0, minutes - spent(log));
+  if (left != null && left < 5) return null;
+  const all = candidates(inputFor(c, { ...prefs, minutes: left }, skip)).filter((t) => t.kind !== "setup" && !(t.resource && usedRes.has(t.resource)));
+  const fits = left == null ? all : all.filter((t) => t.minutes[0] <= left + 10);
+  /* Keep the subjects turning: lean away from the one just studied. */
+  const last = log.at(-1)?.task.subject;
+  const scored = fits.map((t) => ({ t, s: t.score - (t.subject === last && t.reason !== "review" ? 12 : 0) })).sort((a, b) => b.s - a.s);
+  return scored[0]?.t ?? null;
+}
+
+export async function startSession(workspaceId: string, userId: string, body: unknown) {
+  const c = await context(workspaceId, userId);
+  const b = (body ?? {}) as { minutes?: unknown; energy?: unknown; mode?: unknown; subject?: unknown; task?: unknown };
+  const prefs = asPrefs({ ...c.prefs, ...("minutes" in b ? { minutes: b.minutes } : {}), energy: b.energy ?? c.prefs.energy, mode: b.mode ?? c.prefs.mode, subject: "subject" in b ? b.subject : c.prefs.subject });
+  const open = await openSession(workspaceId, userId);
+  if (open) await db.alSession.update({ where: { id: open.id }, data: { endedAt: new Date() } });
+  /* Starting from a chosen task (from the plan or the curriculum), or the best one. */
+  let first: Task | null = null;
+  if (typeof b.task === "string") first = candidates(inputFor(c, prefs)).find((t) => t.key === b.task) ?? null;
+  if (!first) first = plan(inputFor(c, prefs)).tasks[0] ?? null;
+  if (!first || first.kind === "setup") throw new ALevelError("Tell me where your classes are first.", "INVALID");
+  const log: LogEntry[] = [{ task: first, status: "doing", startedAt: new Date().toISOString() }];
+  const s = await db.alSession.create({
+    data: { workspaceId, userId, minutes: prefs.minutes, energy: prefs.energy, mode: prefs.mode, tasks: log as object[] },
+  });
+  return { id: s.id };
+}
+
+/** Start a session on one objective or unit from the curriculum: learn it, practise it, or test it. */
+export async function startOn(workspaceId: string, userId: string, body: unknown) {
+  const c = await context(workspaceId, userId);
+  const b = (body ?? {}) as { unit?: unknown; action?: unknown };
+  const unitId = typeof b.unit === "string" ? b.unit : "";
+  const unit = c.ix.unit.get(unitId);
+  if (!unit) throw new ALevelError("That unit isn't in the curriculum.", "NOT_FOUND");
+  const action = b.action === "practise" || b.action === "test" ? b.action : "learn";
+  const objs = (c.ix.inUnit.get(unitId) ?? []).map((o) => o.id);
+  const focus = action === "learn" ? objs.filter((id) => !isSecure((c.mastery.get(id) ?? EMPTY).state)).slice(0, 4) : objs;
+  const pool = new Map<string, Resource>();
+  for (const id of objs) for (const r of c.byObj.get(id) ?? []) pool.set(r.id, r);
+  const res = action === "learn" ? null
+    : [...pool.values()].sort((x, y) => (action === "test" ? (y.kind === "paper" ? 1 : 0) - (x.kind === "paper" ? 1 : 0) : (y.kind === "booklet" ? 1 : 0) - (x.kind === "booklet" ? 1 : 0)) || ((c.used.has(x.id) ? 1 : 0) - (c.used.has(y.id) ? 1 : 0)))[0] ?? null;
+  const mins = res ? (res.kind === "paper" ? res.minutes ?? 60 : 30) : Math.min(45, Math.max(15, (focus.length || 1) * 20));
+  const task: Task = {
+    key: `${action === "learn" ? "learn" : action === "test" ? "check" : "practise"}:chosen:${res?.id ?? (focus.join(",") || unitId)}`,
+    kind: action === "learn" ? "learn" : action === "test" ? "check" : "practise", reason: "current",
+    why: "You chose this.", subject: c.ix.unitSubject.get(unitId) as SubjectId, unit: unitId,
+    focus: focus.length ? focus : objs, objectives: res ? [...new Set([...focus, ...res.objectives])] : (focus.length ? focus : objs),
+    resource: res?.id ?? null, minutes: [Math.round(mins * 0.8), Math.round(mins * 1.2)], score: 0,
+  };
+  const open = await openSession(workspaceId, userId);
+  if (open) await db.alSession.update({ where: { id: open.id }, data: { endedAt: new Date() } });
+  const s = await db.alSession.create({
+    data: { workspaceId, userId, minutes: c.prefs.minutes, energy: c.prefs.energy, mode: c.prefs.mode, tasks: [{ task, status: "doing", startedAt: new Date().toISOString() }] as object[] },
+  });
+  return { id: s.id };
+}
+
+async function ownSession(workspaceId: string, userId: string, id: string) {
+  const s = await db.alSession.findFirst({ where: { id, workspaceId, userId } });
+  if (!s) throw new ALevelError("That session isn't here.", "NOT_FOUND");
+  return s;
+}
+
+/** Finish (or skip) the current task and move to the next one worked out fresh. */
+export async function advance(workspaceId: string, userId: string, id: string, body: unknown) {
+  const s = await ownSession(workspaceId, userId, id);
+  if (s.endedAt) throw new ALevelError("This session has ended.", "CONFLICT");
+  const b = (body ?? {}) as { key?: unknown; status?: unknown; minutes?: unknown };
+  const log = asLog(s.tasks);
+  const cur = log.find((e) => e.status === "doing");
+  if (!cur || cur.task.key !== b.key) throw new ALevelError("That task isn't the current one.", "CONFLICT");
+  cur.status = b.status === "skipped" ? "skipped" : "done";
+  cur.doneAt = new Date().toISOString();
+  let minutes = s.minutes;
+  if (typeof b.minutes === "number" && b.minutes >= 5 && b.minutes <= 600) minutes = spent(log) + Math.round(b.minutes);
+  const c = await context(workspaceId, userId);
+  const prefs = asPrefs({ ...c.prefs, energy: s.energy, mode: s.mode });
+  const next = b.status === "stop" ? null : nextTask(c, prefs, log, minutes);
+  if (next) log.push({ task: next, status: "doing", startedAt: new Date().toISOString() });
+  await db.alSession.update({ where: { id }, data: { tasks: log as object[], minutes, updatedAt: new Date() } });
+  return { next: !!next };
+}
+
+export async function endSession(workspaceId: string, userId: string, id: string) {
+  const s = await ownSession(workspaceId, userId, id);
+  const log = asLog(s.tasks).map((e) => (e.status === "doing" ? { ...e, status: "skipped" as const, doneAt: new Date().toISOString() } : e));
+  await db.alSession.update({ where: { id }, data: { endedAt: s.endedAt ?? new Date(), tasks: log as object[] } });
+  return { ok: true };
+}
+
+/* ── Evidence ── */
+
+function idem(v: unknown): string {
+  if (typeof v !== "string" || v.length < 8 || v.length > 100) throw new ALevelError("A request key is needed.", "INVALID");
+  return v;
+}
+
+/** "I've studied these": exposure only. Learning has started; nothing is shown yet. */
+export async function recordStudy(workspaceId: string, userId: string, body: unknown) {
+  await gate(workspaceId, userId);
+  const ix = await curriculum();
+  const b = (body ?? {}) as { objectives?: unknown; sessionId?: unknown; idem?: unknown; confidence?: unknown };
+  const key = idem(b.idem);
+  const ids = Array.isArray(b.objectives) ? (b.objectives as unknown[]).filter((x): x is string => typeof x === "string" && ix.objective.has(x)).slice(0, 40) : [];
+  if (!ids.length) throw new ALevelError("Nothing to record.", "INVALID");
+  const sessionId = typeof b.sessionId === "string" ? b.sessionId : null;
+  /* Optional self-rating per objective: kept, but as self-report ("self"), never as evidence. */
+  const conf = (b.confidence ?? {}) as Record<string, unknown>;
+  const rows: Prisma.AlEvidenceCreateManyInput[] = ids.flatMap((id, i) => {
+    const out: Prisma.AlEvidenceCreateManyInput[] = [{ workspaceId, userId, objectiveId: id, dimension: "exposure", source: "lesson", score: null, sessionId, idemKey: `${key}:${i}` }];
+    const c = conf[id];
+    if (c === 0 || c === 0.5 || c === 1) out.push({ workspaceId, userId, objectiveId: id, dimension: "self", source: "lesson", score: c, sessionId, idemKey: `${key}:${i}:self` });
+    return out;
+  });
+  await db.alEvidence.createMany({ data: rows, skipDuplicates: true });
+  return { ok: true };
+}
+
+const RATING: Record<string, number> = { all: 1, most: 0.75, half: 0.5, little: 0.2 };
+
+/**
+ * A paper or booklet section, marked. A paper is marked as a total out of
+ * its marks (and so counts for every objective it tests, at the stricter
+ * whole-paper thresholds); a booklet section, which comes without answers,
+ * is rated by the student.
+ */
+export async function recordAttempt(workspaceId: string, userId: string, body: unknown) {
+  await gate(workspaceId, userId);
+  const [ix, cat] = await Promise.all([curriculum(), catalog()]);
+  const b = (body ?? {}) as { resource?: unknown; marks?: unknown; maxMarks?: unknown; rating?: unknown; assisted?: unknown; unseen?: unknown; minutes?: unknown; focus?: unknown; sessionId?: unknown; idem?: unknown };
+  const key = idem(b.idem);
+  const res = listResources(ix, cat).find((r) => r.id === b.resource);
+  if (!res) throw new ALevelError("That paper or booklet isn't on the list.", "NOT_FOUND");
+  let marks: number | null = null, maxMarks: number | null = null, score: number;
+  if (res.kind === "paper") {
+    maxMarks = typeof b.maxMarks === "number" && b.maxMarks > 0 ? b.maxMarks : res.marks;
+    if (!maxMarks || typeof b.marks !== "number" || b.marks < 0 || b.marks > maxMarks) throw new ALevelError(`Enter a mark between 0 and ${maxMarks ?? "the total"}.`, "INVALID");
+    marks = b.marks;
+    score = marks / maxMarks;
+  } else {
+    const r = RATING[String(b.rating)];
+    if (r == null) throw new ALevelError("Say how it went.", "INVALID");
+    score = r;
+  }
+  const assisted = b.assisted === true, unseen = b.unseen !== false;
+  const sessionId = typeof b.sessionId === "string" ? b.sessionId : null;
+  const focus = Array.isArray(b.focus) ? (b.focus as unknown[]).filter((x): x is string => typeof x === "string" && res.objectives.includes(x)) : [];
+  /* A paper tests its whole range; a booklet rating is about what was practised. */
+  const targets = res.kind === "paper" ? res.objectives : focus.length ? focus : res.objectives;
+  const dimension = res.kind === "paper" ? "exam" : "standard";
+  return db.$transaction(async (tx) => {
+    const existing = await tx.alAttempt.findUnique({ where: { idemKey: key } });
+    if (existing) return { id: existing.id, score };
+    const a = await tx.alAttempt.create({
+      data: {
+        workspaceId, userId, kind: res.kind, ref: res.id, marks, maxMarks, unseen, assisted, selfMarked: true,
+        minutes: typeof b.minutes === "number" ? Math.round(b.minutes) : null, sessionId, idemKey: key,
+        questions: res.kind === "booklet" ? [{ rating: String(b.rating) }] : [],
+      },
+    });
+    await tx.alEvidence.createMany({
+      data: targets.map((id, i) => ({
+        workspaceId, userId, objectiveId: id, dimension, source: res.kind, ref: res.id, score,
+        independent: !assisted, selfMarked: true, unseen, attemptId: a.id, sessionId, idemKey: `${key}:${i}`,
+      })),
+      skipDuplicates: true,
+    });
+    return { id: a.id, score };
+  });
+}
+
+/* ── School and preferences ── */
+
+const STATUSES: SchoolStatus[] = ["not_taught", "current", "taught", "missed", "unsure"];
+
+export async function saveSchool(workspaceId: string, userId: string, body: unknown) {
+  await gate(workspaceId, userId);
+  const ix = await curriculum();
+  const st = await state(workspaceId, userId);
+  const school: School = { ...st.school, streams: { ...st.school.streams }, units: { ...st.school.units }, assessments: [...st.school.assessments] };
+  const b = (body ?? {}) as { streams?: Record<string, unknown>; units?: Record<string, unknown>; addAssessment?: unknown; removeAssessment?: unknown };
+  const streamIds = new Set(ix.c.subjects.flatMap((s) => s.streams.filter((x) => !x.untracked).map((x) => x.id)));
+  for (const [sid, v] of Object.entries(b.streams ?? {})) {
+    if (!streamIds.has(sid)) throw new ALevelError("Unknown class.", "INVALID");
+    if (v === null) { delete school.streams[sid]; continue; }
+    const p = v as Partial<StreamPosition>;
+    const unit = typeof p.unit === "string" && ix.unit.get(p.unit)?.stream === sid ? p.unit : null;
+    if (p.unit && !unit) throw new ALevelError("That unit isn't in this class's course.", "INVALID");
+    const objective = typeof p.objective === "string" && ix.objective.get(p.objective)?.unit === unit ? p.objective : null;
+    school.streams[sid] = { unit, objective, confirmed: p.confirmed === true, at: new Date().toISOString() };
+  }
+  for (const [uid, v] of Object.entries(b.units ?? {})) {
+    if (!ix.unit.has(uid)) throw new ALevelError("Unknown unit.", "INVALID");
+    if (v === null) delete school.units[uid];
+    else if (STATUSES.includes(v as SchoolStatus)) school.units[uid] = v as SchoolStatus;
+    else throw new ALevelError("Unknown status.", "INVALID");
+  }
+  if (b.addAssessment) {
+    const a = b.addAssessment as Partial<Assessment>;
+    if (typeof a.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(a.date) || typeof a.title !== "string" || !a.title.trim())
+      throw new ALevelError("An assessment needs a title and a date.", "INVALID");
+    const units = Array.isArray(a.units) ? a.units.filter((u): u is string => typeof u === "string" && ix.unit.has(u)) : [];
+    school.assessments.push({ id: crypto.randomUUID(), subject: String(a.subject ?? ""), date: a.date, title: a.title.trim().slice(0, 120), units });
+  }
+  if (typeof b.removeAssessment === "string") school.assessments = school.assessments.filter((a) => a.id !== b.removeAssessment);
+  await db.alState.upsert({
+    where: { workspaceId_userId: { workspaceId, userId } },
+    create: { workspaceId, userId, school: school as object, onboardedAt: new Date() },
+    update: { school: school as object, updatedAt: new Date(), onboardedAt: st.onboardedAt ?? new Date() },
+  });
+  return { school };
+}
+
+export async function savePrefs(workspaceId: string, userId: string, body: unknown) {
+  await gate(workspaceId, userId);
+  const st = await state(workspaceId, userId);
+  const prefs = asPrefs({ ...st.prefs, ...(body as object) });
+  await db.alState.upsert({
+    where: { workspaceId_userId: { workspaceId, userId } },
+    create: { workspaceId, userId, prefs: prefs as object },
+    update: { prefs: prefs as object, updatedAt: new Date() },
+  });
+  return { prefs };
+}
+
+/* ── Views ── */
+
+export interface TaskView extends Task {
+  unitTitle: string; unitCode: string; subjectName: string;
+  focusNames: string[];
+  resourceView: { title: string; kind: string; provenance: string; marks: number | null; pages: string | null } | null;
+}
+
+export function taskView(c: { ix: Index; resources: Resource[] }, t: Task): TaskView {
+  const u = c.ix.unit.get(t.unit);
+  const r = t.resource ? c.resources.find((x) => x.id === t.resource) ?? null : null;
+  return {
+    ...t,
+    unitTitle: u?.title ?? "", unitCode: u?.code ?? "", subjectName: c.ix.subject.get(t.subject)?.name ?? "",
+    focusNames: t.focus.slice(0, 6).map((id) => {
+      const o = c.ix.objective.get(id);
+      if (!o) return id;
+      /* Science objectives lead with their code, since many share a stem ("explanation of:"). */
+      const n = objectiveName(o, 70);
+      return o.title ? n : `${o.code.replace(/^.*?\(/, "(")} ${n.charAt(0).toLowerCase()}${n.slice(1)}`;
+    }),
+    resourceView: r ? { title: r.title, kind: r.kind, provenance: r.provenance, marks: r.marks, pages: r.pages } : null,
+  };
+}
+
+const COUNTED: State[] = ["unassessed", "learning", "developing", "secure", "mastered", "retained"];
+
+/** Today: the one thing to do, the plan behind it, and where each subject stands. */
+export async function today(workspaceId: string, userId: string, override: unknown = null) {
+  const c = await context(workspaceId, userId);
+  const prefs = override ? asPrefs({ ...c.prefs, ...(override as object) }) : c.prefs;
+  const p = plan(inputFor(c, prefs));
+  const open = await openSession(workspaceId, userId);
+  const openLog = open ? asLog(open.tasks) : [];
+  const current = openLog.find((e) => e.status === "doing");
+  const subjects = c.ix.c.subjects.filter((s) => s.id !== "prior").map((s) => {
+    const counts = Object.fromEntries(COUNTED.map((k) => [k, 0])) as Record<State, number>;
+    let review = 0, missedOpen = 0, taughtOpen = 0;
+    for (const o of s.objectives) {
+      const m = c.mastery.get(o.id) ?? EMPTY;
+      counts[m.state]++;
+      if (m.review) review++;
+      const st = objectiveStatus(c.ix, c.school, o.id);
+      if (!isSecure(m.state) && st === "missed") missedOpen++;
+      if (!isSecure(m.state) && (st === "taught" || st === "current")) taughtOpen++;
+    }
+    const streams = s.streams.filter((x) => !x.untracked).map((x) => {
+      const pos = c.school.streams[x.id];
+      const u = pos?.unit ? c.ix.unit.get(pos.unit) : null;
+      return { id: x.id, name: x.name, unit: u ? { id: u.id, code: u.code, title: u.title } : null };
+    });
+    return { id: s.id, name: s.name, qual: s.qual, total: s.objectives.length, counts, review, missedOpen, taughtOpen, streams, positioned: hasPosition(s, c.school) };
+  });
+  return {
+    prefs,
+    plan: p.tasks.map((t) => taskView(c, t)),
+    minutes: p.minutes,
+    others: p.others.slice(0, 8).map((t) => taskView(c, t)),
+    session: open && current ? { id: open.id, task: taskView(c, current.task), done: openLog.filter((e) => e.status === "done").length } : null,
+    subjects,
+    setup: p.tasks[0]?.kind === "setup",
+  };
+}
+
+/** A session, for the study screen. */
+export async function sessionView(workspaceId: string, userId: string, id: string) {
+  const s = await ownSession(workspaceId, userId, id);
+  const c = await context(workspaceId, userId);
+  const log = asLog(s.tasks);
+  const cur = log.find((e) => e.status === "doing") ?? null;
+  const objectiveView = (oid: string) => {
+    const o = c.ix.objective.get(oid);
+    if (!o) return null;
+    const m = c.mastery.get(oid) ?? EMPTY;
+    return { id: o.id, code: o.code, name: objectiveName(o, 120), text: o.text, points: o.points, guidance: o.guidance ?? null, page: o.page ?? null, state: m.state, title: o.title ?? null };
+  };
+  const curRes = cur?.task.resource ? c.resources.find((r) => r.id === cur.task.resource) ?? null : null;
+  const subject = cur ? c.ix.subject.get(cur.task.subject) : null;
+  return {
+    id: s.id, minutes: s.minutes, energy: s.energy, mode: s.mode, startedAt: s.startedAt.toISOString(), endedAt: s.endedAt?.toISOString() ?? null,
+    spent: Math.round(spent(log)),
+    log: log.map((e) => ({ status: e.status, startedAt: e.startedAt, doneAt: e.doneAt ?? null, task: taskView(c, e.task) })),
+    current: cur ? {
+      task: taskView(c, cur.task),
+      objectives: cur.task.focus.map(objectiveView).filter(Boolean),
+      resource: curRes ? { ...curRes } : null,
+      source: subject ? { title: subject.title, version: subject.version, url: subject.sourceUrl } : null,
+    } : null,
+  };
+}
+
+/** What a finished session achieved: only what the evidence shows. */
+export async function sessionSummary(workspaceId: string, userId: string, id: string) {
+  const s = await ownSession(workspaceId, userId, id);
+  const c = await context(workspaceId, userId);
+  const rows = await db.alEvidence.findMany({ where: { workspaceId, userId, sessionId: id }, select: { objectiveId: true, dimension: true, score: true } });
+  const studied = new Set(rows.filter((r) => r.dimension === "exposure").map((r) => r.objectiveId));
+  const tested = rows.filter((r) => r.dimension !== "exposure" && r.dimension !== "self");
+  const attempts = await db.alAttempt.findMany({ where: { workspaceId, userId, sessionId: id }, select: { ref: true, marks: true, maxMarks: true, questions: true, kind: true } });
+  const secureNow = [...new Set(tested.map((r) => r.objectiveId))].filter((oid) => isSecure((c.mastery.get(oid) ?? EMPTY).state));
+  const log = asLog(s.tasks);
+  return {
+    done: log.filter((e) => e.status === "done").length,
+    skipped: log.filter((e) => e.status === "skipped").length,
+    studied: studied.size,
+    attempts: attempts.map((a) => ({ title: c.resources.find((r) => r.id === a.ref)?.title ?? a.ref, marks: a.marks, maxMarks: a.maxMarks, kind: a.kind })),
+    secure: secureNow.map((oid) => objectiveName(c.ix.objective.get(oid)!, 70)),
+    minutes: Math.round((((s.endedAt ?? new Date()).getTime()) - s.startedAt.getTime()) / 60_000),
+  };
+}
+
+/** The curriculum page: units with school status, objectives with mastery, resources. */
+export async function curriculumView(workspaceId: string, userId: string, subjectId: string) {
+  const c = await context(workspaceId, userId);
+  const s = c.ix.subject.get(subjectId);
+  if (!s || s.id === "prior") throw new ALevelError("No such subject.", "NOT_FOUND");
+  const units = s.units.map((u) => {
+    const objs = (c.ix.inUnit.get(u.id) ?? []).map((o) => {
+      const m: Mastery = c.mastery.get(o.id) ?? EMPTY;
+      return {
+        id: o.id, code: o.code, name: objectiveName(o, 110), text: o.text, points: o.points, page: o.page ?? null,
+        state: m.state, review: m.review, due: m.due?.toISOString() ?? null, kind: o.kind,
+        needs: (c.ix.needs.get(o.id) ?? []).filter((e) => e.kind === "essential").map((e) => { const p = c.ix.objective.get(e.from); return p ? { id: p.id, name: objectiveName(p, 60), unit: p.unit, state: (c.mastery.get(p.id) ?? EMPTY).state } : null; }).filter(Boolean),
+      };
+    });
+    const res = c.resources.filter((r) => r.units.includes(u.id)).map((r) => ({ id: r.id, title: r.title, kind: r.kind, marks: r.marks, pages: r.pages, attempted: c.used.has(r.id) }));
+    const throughout = !!s.streams.find((x) => x.id === u.stream)?.untracked;
+    return { id: u.id, code: u.code, title: u.title, year: u.year, stream: u.stream, module: u.module ?? null, page: u.page ?? null, school: unitStatus(c.ix, c.school, u.id), throughout, objectives: objs, resources: res };
+  });
+  return {
+    subject: { id: s.id, name: s.name, qual: s.qual, board: s.board, title: s.title, version: s.version, sourceUrl: s.sourceUrl, retrieved: s.retrieved },
+    streams: s.streams.map((x) => ({ id: x.id, name: x.name, untracked: !!x.untracked, units: x.units, position: c.school.streams[x.id] ?? null })),
+    units,
+  };
+}
+
+/** The setup screen: each class's units, and where each one is now. */
+export async function setupView(workspaceId: string, userId: string) {
+  const c = await context(workspaceId, userId);
+  return {
+    subjects: c.ix.c.subjects.filter((s) => s.id !== "prior").map((s) => ({
+      id: s.id, name: s.name, qual: s.qual, board: s.board,
+      streams: s.streams.filter((x) => !x.untracked).map((x) => ({
+        id: x.id, name: x.name, position: c.school.streams[x.id] ?? null,
+        units: x.units.map((uid) => { const u = c.ix.unit.get(uid)!; return { id: u.id, code: u.code, title: u.title, year: u.year, status: unitStatus(c.ix, c.school, uid), set: c.school.units[uid] ?? null }; }),
+      })),
+    })),
+    assessments: c.school.assessments,
+    prefs: c.prefs,
+  };
+}
+
+/** Progress: what the evidence shows, subject by subject, and every marked attempt. */
+export async function progressView(workspaceId: string, userId: string) {
+  const t = await today(workspaceId, userId);
+  const c = await context(workspaceId, userId);
+  const attempts = await db.alAttempt.findMany({ where: { workspaceId, userId }, orderBy: { at: "desc" }, take: 40 });
+  const units = c.ix.c.subjects.filter((s) => s.id !== "prior").map((s) => {
+    const by: Record<SchoolStatus, number> = { not_taught: 0, current: 0, taught: 0, missed: 0, unsure: 0 };
+    for (const u of s.units) if (u.stream && !s.streams.find((x) => x.id === u.stream)?.untracked) by[unitStatus(c.ix, c.school, u.id)]++;
+    return { id: s.id, school: by };
+  });
+  return {
+    subjects: t.subjects.map((s) => ({ ...s, school: units.find((u) => u.id === s.id)!.school })),
+    attempts: attempts.map((a) => {
+      const r = c.resources.find((x) => x.id === a.ref);
+      return {
+        id: a.id, title: r?.title ?? a.ref, subject: r?.subject ?? "", kind: a.kind, marks: a.marks, maxMarks: a.maxMarks,
+        rating: (a.questions as { rating?: string }[])[0]?.rating ?? null, unseen: a.unseen, assisted: a.assisted, at: a.at.toISOString(),
+      };
+    }),
+  };
+}

@@ -139,7 +139,7 @@ export async function createWorkspace(
   userId: string,
   name: string,
   type: "private" | "group",
-  kind: "study" | "boards" | "books" | "nawawi" | "arabic" | "literacy" = "study",
+  kind: "study" | "boards" | "books" | "nawawi" | "arabic" | "literacy" | "alevel" = "study",
 ) {
   const workspace = await db.$transaction(async (tx) => {
     const ws = await tx.workspace.create({
@@ -173,6 +173,8 @@ export async function createWorkspace(
     }
     /* Arabic study: nothing to scaffold either. Its decks arrive through the
        importer, from the reader's own course files. */
+    /* A levels: nothing to scaffold. The curriculum is shared (AlCurriculum)
+       and where each class has got to is asked for on first open. */
     /* Islamic literacy: nothing to scaffold. The plan, resources and
        everything kept are made by the reader in the app (lib/services/literacy). */
     /* Nawawi workspace: nothing to scaffold. Its home is the forty-two, and

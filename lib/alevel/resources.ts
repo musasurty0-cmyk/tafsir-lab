@@ -1,0 +1,84 @@
+/**
+ * What there is to work from, for each objective: the Tafsir Lab practice
+ * papers and the MadAsMaths booklets already in the private bucket
+ * (DunyaPlan.catalog, the /dunya page), mapped to the curriculum.
+ *
+ * Chemistry and Biology papers are mapped by the curriculum document
+ * (`tests`). A Maths paper is one textbook chapter, and so is a booklet
+ * section, which makes their objectives that chapter's.
+ */
+
+import type { Catalog, FileRef } from "@/lib/dunya/catalog";
+import type { Index } from "./curriculum";
+
+export interface Resource {
+  /** "paper:chemistry-test-02", "booklet:<booklet id>@y1-pure-12". */
+  id: string;
+  kind: "paper" | "booklet";
+  title: string;
+  subject: string;
+  objectives: string[];
+  units: string[];
+  marks: number | null;
+  minutes: number | null;
+  /** Which pages, for a booklet that only partly covers the chapter. */
+  pages: string | null;
+  questions: number | null;
+  files: FileRef[];
+  /** Where it comes from, said plainly: never an exam board's name for something that isn't theirs. */
+  provenance: string;
+  /** Mark scheme or worked answers included. */
+  answers: boolean;
+}
+
+const MATHS_GROUP: Record<string, string> = { Pure: "pure", Mechanics: "mech", Statistics: "stats" };
+
+export function resources(ix: Index, catalog: Catalog): Resource[] {
+  const out: Resource[] = [];
+  for (const s of catalog.subjects) {
+    for (const g of s.groups) {
+      for (const p of g.papers) {
+        let objectives: string[] = [];
+        if (s.id === "maths") {
+          const area = MATHS_GROUP[g.name];
+          const unit = area && p.n ? `9MA0/y1-${area}-${p.n}` : null;
+          objectives = unit ? (ix.inUnit.get(unit) ?? []).map((o) => o.id) : [];
+        } else {
+          objectives = (ix.c.tests[p.id] ?? []).filter((id) => ix.objective.has(id));
+        }
+        if (!objectives.length) continue;
+        out.push({
+          id: `paper:${p.id}`, kind: "paper",
+          title: s.id === "maths" ? `${g.name} test ${p.n}: ${p.title}` : `Test ${p.n || p.ref}: ${p.title}`.replace("Test Topic test · ", "Topic test "),
+          subject: s.id, objectives, units: [...new Set(objectives.map((id) => ix.objective.get(id)!.unit))],
+          marks: p.marks, minutes: p.minutes ?? (p.marks ? Math.round(p.marks * 1.2) : null), pages: null, questions: null,
+          files: p.files, provenance: "Tafsir Lab practice paper, written in the board's style (not an official paper)",
+          answers: p.files.some((f) => f.label !== "Paper"),
+        });
+      }
+    }
+  }
+  for (const b of catalog.booklets ?? []) {
+    for (const point of b.points) {
+      const unit = `9MA0/${point}`;
+      const list = ix.inUnit.get(unit);
+      if (!list?.length) continue;
+      out.push({
+        id: `booklet:${b.id}@${point}`, kind: "booklet", title: b.title, subject: "maths",
+        objectives: list.map((o) => o.id), units: [unit], marks: null, minutes: null,
+        pages: b.parts?.[point] ?? null, questions: b.questions,
+        files: [{ label: "Booklet", key: b.key }],
+        provenance: "MadAsMaths question booklet by T. Madas, for personal revision use; answers not included",
+        answers: false,
+      });
+    }
+  }
+  return out;
+}
+
+/** Resources by objective. */
+export function byObjective(list: Resource[]): Map<string, Resource[]> {
+  const m = new Map<string, Resource[]>();
+  for (const r of list) for (const id of r.objectives) (m.get(id) ?? m.set(id, []).get(id)!).push(r);
+  return m;
+}

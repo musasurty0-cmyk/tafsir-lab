@@ -977,3 +977,85 @@ model LitLink {
   @@unique([fromId, target, kind], map: "LitLink_from_target_kind_key")
   @@index([workspaceId, target], map: "LitLink_target_idx")
 }
+
+// ─────────────────────────────────────────────────────────────
+// A-level study workspace (sql 036). Foreign keys are in the SQL.
+// ─────────────────────────────────────────────────────────────
+
+/// The curriculum: the boards' specification text, built outside the repo.
+model AlCurriculum {
+  id      String   @id
+  version Int
+  data    Json
+  builtAt DateTime @default(now()) @db.Timestamptz(6)
+}
+
+/// Where school has got to, and study preferences, per student per workspace.
+model AlState {
+  workspaceId String    @db.Uuid
+  userId      String    @db.Uuid
+  school      Json      @default("{}")
+  prefs       Json      @default("{}")
+  onboardedAt DateTime? @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@id([workspaceId, userId])
+}
+
+/// A paper, booklet section or set of questions, and how it was marked.
+model AlAttempt {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @db.Uuid
+  userId      String   @db.Uuid
+  kind        String
+  ref         String
+  marks       Float?   @db.Real
+  maxMarks    Float?   @db.Real
+  questions   Json     @default("[]")
+  unseen      Boolean  @default(true)
+  assisted    Boolean  @default(false)
+  selfMarked  Boolean  @default(true)
+  minutes     Int?
+  sessionId   String?  @db.Uuid
+  at          DateTime @default(now()) @db.Timestamptz(6)
+  idemKey     String   @unique
+
+  @@index([userId, workspaceId, at], map: "AlAttempt_user_idx")
+}
+
+/// One piece of evidence about one objective; mastery is derived from these.
+model AlEvidence {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @db.Uuid
+  userId      String   @db.Uuid
+  objectiveId String
+  dimension   String
+  source      String
+  ref         String?
+  score       Float?   @db.Real
+  independent Boolean  @default(true)
+  selfMarked  Boolean  @default(false)
+  unseen      Boolean  @default(true)
+  attemptId   String?  @db.Uuid
+  sessionId   String?  @db.Uuid
+  at          DateTime @default(now()) @db.Timestamptz(6)
+  idemKey     String   @unique
+
+  @@index([userId, workspaceId, objectiveId, at], map: "AlEvidence_user_idx")
+}
+
+/// A study session and the plan it was given.
+model AlSession {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String    @db.Uuid
+  userId      String    @db.Uuid
+  minutes     Int?
+  mode        String    @default("recommended")
+  energy      String    @default("normal")
+  tasks       Json      @default("[]")
+  startedAt   DateTime  @default(now()) @db.Timestamptz(6)
+  endedAt     DateTime? @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([userId, workspaceId, startedAt], map: "AlSession_user_idx")
+}

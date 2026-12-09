@@ -21,6 +21,9 @@ import * as ArabicService from "@/lib/services/arabic.service";
 import LitShell from "@/components/workspace/literacy/LitShell";
 import LitToday from "@/components/workspace/literacy/LitToday";
 import { shellData } from "@/components/workspace/literacy/server";
+import ALShell from "@/components/workspace/alevel/ALShell";
+import ALToday from "@/components/workspace/alevel/ALToday";
+import * as ALevel from "@/lib/services/alevel.service";
 import * as PagesService from "@/lib/services/pages.service";
 import { gatePage } from "@/lib/services/page-gate";
 
@@ -79,6 +82,16 @@ export default async function WorkspaceHomePage({
       ArabicService.reviewSummary(workspaceId, userId),
     ]);
     return <ArabicHome workspaceId={workspaceId} workspace={gate.workspace} role={gate.role} lessons={lessons} summary={summary} />;
+  }
+
+  // A levels → Today is home (components/workspace/alevel).
+  if (gate.workspace.kind === "alevel") {
+    const t = await ALevel.today(workspaceId, userId);
+    return (
+      <ALShell workspaceId={workspaceId} name={gate.workspace.name} section="today">
+        <ALToday workspaceId={workspaceId} initial={JSON.parse(JSON.stringify(t))} />
+      </ALShell>
+    );
   }
 
   // Islamic literacy → Today is home (components/workspace/literacy).
