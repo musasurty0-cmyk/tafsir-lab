@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { STATE } from "./words";
 import { alHref } from "./href";
+import { Coverage, LogPaper } from "./ALProgressTools";
 
 type Mistake = { attempt: string; at: string; paper: string; subject: string; part: string; lost: number; max: number; category: string | null; categoryLabel: string | null; objectives: string[]; partId: string; text: string; objectiveId: string | null };
 type Data = {
@@ -53,6 +54,7 @@ export default function ALProgress({ workspaceId, data }: { workspaceId: string;
 
       <section className="ax-section">
         <div className="ax-section-head"><h2 className="ax-h2">Marked work</h2></div>
+        <LogPaper workspaceId={workspaceId} />
         {data.attempts.length === 0 ? <p className="ax-empty">Nothing marked yet. Your first paper or booklet section will show here.</p> : (
           <ul className="ax-list">
             {data.attempts.map((a) => (
@@ -98,6 +100,11 @@ export default function ALProgress({ workspaceId, data }: { workspaceId: string;
             </ul>
           </>
         )}
+      </section>
+
+      <section className="ax-section">
+        <div className="ax-section-head"><h2 className="ax-h2">What each topic has</h2><span className="ax-meta">and what it lacks</span></div>
+        <Coverage workspaceId={workspaceId} />
       </section>
 
       <section className="ax-section">

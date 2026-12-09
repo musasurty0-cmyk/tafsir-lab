@@ -696,8 +696,9 @@ export async function progressView(workspaceId: string, userId: string) {
     subjects: t.subjects.map((s) => ({ ...s, school: units.find((u) => u.id === s.id)!.school })),
     attempts: attempts.map((a) => {
       const r = c.resources.find((x) => x.id === a.ref);
+      const ext = a.kind === "external" ? (a.questions as { title?: string; subject?: string; series?: string }[])[0] : null;
       return {
-        id: a.id, title: r?.title ?? a.ref, subject: r?.subject ?? "", kind: a.kind, marks: a.marks, maxMarks: a.maxMarks,
+        id: a.id, title: ext ? `${ext.title}${ext.series ? ` (${ext.series})` : ""}` : r?.title ?? a.ref, subject: ext?.subject ?? r?.subject ?? "", kind: a.kind, marks: a.marks, maxMarks: a.maxMarks,
         rating: (a.questions as { rating?: string }[])[0]?.rating ?? null, unseen: a.unseen, assisted: a.assisted, at: a.at.toISOString(),
       };
     }),
@@ -710,4 +711,98 @@ export async function questionImageName(key: string): Promise<string | null> {
   if (!questionKeys(listResources(ix, cat)).has(key)) return null;
   const m = /alevel\/q\/([^/]+)\/([qa])(\d+)\.webp$/.exec(key);
   return m ? `${m[1]} ${m[2] === "q" ? "question" : "worked answer"} ${m[3]}.webp` : "question.webp";
+}
+
+/* ── Papers done outside the app ── */
+
+/**
+ * Log a paper done on paper: a past paper, a school mock. Marks out of the
+ * total, the series, whether it was seen before or done with notes, and
+ * (optionally) the topics it covered. With topics, it counts as exam
+ * evidence for them at the whole-paper thresholds; a grade is only given
+ * where real boundaries for that paper are loaded, and none are yet.
+ */
+export async function logExternal(workspaceId: string, userId: string, body: unknown) {
+  await gate(workspaceId, userId);
+  const ix = await curriculum();
+  const b = (body ?? {}) as { subject?: unknown; title?: unknown; series?: unknown; date?: unknown; marks?: unknown; maxMarks?: unknown; minutes?: unknown; seen?: unknown; assisted?: unknown; units?: unknown; note?: unknown; idem?: unknown };
+  const key = idem(b.idem);
+  const subject = typeof b.subject === "string" && ix.subject.has(b.subject) && b.subject !== "prior" ? b.subject : null;
+  if (!subject) throw new ALevelError("Pick the subject.", "INVALID");
+  const title = typeof b.title === "string" && b.title.trim() ? b.title.trim().slice(0, 120) : null;
+  if (!title) throw new ALevelError("Name the paper, e.g. June 2023 Paper 1.", "INVALID");
+  const max = Number(b.maxMarks), marks = Number(b.marks);
+  if (!Number.isFinite(max) || max <= 0 || max > 400) throw new ALevelError("Enter the paper's total marks.", "INVALID");
+  if (!Number.isFinite(marks) || marks < 0 || marks > max) throw new ALevelError(`Enter your mark, from 0 to ${max}.`, "INVALID");
+  const date = typeof b.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? new Date(`${b.date}T12:00:00Z`) : new Date();
+  const units = Array.isArray(b.units) ? (b.units as unknown[]).filter((u): u is string => typeof u === "string" && ix.unitSubject.get(u) === subject).slice(0, 60) : [];
+  const unseen = b.seen !== true, assisted = b.assisted === true, score = marks / max;
+  const meta = { subject, title, series: typeof b.series === "string" ? b.series.slice(0, 40) : null, units, note: typeof b.note === "string" ? b.note.slice(0, 1000) : null };
+  return db.$transaction(async (tx) => {
+    const existing = await tx.alAttempt.findUnique({ where: { idemKey: key } });
+    if (existing) return { id: existing.id };
+    const a = await tx.alAttempt.create({
+      data: { workspaceId, userId, kind: "external", ref: `ext:${subject}`, marks, maxMarks: max, unseen, assisted, selfMarked: true, at: date,
+        minutes: typeof b.minutes === "number" ? Math.round(b.minutes) : null, idemKey: key, questions: [meta] as object[] },
+    });
+    const objs = units.flatMap((u) => (ix.inUnit.get(u) ?? []).map((o) => o.id));
+    if (objs.length) {
+      await tx.alEvidence.createMany({
+        data: objs.map((id, i) => ({ workspaceId, userId, objectiveId: id, dimension: "exam", source: "paper", ref: `ext:${a.id}`, score, independent: !assisted, selfMarked: true, unseen, attemptId: a.id, at: date, idemKey: `${key}:${i}` })),
+        skipDuplicates: true,
+      });
+    }
+    return { id: a.id };
+  });
+}
+
+/* ── Coverage: what material there is for each topic, and what's missing ── */
+
+export async function coverage(workspaceId: string, userId: string) {
+  const c = await context(workspaceId, userId);
+  const cards = await db.alCard.groupBy({ by: ["objectiveId"], where: { workspaceId, userId, objectiveId: { not: null } }, _count: true });
+  const cardBy = new Map(cards.map((x) => [x.objectiveId!, x._count]));
+  return c.ix.c.subjects.filter((s) => s.id !== "prior").map((s) => {
+    const units = s.units.filter((u) => !s.streams.find((x) => x.id === u.stream)?.untracked).map((u) => {
+      const objs = c.ix.inUnit.get(u.id) ?? [];
+      const ids = objs.map((o) => o.id);
+      const res = c.resources.filter((r) => r.objectives.some((id) => ids.includes(id)));
+      const questions = res.filter((r) => r.kind === "question");
+      const withQ = new Set(questions.flatMap((r) => r.objectives).filter((id) => ids.includes(id)));
+      return {
+        id: u.id, code: u.code, title: u.title, year: u.year, objectives: ids.length,
+        papers: res.filter((r) => r.kind === "paper").length, questions: questions.length, booklets: res.filter((r) => r.kind === "booklet").length,
+        objectivesWithQuestions: withQ.size, cards: ids.reduce((n, id) => n + (cardBy.get(id) ?? 0), 0), lab: labFor(ids).length, videos: 0,
+      };
+    });
+    const objectives = units.reduce((n, u) => n + u.objectives, 0);
+    return {
+      id: s.id, name: s.name, qual: s.qual, version: s.version, statements: s.statements?.length ?? s.objectives.length, objectives,
+      objectivesWithQuestions: units.reduce((n, u) => n + u.objectivesWithQuestions, 0), units,
+      note: "Objectives are the board's statements; prerequisites and question links are editorial drafts, not yet reviewed.",
+    };
+  });
+}
+
+/* ── Export: everything of yours, as JSON ── */
+
+export async function exportAll(workspaceId: string, userId: string) {
+  await gate(workspaceId, userId);
+  const ix = await curriculum();
+  const head = await db.alCurriculum.findUnique({ where: { id: "alevel" }, select: { version: true } });
+  const [st, evidence, attempts, sessions, decks, cards] = await Promise.all([
+    db.alState.findUnique({ where: { workspaceId_userId: { workspaceId, userId } } }),
+    db.alEvidence.findMany({ where: { workspaceId, userId }, orderBy: { at: "asc" } }),
+    db.alAttempt.findMany({ where: { workspaceId, userId }, orderBy: { at: "asc" } }),
+    db.alSession.findMany({ where: { workspaceId, userId }, orderBy: { startedAt: "asc" } }),
+    db.alDeck.findMany({ where: { workspaceId, userId } }),
+    db.alCard.findMany({ where: { workspaceId, userId } }),
+  ]);
+  const reviews = cards.length ? await db.alCardReview.findMany({ where: { userId, cardId: { in: cards.map((x) => x.id) } }, orderBy: { at: "asc" } }) : [];
+  return {
+    format: "tafsir-lab-alevel-export", version: 1, exportedAt: new Date().toISOString(),
+    curriculum: { version: head?.version ?? null, qualifications: ix.c.subjects.filter((s) => s.id !== "prior").map((s) => ({ qual: s.qual, version: s.version, source: s.sourceUrl })) },
+    school: st?.school ?? null, preferences: st?.prefs ?? null,
+    evidence, attempts, sessions, decks, cards, cardReviews: reviews,
+  };
 }

@@ -498,3 +498,4 @@
 .ax-table td[data-conc] { background: color-mix(in srgb, var(--biology) 16%, var(--ax-surface)); font-weight: 700; }
 @media (max-width: 720px) { .ax-titr { grid-template-columns: 1fr; } .ax-lab-canvas { height: 300px; } }
 .ax-lablink { display: block; text-decoration: none; color: inherit; } .ax-lablink:hover { background: var(--ax-surface-2); }
+.ax-table td[data-gap] { color: var(--ax-bad); font-weight: 700; }

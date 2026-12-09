@@ -164,6 +164,12 @@ export default function ALSettings({ workspaceId, firstTime }: { workspaceId: st
         </div>
       </section>
 
+      <section className="ax-section">
+        <div className="ax-section-head"><h2 className="ax-h2">Your data</h2></div>
+        <p className="ax-note" style={{ marginTop: 0 }}>Everything of yours here, as one JSON file: school, preferences, every piece of evidence, papers, sessions, flashcards and their reviews.</p>
+        <a className="ax-btn ax-btn--ink" style={{ marginTop: 8 }} href={`/api/workspaces/${workspaceId}/alevel/export`} download>Export</a>
+      </section>
+
       <Assessments v={v} saving={saving} onAdd={(a) => void put("school", { addAssessment: a })} onRemove={(id) => void put("school", { removeAssessment: id })} />
     </div>
   );
