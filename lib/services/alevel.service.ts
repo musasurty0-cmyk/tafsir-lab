@@ -15,7 +15,8 @@ import { masteryMap, EMPTY, isSecure, type Dimension, type Evidence, type Master
 import { asSchool, objectiveStatus, unitStatus, hasPosition, teachersOf, type School, type SchoolStatus, type Teacher, type Assessment } from "@/lib/alevel/school";
 import { candidates, plan, BASE, DEFAULT_PREFS, type Energy, type Mode, type Prefs, type Task } from "@/lib/alevel/scheduler";
 import { NEW_PER_DAY } from "@/lib/alevel/cards";
-import { resources as listResources, byObjective, type Resource } from "@/lib/alevel/resources";
+import { LAB, labFor } from "@/lib/alevel/lab";
+import { resources as listResources, byObjective, bundleId, bundleParts, questionKeys, type Resource } from "@/lib/alevel/resources";
 import { asCatalog, type Catalog } from "@/lib/dunya/catalog";
 import { isCategory, categoryLabel } from "@/lib/alevel/mistakes";
 import { PLAN_ID } from "@/lib/dunya/gate";
@@ -132,6 +133,21 @@ export async function context(workspaceId: string, userId: string, now = new Dat
 }
 type Ctx = Awaited<ReturnType<typeof context>>;
 
+/* ── Resources by id, question sets included ── */
+
+/** A resource by id; a question set ("qs:…") becomes one resource holding its questions. */
+function resolveRes(list: Resource[], id: string | null): (Resource & { items?: Resource[] }) | null {
+  if (!id) return null;
+  if (!id.startsWith("qs:")) return list.find((r) => r.id === id) ?? null;
+  const items = bundleParts(id).map((q) => list.find((r) => r.id === q)).filter(Boolean) as Resource[];
+  if (!items.length) return null;
+  return {
+    ...items[0], id, kind: "question", title: items.map((r) => r.title).join("; "), items,
+    objectives: [...new Set(items.flatMap((r) => r.objectives))], marks: items.reduce((n, r) => n + (r.marks ?? 0), 0),
+    minutes: items.reduce((n, r) => n + (r.minutes ?? 0), 0), files: [], paperQuestions: items.flatMap((r) => r.paperQuestions ?? []),
+  };
+}
+
 /* ── Sessions ── */
 
 export interface LogEntry { task: Task; status: "doing" | "done" | "skipped"; startedAt: string; doneAt?: string }
@@ -203,9 +219,14 @@ export async function startOn(workspaceId: string, userId: string, body: unknown
   const focus = action === "learn" ? objs.filter((id) => !isSecure((c.mastery.get(id) ?? EMPTY).state)).slice(0, 4) : objs;
   const pool = new Map<string, Resource>();
   for (const id of objs) for (const r of c.byObj.get(id) ?? []) pool.set(r.id, r);
+  /* Practice is a few unseen questions when the topic has any; a test is a whole paper. */
+  const qs = action === "practise" ? [...pool.values()].filter((r) => r.kind === "question").sort((x, y) => (c.used.has(x.id) ? 1 : 0) - (c.used.has(y.id) ? 1 : 0) || x.id.localeCompare(y.id, undefined, { numeric: true })) : [];
+  let picked: Resource[] = [], marksSoFar = 0;
+  for (const q of qs) { if (picked.length >= 4 || marksSoFar >= 14) break; picked.push(q); marksSoFar += q.marks ?? 0; }
   const res = action === "learn" ? null
-    : [...pool.values()].sort((x, y) => (action === "test" ? (y.kind === "paper" ? 1 : 0) - (x.kind === "paper" ? 1 : 0) : (y.kind === "booklet" ? 1 : 0) - (x.kind === "booklet" ? 1 : 0)) || ((c.used.has(x.id) ? 1 : 0) - (c.used.has(y.id) ? 1 : 0)))[0] ?? null;
-  const mins = res ? (res.kind === "paper" ? res.minutes ?? 60 : 30) : Math.min(45, Math.max(15, (focus.length || 1) * 20));
+    : picked.length ? resolveRes(c.resources, bundleId(picked.map((r) => r.id)))
+    : [...pool.values()].filter((r) => r.kind !== "question").sort((x, y) => (action === "test" ? (y.kind === "paper" ? 1 : 0) - (x.kind === "paper" ? 1 : 0) : (y.kind === "booklet" ? 1 : 0) - (x.kind === "booklet" ? 1 : 0)) || ((c.used.has(x.id) ? 1 : 0) - (c.used.has(y.id) ? 1 : 0)))[0] ?? null;
+  const mins = res ? (res.kind === "paper" || res.kind === "question" ? res.minutes ?? 60 : 30) : Math.min(45, Math.max(15, (focus.length || 1) * 20));
   const task: Task = {
     key: `${action === "learn" ? "learn" : action === "test" ? "check" : "practise"}:chosen:${res?.id ?? (focus.join(",") || unitId)}`,
     kind: action === "learn" ? "learn" : action === "test" ? "check" : "practise", reason: "current",
@@ -282,6 +303,53 @@ export async function recordStudy(workspaceId: string, userId: string, body: unk
   return { ok: true };
 }
 
+/**
+ * Blank-page recall: written or drawn from memory, then ticked against the
+ * specification's points. Self-marked recall evidence, one row per objective,
+ * scored by the share of its points remembered.
+ */
+export async function recordRecall(workspaceId: string, userId: string, body: unknown) {
+  await gate(workspaceId, userId);
+  const ix = await curriculum();
+  const b = (body ?? {}) as { scores?: unknown; sessionId?: unknown; idem?: unknown };
+  const key = idem(b.idem);
+  const scores = (b.scores && typeof b.scores === "object" ? b.scores : {}) as Record<string, unknown>;
+  const rows = Object.entries(scores)
+    .filter(([id, v]) => ix.objective.has(id) && typeof v === "number" && v >= 0 && v <= 1)
+    .slice(0, 40)
+    .map(([id, v], i) => ({
+      workspaceId, userId, objectiveId: id, dimension: "recall", source: "recall", score: v as number,
+      independent: true, selfMarked: true, unseen: true, sessionId: typeof b.sessionId === "string" ? b.sessionId : null, idemKey: `${key}:${i}`,
+    }));
+  if (!rows.length) throw new ALevelError("Nothing to record.", "INVALID");
+  await db.alEvidence.createMany({ data: rows, skipDuplicates: true });
+  return { ok: true };
+}
+
+/**
+ * An answer the laboratory checked itself: a molecule's shape, a gradient, a
+ * titration's concentration. Independent, not self-marked, one objective at a
+ * time, only for objectives the module is tied to.
+ */
+export async function recordLab(workspaceId: string, userId: string, body: unknown) {
+  await gate(workspaceId, userId);
+  const b = (body ?? {}) as { module?: unknown; results?: unknown; sessionId?: unknown; idem?: unknown };
+  const key = idem(b.idem);
+  const mod = LAB.find((m) => m.id === b.module);
+  if (!mod) throw new ALevelError("Unknown lab module.", "NOT_FOUND");
+  const results = Array.isArray(b.results) ? (b.results as { objective?: unknown; correct?: unknown }[]).slice(0, 20) : [];
+  const rows = results
+    .filter((r) => typeof r.objective === "string" && mod.objectives.includes(r.objective) && typeof r.correct === "boolean")
+    .map((r, i) => ({
+      workspaceId, userId, objectiveId: r.objective as string, dimension: "understanding", source: "lab", ref: `lab:${mod.id}`,
+      score: r.correct ? 1 : 0, independent: true, selfMarked: false, unseen: true,
+      sessionId: typeof b.sessionId === "string" ? b.sessionId : null, idemKey: `${key}:${i}`,
+    }));
+  if (!rows.length) throw new ALevelError("Nothing to record.", "INVALID");
+  await db.alEvidence.createMany({ data: rows, skipDuplicates: true });
+  return { ok: true };
+}
+
 const RATING: Record<string, number> = { all: 1, most: 0.75, half: 0.5, little: 0.2 };
 
 /**
@@ -299,7 +367,7 @@ export async function recordAttempt(workspaceId: string, userId: string, body: u
   if (!res) throw new ALevelError("That paper or booklet isn't on the list.", "NOT_FOUND");
   const assisted = b.assisted === true, unseen = b.unseen !== false;
   const sessionId = typeof b.sessionId === "string" ? b.sessionId : null;
-  const dimension = res.kind === "paper" ? "exam" : "standard";
+  const dimension = res.kind === "booklet" ? "standard" : "exam";
 
   let marks: number | null = null, maxMarks: number | null = null, score: number;
   /* Evidence by objective: the marks it got out of the marks it could have got. */
@@ -307,7 +375,7 @@ export async function recordAttempt(workspaceId: string, userId: string, body: u
   let questions: object[] = [];
   const partsIn = b.parts && typeof b.parts === "object" ? b.parts as Record<string, unknown> : null;
 
-  if (res.kind === "paper" && partsIn && res.paperQuestions) {
+  if ((res.kind === "paper" || res.kind === "question") && partsIn && res.paperQuestions) {
     /* Marked question by question. Every part needs a mark. */
     const mistakes = (b.mistakes && typeof b.mistakes === "object" ? b.mistakes : {}) as Record<string, unknown>;
     let got = 0, max = 0;
@@ -327,7 +395,7 @@ export async function recordAttempt(workspaceId: string, userId: string, body: u
     }
     marks = got; maxMarks = max; score = max ? got / max : 0;
     questions = rows;
-  } else if (res.kind === "paper") {
+  } else if (res.kind === "paper" || res.kind === "question") {
     maxMarks = typeof b.maxMarks === "number" && b.maxMarks > 0 ? b.maxMarks : res.marks;
     if (!maxMarks || typeof b.marks !== "number" || b.marks < 0 || b.marks > maxMarks) throw new ALevelError(`Enter a mark between 0 and ${maxMarks ?? "the total"}.`, "INVALID");
     marks = b.marks;
@@ -340,7 +408,7 @@ export async function recordAttempt(workspaceId: string, userId: string, body: u
   }
   const focus = Array.isArray(b.focus) ? (b.focus as unknown[]).filter((x): x is string => typeof x === "string" && res.objectives.includes(x)) : [];
   /* A paper marked as a total tests its whole range; a booklet rating is about what was practised. */
-  const targets = res.kind === "paper" ? res.objectives : focus.length ? focus : res.objectives;
+  const targets = res.kind === "booklet" ? (focus.length ? focus : res.objectives) : res.objectives;
 
   return db.$transaction(async (tx) => {
     const existing = await tx.alAttempt.findUnique({ where: { idemKey: key } });
@@ -439,7 +507,7 @@ export interface TaskView extends Task {
 
 export function taskView(c: { ix: Index; resources: Resource[] }, t: Task): TaskView {
   const u = c.ix.unit.get(t.unit);
-  const r = t.resource ? c.resources.find((x) => x.id === t.resource) ?? null : null;
+  const r = resolveRes(c.resources, t.resource);
   return {
     ...t,
     unitTitle: u?.title ?? "", unitCode: u?.code ?? "", subjectName: t.kind === "cards" ? "Flashcards" : c.ix.subject.get(t.subject)?.name ?? "",
@@ -508,7 +576,7 @@ export async function sessionView(workspaceId: string, userId: string, id: strin
     const m = c.mastery.get(oid) ?? EMPTY;
     return { id: o.id, code: o.code, name: objectiveName(o, 120), text: o.text, points: o.points, guidance: o.guidance ?? null, page: o.page ?? null, state: m.state, title: o.title ?? null };
   };
-  const curRes = cur?.task.resource ? c.resources.find((r) => r.id === cur.task.resource) ?? null : null;
+  const curRes = resolveRes(c.resources, cur?.task.resource ?? null);
   const subject = cur ? c.ix.subject.get(cur.task.subject) : null;
   return {
     id: s.id, minutes: s.minutes, energy: s.energy, mode: s.mode, startedAt: s.startedAt.toISOString(), endedAt: s.endedAt?.toISOString() ?? null,
@@ -521,6 +589,8 @@ export async function sessionView(workspaceId: string, userId: string, id: strin
       /* Names of everything a paper's parts test, for the marking grid. */
       names: curRes ? Object.fromEntries(curRes.objectives.map((id) => { const o = c.ix.objective.get(id); return [id, o ? objectiveName(o, 60) : id]; })) : {},
       source: subject ? { title: subject.title, version: subject.version, url: subject.sourceUrl } : null,
+      /* Models and practicals tied to anything in this topic. */
+      lab: cur ? labFor((c.ix.inUnit.get(cur.task.unit) ?? []).map((o) => o.id)).map((m) => ({ id: m.id, title: m.title, blurb: m.blurb })) : [],
     } : null,
   };
 }
@@ -632,4 +702,12 @@ export async function progressView(workspaceId: string, userId: string) {
       };
     }),
   };
+}
+
+/** The download name for a question or worked-answer picture, if `key` is one; null otherwise. */
+export async function questionImageName(key: string): Promise<string | null> {
+  const [ix, cat] = await Promise.all([curriculum(), catalog()]);
+  if (!questionKeys(listResources(ix, cat)).has(key)) return null;
+  const m = /alevel\/q\/([^/]+)\/([qa])(\d+)\.webp$/.exec(key);
+  return m ? `${m[1]} ${m[2] === "q" ? "question" : "worked answer"} ${m[3]}.webp` : "question.webp";
 }

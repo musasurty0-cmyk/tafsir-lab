@@ -17,22 +17,24 @@
  */
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, ExternalLink, X } from "lucide-react";
 import type { TaskView } from "@/lib/services/alevel.service";
 import { alHref } from "./href";
 import { REASON, STATE, key, minutesRange, taskSubject, taskTitle } from "./words";
 import ALReview from "./ALReview";
+import ALBoard from "./ALBoard";
 import { categories } from "@/lib/alevel/mistakes";
 
 type Obj = { id: string; code: string; name: string; text: string; points: string[]; guidance: string | null; page: number | null; state: keyof typeof STATE; title: string | null };
-type Part = { id: string; label: string; marks: number; text: string; objectives: string[] };
-type Res = { id: string; kind: "paper" | "booklet"; subject: string; title: string; marks: number | null; minutes: number | null; pages: string | null; questions: number | null; files: { label: string; key: string }[]; provenance: string; answers: boolean; paperQuestions: { n: string; parts: Part[] }[] | null };
+type Part = { id: string; label: string; marks: number; text: string; objectives: string[]; mcq?: string };
+type PQ = { n: string; parts: Part[]; img?: string; ans?: string };
+type Res = { id: string; kind: "paper" | "booklet" | "question"; subject: string; title: string; marks: number | null; minutes: number | null; pages: string | null; questions: number | null; files: { label: string; key: string }[]; provenance: string; answers: boolean; paperQuestions: PQ[] | null; items?: Res[] };
 type Source = { title: string; version: string; url: string | null } | null;
 type View = {
   id: string; minutes: number | null; spent: number; endedAt: string | null;
   log: { status: string; task: TaskView }[];
-  current: { task: TaskView; objectives: Obj[]; resource: Res | null; source: Source; names: Record<string, string> } | null;
+  current: { task: TaskView; objectives: Obj[]; resource: Res | null; source: Source; names: Record<string, string>; lab: { id: string; title: string; blurb: string }[] } | null;
 };
 type Summary = { done: number; skipped: number; studied: number; attempts: { title: string; marks: number | null; maxMarks: number | null; kind: string }[]; secure: string[]; minutes: number };
 
@@ -111,8 +113,10 @@ export default function ALSession({ workspaceId, sessionId }: { workspaceId: str
 
         {task.kind === "cards"
           ? <Cards key={task.key} workspaceId={workspaceId} setAction={setAction} />
+          : resource?.kind === "question"
+          ? <Questions key={task.key} workspaceId={workspaceId} sessionId={sessionId} task={task} resource={resource} names={v.current.names} setAction={setAction} />
           : task.kind === "learn" || !resource
-          ? <Learn key={task.key} workspaceId={workspaceId} sessionId={sessionId} objectives={objectives} source={v.current.source} setAction={setAction} />
+          ? <Learn key={task.key} workspaceId={workspaceId} sessionId={sessionId} objectives={objectives} source={v.current.source} lab={v.current.lab} setAction={setAction} />
           : <Work key={task.key} workspaceId={workspaceId} sessionId={sessionId} task={task} resource={resource} objectives={objectives} names={v.current.names} setAction={setAction} />}
 
         {error && <p className="ax-error" role="alert">{error}</p>}
@@ -123,6 +127,133 @@ export default function ALSession({ workspaceId, sessionId }: { workspaceId: str
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A few questions from the practice papers, one at a time, exactly as
+ * printed. Multiple choice is answered by tapping a letter and marked by the
+ * app; the rest are worked on paper or the whiteboard, then marked against
+ * the worked answer. Each question is recorded on its own, so it is never
+ * offered as unseen again.
+ */
+function Questions({ workspaceId, sessionId, task, resource, names, setAction }: { workspaceId: string; sessionId: string; task: TaskView; resource: Res; names: Record<string, string>; setAction: (a: Action) => void }) {
+  const items = resource.items?.length ? resource.items : [resource];
+  const [i, setI] = useState(0);
+  const [phase, setPhase] = useState<"try" | "marked">("try");
+  const [got, setGot] = useState<Record<string, Record<string, number>>>({});
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  const [why, setWhy] = useState<Record<string, Record<string, string>>>({});
+  const [seen, setSeen] = useState(false);
+  const [helped, setHelped] = useState(false);
+  const [locked, setLocked] = useState<boolean | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [started] = useState(() => Date.now());
+  const item = items[i];
+  const q = item.paperQuestions?.[0];
+  const parts = q?.parts ?? [];
+  const mcq = parts.filter((p) => p.mcq);
+  const open = parts.filter((p) => !p.mcq);
+  const src = (key?: string) => (key ? `/api/workspaces/${workspaceId}/alevel/file?view=1&key=${encodeURIComponent(key)}` : "");
+
+  /* Ask once whether the pictures can be opened, so a locked bucket asks for the password instead of showing broken images. */
+  useEffect(() => {
+    if (!q?.img) return;
+    fetch(`${src(q.img)}&check=1`).then((r) => setLocked(r.status === 403)).catch(() => setLocked(false));
+  }, [q?.img]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (phase === "try") {
+      setAction({ label: "Show the answer", run: async () => {
+        const left = mcq.filter((p) => !picks[`${item.id}|${p.id}`]);
+        if (left.length) { setErr(`Pick an answer for ${left.map((p) => p.label).join(", ")} first.`); return false; }
+        setErr(null);
+        /* Multiple choice marks itself. */
+        setGot((g) => ({ ...g, [item.id]: { ...(g[item.id] ?? {}), ...Object.fromEntries(mcq.map((p) => [p.id, picks[`${item.id}|${p.id}`] === p.mcq ? p.marks : 0])) } }));
+        setPhase("marked");
+        document.querySelector(".ax-main")?.scrollTo({ top: 0 });
+        return false;
+      } });
+      return;
+    }
+    const last = i === items.length - 1;
+    setAction({ label: last ? "Save and continue" : "Next question", run: async () => {
+      const marks = got[item.id] ?? {};
+      const left = parts.filter((p) => marks[p.id] == null);
+      if (left.length) { setErr(`Mark ${left.map((p) => p.label).join(", ")}.`); return false; }
+      setErr(null);
+      if (!last) { setI(i + 1); setPhase("try"); document.querySelector(".ax-main")?.scrollTo({ top: 0 }); return false; }
+      /* One attempt per question. */
+      const each = Math.round((Date.now() - started) / 60_000 / items.length);
+      for (const it of items) {
+        const res = await fetch(`/api/workspaces/${workspaceId}/alevel/attempts`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ resource: it.id, parts: got[it.id] ?? {}, mistakes: why[it.id] ?? {}, unseen: !seen, assisted: helped, sessionId, idem: key(), minutes: each }),
+        });
+        if (!res.ok) { setErr((await res.json()).error ?? "That didn't save."); return false; }
+      }
+      return true;
+    } });
+  }, [phase, i, items, item, parts, mcq, picks, got, why, seen, helped, started, workspaceId, sessionId, setAction]);
+
+  if (!q) return <p className="ax-error">This question couldn&apos;t be opened.</p>;
+  const total = items.reduce((n, it) => n + (it.marks ?? 0), 0);
+  const scored = items.reduce((n, it) => n + Object.values(got[it.id] ?? {}).reduce((a, b) => a + b, 0), 0);
+  return (
+    <div className="ax-block">
+      <div className="ax-qhead">
+        <p className="ax-block-t" style={{ margin: 0 }}>{item.title} · {item.marks} marks{items.length > 1 ? ` · ${i + 1} of ${items.length}` : ""}</p>
+        {phase === "marked" && <p className="ax-grid-total"><b>{scored}</b> / {total}</p>}
+      </div>
+      {locked ? <div className="ax-card"><Unlock onDone={() => setLocked(false)} /></div> : (
+        <>
+          {locked === false && <img className="ax-qimg" src={src(q.img)} alt={`Question ${q.n}`} />}
+          {mcq.length > 0 && (
+            <div className="ax-mcqs">
+              {mcq.map((p) => {
+                const pick = picks[`${item.id}|${p.id}`];
+                return (
+                  <div key={p.id} className="ax-mcq">
+                    <span className="ax-part-l">{p.label.replace(/^\d+/, "")}</span>
+                    <div className="ax-pips" role="radiogroup" aria-label={`Answer to ${p.label}`}>
+                      {["A", "B", "C", "D"].map((L) => (
+                        <button key={L} type="button" role="radio" aria-checked={pick === L} className="ax-pip" disabled={phase === "marked"}
+                          data-right={phase === "marked" && L === p.mcq || undefined} data-wrong={phase === "marked" && pick === L && L !== p.mcq || undefined}
+                          onClick={() => setPicks({ ...picks, [`${item.id}|${p.id}`]: L })}>{L}</button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {phase === "try" ? (
+            <>
+              <p className="ax-note">{open.length ? "Work it out here or on paper, then show the answer and mark yourself." : "Pick your answers, then show the answer."}</p>
+              {open.length > 0 && <div style={{ marginTop: 12 }}><ALBoard storageKey={`${item.id}`} side={<img className="ax-qimg" src={src(q.img)} alt={`Question ${q.n}`} />} /></div>}
+            </>
+          ) : (
+            <>
+              <p className="ax-block-t" style={{ marginTop: 22 }}>Worked answer</p>
+              <img className="ax-qimg ax-aimg" src={src(q.ans)} alt={`Worked answer to question ${q.n}`} />
+              {open.length > 0 && (
+                <MarkGrid questions={[{ n: q.n, parts: open }]} subject={item.subject} names={names}
+                  got={got[item.id] ?? {}} setGot={(g) => setGot({ ...got, [item.id]: { ...(got[item.id] ?? {}), ...g } })}
+                  why={why[item.id] ?? {}} setWhy={(w) => setWhy({ ...why, [item.id]: w })} onTotal={() => undefined} hideTotal />
+              )}
+              {i === items.length - 1 && (
+                <div style={{ display: "grid", gap: 10, marginTop: 18 }}>
+                  <label className="ax-check"><input type="checkbox" checked={seen} onChange={(e) => setSeen(e.target.checked)} /> I&apos;d seen these questions before</label>
+                  <label className="ax-check"><input type="checkbox" checked={helped} onChange={(e) => setHelped(e.target.checked)} /> I used notes or hints while doing them</label>
+                </div>
+              )}
+            </>
+          )}
+        </>
+      )}
+      {err && <p className="ax-error" role="alert">{err}</p>}
+      <p className="ax-note">{resource.provenance}.</p>
     </div>
   );
 }
@@ -162,43 +293,92 @@ function Objectives({ objectives, source }: { objectives: Obj[]; source?: Source
   );
 }
 
-function Learn({ workspaceId, sessionId, objectives, source, setAction }: { workspaceId: string; sessionId: string; objectives: Obj[]; source: Source; setAction: (a: Action) => void }) {
-  const [sure, setSure] = useState<Record<string, number>>({});
+/** What each objective asks, as a checklist: its own points, or the statement itself when it has none. */
+function checklist(o: Obj): string[] {
+  const pts = o.points.map((p) => p.replace(/^\(?[ivx]+\)\s*/i, "").trim()).filter(Boolean);
+  return pts.length ? pts : [o.title ?? o.text ?? o.name];
+}
+
+/**
+ * Learning, then blank-page recall. First the objectives in the board's words
+ * and how to learn them. Then they are hidden: write or draw everything you
+ * remember, and tick it off against the specification's points. That is
+ * self-marked recall evidence; questions come next.
+ */
+function Learn({ workspaceId, sessionId, objectives, source, lab, setAction }: { workspaceId: string; sessionId: string; objectives: Obj[]; source: Source; lab: { id: string; title: string; blurb: string }[]; setAction: (a: Action) => void }) {
+  const [step, setStep] = useState<"learn" | "recall" | "check">("learn");
+  const [text, setText] = useState("");
+  const [ticks, setTicks] = useState<Record<string, boolean>>({});
+  const studied = useRef(false);
   useEffect(() => {
-    setAction({
-      label: "I've studied these",
+    const exposure = async () => {
+      if (studied.current) return true;
+      const res = await fetch(`/api/workspaces/${workspaceId}/alevel/study`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ objectives: objectives.map((o) => o.id), sessionId, idem: key() }),
+      });
+      studied.current = res.ok;
+      return res.ok;
+    };
+    if (step === "learn") setAction({ label: "I've studied these", run: async () => { if (await exposure()) { setStep("recall"); document.querySelector(".ax-main")?.scrollTo({ top: 0 }); } return false; } });
+    else if (step === "recall") setAction({ label: "Check against the specification", run: async () => { setStep("check"); return false; } });
+    else setAction({
+      label: "Save and continue",
       run: async () => {
-        const res = await fetch(`/api/workspaces/${workspaceId}/alevel/study`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ objectives: objectives.map((o) => o.id), confidence: sure, sessionId, idem: key() }),
+        const scores = Object.fromEntries(objectives.map((o) => {
+          const items = checklist(o);
+          return [o.id, items.filter((_, i) => ticks[`${o.id}|${i}`]).length / items.length];
+        }));
+        const res = await fetch(`/api/workspaces/${workspaceId}/alevel/recall`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scores, sessionId, idem: key() }),
         });
         return res.ok;
       },
     });
-  }, [workspaceId, sessionId, objectives, sure, setAction]);
+  }, [step, ticks, workspaceId, sessionId, objectives, setAction]);
+
+  if (step === "learn") {
+    return (
+      <>
+        <Objectives objectives={objectives} source={source} />
+        <section className="ax-block ax-card">
+          <p className="ax-card-t">Learn it, then test yourself</p>
+          <p className="ax-card-m">Use your lesson notes, the textbook or a video lesson, one objective at a time. When you&apos;re ready, these will be hidden and you&apos;ll write down everything you remember. No video is linked to these yet.</p>
+        </section>
+        {lab.map((m) => (
+          <a key={m.id} className="ax-block ax-card ax-lablink" href={`/workspaces/${workspaceId}/alevel/lab?m=${m.id}`} target="_blank" rel="noopener noreferrer">
+            <p className="ax-card-t">Explore it: {m.title}</p>
+            <p className="ax-card-m">{m.blurb} Opens in a new tab.</p>
+          </a>
+        ))}
+      </>
+    );
+  }
   return (
     <>
-      <Objectives objectives={objectives} source={source} />
-      <section className="ax-block ax-card">
-        <p className="ax-card-t">Learn it, then test yourself</p>
-        <p className="ax-card-m">Use your lesson notes, the textbook or a video lesson, one objective at a time. Then close everything and explain each one, or do an example, from memory. No video is linked to these yet.</p>
-      </section>
       <section className="ax-block">
-        <p className="ax-block-t">From memory, how did it go?</p>
-        <div className="ax-sure">
+        <p className="ax-block-t">From memory: everything you know about</p>
+        <ul className="ax-recall-list">{objectives.map((o) => <li key={o.id}>{o.title ?? `${o.code}`}{o.title ? "" : `: ${o.name.split(":")[0]}`}</li>)}</ul>
+        {step === "recall" && <>
+          <textarea className="ax-input ax-area" rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder="Write it out, or use the board below. Definitions, steps, diagrams, examples." aria-label="What you remember" style={{ marginTop: 12 }} />
+          <div style={{ marginTop: 10 }}><ALBoard storageKey={`recall:${objectives.map((o) => o.id).join(",")}`} /></div>
+        </>}
+      </section>
+      {step === "check" && (
+        <section className="ax-block">
+          {text.trim() && <div className="ax-card"><p className="ax-card-m" style={{ whiteSpace: "pre-wrap", marginTop: 0 }}>{text}</p></div>}
+          <p className="ax-block-t" style={{ marginTop: 18 }}>Tick what you got</p>
           {objectives.map((o) => (
-            <div key={o.id} className="ax-sure-row">
-              <span className="ax-sure-n">{o.title ?? o.name}</span>
-              <div className="ax-choices ax-choices--sm" role="radiogroup" aria-label={`How it went: ${o.code}`}>
-                {[{ v: 0, l: "Couldn't yet" }, { v: 0.5, l: "Partly" }, { v: 1, l: "I could" }].map((x) => (
-                  <button key={x.v} type="button" role="radio" aria-checked={sure[o.id] === x.v} className="ax-choice" onClick={() => setSure({ ...sure, [o.id]: x.v })}>{x.l}</button>
-                ))}
-              </div>
+            <div key={o.id} className="ax-recall">
+              <p className="ax-obj-c">{o.code}</p>
+              {checklist(o).map((item, i) => (
+                <label key={i} className="ax-check"><input type="checkbox" checked={!!ticks[`${o.id}|${i}`]} onChange={(e) => setTicks({ ...ticks, [`${o.id}|${i}`]: e.target.checked })} /> {item}</label>
+              ))}
             </div>
           ))}
-        </div>
-        <p className="ax-note">This stays a note to yourself, not evidence. Questions are evidence, and they come next.</p>
-      </section>
+          <p className="ax-note">Your own marking, kept as recall evidence. Exam questions show whether you can use it.</p>
+        </section>
+      )}
     </>
   );
 }
@@ -352,10 +532,10 @@ function Work({ workspaceId, sessionId, task, resource, objectives, names, setAc
  * becomes evidence for the objectives it tests, so one paper tells apart
  * what is secure from what isn't.
  */
-function MarkGrid({ questions, subject, names, got, setGot, why, setWhy, onTotal }: {
+function MarkGrid({ questions, subject, names, got, setGot, why, setWhy, onTotal, hideTotal = false }: {
   questions: { n: string; parts: Part[] }[]; subject: string; names: Record<string, string>;
   got: Record<string, number>; setGot: (g: Record<string, number>) => void;
-  why: Record<string, string>; setWhy: (w: Record<string, string>) => void; onTotal: () => void;
+  why: Record<string, string>; setWhy: (w: Record<string, string>) => void; onTotal: () => void; hideTotal?: boolean;
 }) {
   const parts = questions.flatMap((q) => q.parts);
   const total = parts.reduce((n, p) => n + p.marks, 0);
@@ -365,10 +545,10 @@ function MarkGrid({ questions, subject, names, got, setGot, why, setWhy, onTotal
   const set = (id: string, m: number) => setGot({ ...got, [id]: m });
   return (
     <div className="ax-grid">
-      <div className="ax-grid-head">
+      {!hideTotal && <div className="ax-grid-head">
         <p className="ax-block-t" style={{ margin: 0 }}>Mark each part with the mark scheme</p>
         <p className="ax-grid-total"><b>{sum}</b> / {total}{done < parts.length ? <span className="ax-meta"> · {parts.length - done} to mark</span> : null}</p>
-      </div>
+      </div>}
       {questions.map((q) => {
         const full = q.parts.every((p) => got[p.id] === p.marks);
         return (
@@ -411,7 +591,7 @@ function MarkGrid({ questions, subject, names, got, setGot, why, setWhy, onTotal
           </section>
         );
       })}
-      <p className="ax-note">Which objectives each part tests is a suggestion, worked out from the wording. <button type="button" className="ax-link" onClick={onTotal}>Enter just the total instead</button></p>
+      <p className="ax-note">Which objectives each part tests is a suggestion, worked out from the wording.{!hideTotal && <> <button type="button" className="ax-link" onClick={onTotal}>Enter just the total instead</button></>}</p>
     </div>
   );
 }

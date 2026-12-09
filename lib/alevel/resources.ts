@@ -14,7 +14,7 @@ import type { Index, PaperMap } from "./curriculum";
 export interface Resource {
   /** "paper:chemistry-test-02", "booklet:<booklet id>@y1-pure-12". */
   id: string;
-  kind: "paper" | "booklet";
+  kind: "paper" | "booklet" | "question";
   title: string;
   subject: string;
   objectives: string[];
@@ -58,6 +58,21 @@ export function resources(ix: Index, catalog: Catalog): Resource[] {
           answers: p.files.some((f) => f.label !== "Paper"),
           paperQuestions: ix.c.papers?.[p.id]?.questions ?? null,
         });
+        /* Each of its questions on its own, for short checks and practice. */
+        for (const q of ix.c.papers?.[p.id]?.questions ?? []) {
+          if (!q.img || !q.ans) continue;
+          const qo = [...new Set(q.parts.flatMap((x) => x.objectives))].filter((id) => ix.objective.has(id));
+          const marks = q.parts.reduce((n, x) => n + x.marks, 0);
+          out.push({
+            id: `q:${p.id}#${q.n}`, kind: "question",
+            title: `${s.id === "maths" ? `${g.name} test ${p.n}` : `Test ${p.n || p.ref}`}, question ${q.n}`.replace("Test Topic test · ", "Topic test "),
+            subject: s.id, objectives: qo.length ? qo : objectives, units: [...new Set((qo.length ? qo : objectives).map((id) => ix.objective.get(id)!.unit))],
+            marks, minutes: Math.max(3, Math.round(marks * 1.2)), pages: null, questions: null,
+            files: [{ label: "Question", key: q.img }, { label: "Worked answer", key: q.ans }],
+            provenance: "From a Tafsir Lab practice paper, written in the board's style (not an official paper)",
+            answers: true, paperQuestions: [q],
+          });
+        }
       }
     }
   }
@@ -77,6 +92,17 @@ export function resources(ix: Index, catalog: Catalog): Resource[] {
     }
   }
   return out;
+}
+
+/** "qs:q:paper#2+q:paper#5": several questions worked as one task. */
+export const bundleId = (ids: string[]) => `qs:${ids.join("+")}`;
+export const bundleParts = (id: string) => (id.startsWith("qs:") ? id.slice(3).split("+") : [id]);
+
+/** Every key a question resource may hand out, for the file route. */
+export function questionKeys(list: Resource[]): Set<string> {
+  const s = new Set<string>();
+  for (const r of list) if (r.kind === "question") for (const f of r.files) s.add(f.key);
+  return s;
 }
 
 /** Resources by objective. */

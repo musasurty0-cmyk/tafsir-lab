@@ -17,8 +17,9 @@ import ALCurriculum from "@/components/workspace/alevel/ALCurriculum";
 import ALSettings from "@/components/workspace/alevel/ALSettings";
 import ALProgress from "@/components/workspace/alevel/ALProgress";
 import ALFlashcards from "@/components/workspace/alevel/ALFlashcards";
+import ALLab from "@/components/workspace/alevel/ALLab";
 
-const SECTIONS = ["curriculum", "flashcards", "progress", "settings"] as const;
+const SECTIONS = ["curriculum", "flashcards", "lab", "progress", "settings"] as const;
 type Section = (typeof SECTIONS)[number];
 
 export default async function ALevelSectionPage({ params }: { params: Promise<{ workspaceId: string; section: string }> }) {
@@ -32,6 +33,7 @@ export default async function ALevelSectionPage({ params }: { params: Promise<{ 
   let body: React.ReactNode;
   if (s === "curriculum") body = <Suspense><ALCurriculum workspaceId={workspaceId} /></Suspense>;
   else if (s === "flashcards") body = <Suspense><ALFlashcards workspaceId={workspaceId} /></Suspense>;
+  else if (s === "lab") body = <Suspense><ALLab workspaceId={workspaceId} /></Suspense>;
   else if (s === "progress") body = <ALProgress workspaceId={workspaceId} data={JSON.parse(JSON.stringify(await ALevel.progressView(workspaceId, userId)))} />;
   else {
     const st = await ALevel.state(workspaceId, userId);

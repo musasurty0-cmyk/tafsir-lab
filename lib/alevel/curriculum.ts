@@ -83,8 +83,10 @@ export type EdgeKind = "essential" | "helpful";
 export interface Edge { from: string; to: string; kind: EdgeKind }
 
 /** One marked part of a practice paper: "2(b)", 3 marks, testing these objectives (a suggested mapping). */
-export interface PaperPart { id: string; label: string; marks: number; text: string; objectives: string[]; confidence: "auto" | "low" }
-export interface PaperMap { total: number; questions: { n: string; parts: PaperPart[] }[]; mapping: string }
+export interface PaperPart { id: string; label: string; marks: number; text: string; objectives: string[]; confidence: "auto" | "low"; mcq?: string }
+/** A question: its parts, and its picture and worked answer's picture in the private bucket. */
+export interface PaperQuestion { n: string; parts: PaperPart[]; img?: string; ans?: string }
+export interface PaperMap { total: number; questions: PaperQuestion[]; mapping: string }
 
 export interface Curriculum {
   v: 1;

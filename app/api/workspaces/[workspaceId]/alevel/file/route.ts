@@ -23,7 +23,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
     await AL.gate(workspaceId, userId);
     if (!(await hasAccess())) return NextResponse.json({ error: "locked" }, { status: 403 });
     const key = req.nextUrl.searchParams.get("key") ?? "";
-    const name = fileFor(await AL.catalog(), key);
+    const name = fileFor(await AL.catalog(), key) ?? (await AL.questionImageName(key));
     if (!name) return NextResponse.json({ error: "No such file" }, { status: 404 });
     /* A dry run: can this be opened? Asked before opening a tab, and not counted. */
     if (req.nextUrl.searchParams.get("check") === "1") return new NextResponse(null, { status: 204 });

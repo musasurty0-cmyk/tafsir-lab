@@ -28,7 +28,7 @@
 import { objectiveName, type Index, type SubjectId } from "./curriculum";
 import { EMPTY, isSecure, type Mastery } from "./mastery";
 import { hasPosition, nextUnits, objectiveStatus, type School } from "./school";
-import type { Resource } from "./resources";
+import { bundleId, type Resource } from "./resources";
 
 export type TaskKind = "learn" | "check" | "practise" | "review" | "exam" | "cards" | "setup";
 export type Reason = "prerequisite" | "missed" | "current" | "review" | "unchecked" | "consolidate" | "weakness" | "exam" | "ahead" | "cards" | "setup";
@@ -183,12 +183,15 @@ const range = (m: number): [number, number] => [Math.max(5, Math.round(m * 0.8 /
 /** Pick the resource for a task: the one covering most of it, unattempted first, papers for checks. */
 function pickResource(inp: Input, focus: string[], kind: TaskKind): Resource | null {
   const pool = new Map<string, Resource>();
-  for (const id of focus) for (const r of inp.resources.get(id) ?? []) pool.set(r.id, r);
+  for (const id of focus) for (const r of inp.resources.get(id) ?? []) if (r.kind !== "question") pool.set(r.id, r);
   if (!pool.size) return null;
   const lowEnergy = inp.prefs.energy === "low";
+  const used = [...(inp.used?.keys() ?? [])];
   const scored = [...pool.values()].map((r) => {
     let s = focus.filter((id) => r.objectives.includes(id)).length * 10;
     if (inp.used?.has(r.id)) s -= 25;
+    /* Some of a paper's questions already done on their own: it isn't unseen any more. */
+    else if (r.kind === "paper" && used.some((k) => k.startsWith(`q:${r.id.slice(6)}#`))) s -= 10;
     if (r.kind === "paper" && (kind === "check" || kind === "exam")) s += 8;
     if (r.kind === "booklet" && (kind === "practise" || kind === "review")) s += 6;
     if (r.answers) s += 4;
@@ -196,6 +199,30 @@ function pickResource(inp: Input, focus: string[], kind: TaskKind): Resource | n
     return { r, s };
   }).sort((a, b) => b.s - a.s);
   return scored[0].r;
+}
+
+/**
+ * A short set of a paper's questions on what the task is about: unseen ones
+ * first, the ones covering most of it next, until there are enough marks for
+ * a quick check (about 14; 8 on low energy, 22 on high focus), four at most.
+ */
+function pickQuestions(inp: Input, focus: string[]): Resource[] {
+  const pool = new Map<string, Resource>();
+  for (const id of focus) for (const r of inp.resources.get(id) ?? []) if (r.kind === "question") pool.set(r.id, r);
+  const target = inp.prefs.energy === "low" ? 8 : inp.prefs.energy === "high" ? 22 : 14;
+  const ranked = [...pool.values()].map((r) => ({ r, used: inp.used?.has(r.id) ? 1 : 0, cover: focus.filter((id) => r.objectives.includes(id)).length }))
+    .sort((a, b) => a.used - b.used || b.cover - a.cover || a.r.id.localeCompare(b.r.id, undefined, { numeric: true }));
+  const out: Resource[] = [];
+  let marks = 0;
+  const covered = new Set<string>();
+  for (const x of ranked) {
+    if (out.length >= 4 || marks >= target) break;
+    /* After the first, only take a question that adds something not yet covered, or more marks are still needed. */
+    if (out.length && x.r.objectives.every((id) => covered.has(id)) && marks >= target / 2) continue;
+    out.push(x.r); marks += x.r.marks ?? 0;
+    for (const id of x.r.objectives) covered.add(id);
+  }
+  return out;
 }
 
 /** Every task worth doing now, best first. */
@@ -235,9 +262,18 @@ export function candidates(inp: Input): Task[] {
     for (const chunk of chunks) {
       const focus = chunk.map((c) => c.id);
       const kind = first.kind;
-      const res = kind === "learn" ? null : pickResource(inp, focus, kind);
+      let res = kind === "learn" ? null : pickResource(inp, focus, kind);
+      /* Checks and practice use a few questions rather than a whole paper; exam practice keeps the paper. */
+      const set = kind === "learn" || (kind === "exam" && res?.kind === "paper") ? [] : pickQuestions(inp, focus);
+      if (set.length) {
+        res = {
+          ...set[0], id: bundleId(set.map((r) => r.id)), title: set.map((r) => r.title).join("; "),
+          objectives: [...new Set(set.flatMap((r) => r.objectives))], marks: set.reduce((n, r) => n + (r.marks ?? 0), 0),
+          minutes: set.reduce((n, r) => n + (r.minutes ?? 0), 0),
+        };
+      }
       let minutes: number;
-      if (res) minutes = res.kind === "paper" ? (res.minutes ?? 60) : low ? 20 : 30;
+      if (res) minutes = res.kind === "paper" || res.kind === "question" ? (res.minutes ?? 60) : low ? 20 : 30;
       else minutes = clamp(focus.reduce((n, id) => n + (ix.objective.get(id)!.minutes), 0), 15, low ? 20 : 45);
       if (kind === "review" && !res) minutes = clamp(focus.length * 5, 5, 20);
       if (low && minutes > 40) continue;

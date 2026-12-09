@@ -10,13 +10,13 @@
  *
  *   Flashcards  due cards, decks, your own cards, Anki imports
  *
- * Practise and the laboratory join the sidebar when they work.
+ *   Laboratory  interactive models and practicals, tied to objectives
  */
 
 import "./alevel.css";
 import Link from "next/link";
 import { useLayoutEffect } from "react";
-import { BookOpen, ChartNoAxesColumn, Layers, Settings2, Sun } from "lucide-react";
+import { BookOpen, ChartNoAxesColumn, FlaskConical, Layers, Settings2, Sun } from "lucide-react";
 import Rail from "../Rail";
 import { alHref, type ALSection } from "./href";
 
@@ -26,6 +26,7 @@ const PLACES: { id: ALSection; label: string; Icon: typeof Sun }[] = [
   { id: "today", label: "Today", Icon: Sun },
   { id: "curriculum", label: "Curriculum", Icon: BookOpen },
   { id: "flashcards", label: "Flashcards", Icon: Layers },
+  { id: "lab", label: "Laboratory", Icon: FlaskConical },
   { id: "progress", label: "Progress", Icon: ChartNoAxesColumn },
   { id: "settings", label: "Settings", Icon: Settings2 },
 ];
