@@ -9,7 +9,10 @@ import Link from "next/link";
 import { STATE } from "./words";
 import { alHref } from "./href";
 
+type Mistake = { attempt: string; at: string; paper: string; subject: string; part: string; lost: number; max: number; category: string | null; categoryLabel: string | null; objectives: string[] };
 type Data = {
+  mistakes: Mistake[];
+  patterns: { id: string; label: string; n: number }[];
   subjects: { id: string; name: string; qual: string; total: number; counts: Record<string, number>; review: number; missedOpen: number; taughtOpen: number; school: Record<string, number> }[];
   attempts: { id: string; title: string; subject: string; kind: string; marks: number | null; maxMarks: number | null; rating: string | null; unseen: boolean; assisted: boolean; at: string }[];
 };
@@ -68,6 +71,31 @@ export default function ALProgress({ workspaceId, data }: { workspaceId: string;
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      <section className="ax-section">
+        <div className="ax-section-head"><h2 className="ax-h2">Where marks went</h2><span className="ax-meta">from papers marked question by question</span></div>
+        {data.mistakes.length === 0 ? <p className="ax-empty">Nothing yet. Mark a paper question by question and the parts that lost marks show here, with why.</p> : (
+          <>
+            {data.patterns.length > 0 && (
+              <div className="ax-patterns" aria-label="Most common reasons this month">
+                {data.patterns.slice(0, 6).map((p) => <span key={p.id} className="ax-pattern">{p.label} <b>{p.n}</b></span>)}
+              </div>
+            )}
+            <ul className="ax-list">
+              {data.mistakes.map((m, i) => (
+                <li key={`${m.attempt}-${m.part}-${i}`} className="ax-li" data-subject={m.subject}>
+                  <span className="ax-dot" aria-hidden />
+                  <div className="ax-li-main">
+                    <p className="ax-li-t">{m.paper}, {m.part}{m.categoryLabel ? `: ${m.categoryLabel.toLowerCase()}` : ""}</p>
+                    <p className="ax-li-m">{m.objectives.join("; ") || "Objective not mapped"}</p>
+                  </div>
+                  <span className="ax-meta">−{m.lost} of {m.max}</span>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
 

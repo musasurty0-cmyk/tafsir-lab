@@ -9,7 +9,7 @@
  */
 
 import type { Catalog, FileRef } from "@/lib/dunya/catalog";
-import type { Index } from "./curriculum";
+import type { Index, PaperMap } from "./curriculum";
 
 export interface Resource {
   /** "paper:chemistry-test-02", "booklet:<booklet id>@y1-pure-12". */
@@ -29,6 +29,8 @@ export interface Resource {
   provenance: string;
   /** Mark scheme or worked answers included. */
   answers: boolean;
+  /** A paper's questions, for marking question by question, when they have been read. */
+  paperQuestions: PaperMap["questions"] | null;
 }
 
 const MATHS_GROUP: Record<string, string> = { Pure: "pure", Mechanics: "mech", Statistics: "stats" };
@@ -54,6 +56,7 @@ export function resources(ix: Index, catalog: Catalog): Resource[] {
           marks: p.marks, minutes: p.minutes ?? (p.marks ? Math.round(p.marks * 1.2) : null), pages: null, questions: null,
           files: p.files, provenance: "Tafsir Lab practice paper, written in the board's style (not an official paper)",
           answers: p.files.some((f) => f.label !== "Paper"),
+          paperQuestions: ix.c.papers?.[p.id]?.questions ?? null,
         });
       }
     }
@@ -69,7 +72,7 @@ export function resources(ix: Index, catalog: Catalog): Resource[] {
         pages: b.parts?.[point] ?? null, questions: b.questions,
         files: [{ label: "Booklet", key: b.key }],
         provenance: "MadAsMaths question booklet by T. Madas, for personal revision use; answers not included",
-        answers: false,
+        answers: false, paperQuestions: null,
       });
     }
   }

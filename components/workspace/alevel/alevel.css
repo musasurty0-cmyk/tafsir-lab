@@ -358,3 +358,40 @@
 .ax-main:has(.ax-session) { padding-top: 0; padding-bottom: 0; }
 .ax-session { padding-top: 8px; }
 .ax-session .ax-foot { padding-bottom: 22px; }
+
+/* ── Marking a paper question by question ── */
+.ax-grid-head { position: sticky; top: 44px; z-index: 3; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 0; background: var(--ax-bg); }
+.ax-grid-total { font-size: 15px; color: var(--ax-text-2); font-variant-numeric: tabular-nums; }
+.ax-grid-total b { font-size: 22px; font-weight: 700; color: var(--ax-text); }
+.ax-q { margin-top: 18px; }
+.ax-q-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.ax-q-n { font-size: 14.5px; font-weight: 700; }
+.ax-part { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 10px 12px; border-radius: 12px; transition: background 120ms ease; }
+.ax-part:hover { background: var(--ax-hover); }
+.ax-part[data-lost] { background: color-mix(in srgb, var(--ax-bad) 6%, transparent); }
+.ax-part-main { min-width: 0; }
+.ax-part-l { display: flex; gap: 10px; font-size: 14.5px; font-weight: 700; }
+.ax-part-x { font-weight: 400; color: var(--ax-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ax-part-o { margin-top: 2px; padding-left: 0; font-size: 12.5px; color: var(--ax-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ax-pips { display: flex; gap: 4px; }
+.ax-pip {
+  width: 34px; height: 34px; border-radius: 10px; background: var(--ax-surface); font-size: 14px; font-weight: 700;
+  font-variant-numeric: tabular-nums; color: var(--ax-text-2); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.06);
+  transition: background 100ms ease, transform 80ms ease;
+}
+.ax-pip:hover { background: var(--ax-surface-2); }
+.ax-pip:active { transform: translateY(1px); }
+.ax-pip[aria-checked="true"] { background: var(--c); color: #fff; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18); }
+[data-theme="dark"] .ax-pip[aria-checked="true"] { color: #141414; }
+.ax-part-num { display: inline-flex; align-items: center; gap: 8px; }
+.ax-part-num .ax-input { width: 64px; height: 36px; text-align: center; font-weight: 700; }
+.ax-why { grid-column: 1 / -1; justify-self: start; height: 30px; font-size: 13px; }
+@media (max-width: 720px) {
+  .ax-part { grid-template-columns: 1fr; }
+  .ax-pip { width: 38px; height: 38px; }
+}
+
+/* ── Mistakes ── */
+.ax-patterns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ax-pattern { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 11px; border-radius: 9px; background: var(--ax-bad-soft); color: var(--ax-bad); font-size: 13.5px; font-weight: 600; }
+.ax-pattern b { font-variant-numeric: tabular-nums; }

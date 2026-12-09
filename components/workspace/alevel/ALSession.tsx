@@ -22,14 +22,16 @@ import { ArrowRight, ExternalLink, X } from "lucide-react";
 import type { TaskView } from "@/lib/services/alevel.service";
 import { alHref } from "./href";
 import { REASON, STATE, key, minutesRange, taskTitle } from "./words";
+import { categories } from "@/lib/alevel/mistakes";
 
 type Obj = { id: string; code: string; name: string; text: string; points: string[]; guidance: string | null; page: number | null; state: keyof typeof STATE; title: string | null };
-type Res = { id: string; kind: "paper" | "booklet"; title: string; marks: number | null; minutes: number | null; pages: string | null; questions: number | null; files: { label: string; key: string }[]; provenance: string; answers: boolean };
+type Part = { id: string; label: string; marks: number; text: string; objectives: string[] };
+type Res = { id: string; kind: "paper" | "booklet"; subject: string; title: string; marks: number | null; minutes: number | null; pages: string | null; questions: number | null; files: { label: string; key: string }[]; provenance: string; answers: boolean; paperQuestions: { n: string; parts: Part[] }[] | null };
 type Source = { title: string; version: string; url: string | null } | null;
 type View = {
   id: string; minutes: number | null; spent: number; endedAt: string | null;
   log: { status: string; task: TaskView }[];
-  current: { task: TaskView; objectives: Obj[]; resource: Res | null; source: Source } | null;
+  current: { task: TaskView; objectives: Obj[]; resource: Res | null; source: Source; names: Record<string, string> } | null;
 };
 type Summary = { done: number; skipped: number; studied: number; attempts: { title: string; marks: number | null; maxMarks: number | null; kind: string }[]; secure: string[]; minutes: number };
 
@@ -108,7 +110,7 @@ export default function ALSession({ workspaceId, sessionId }: { workspaceId: str
 
         {task.kind === "learn" || !resource
           ? <Learn key={task.key} workspaceId={workspaceId} sessionId={sessionId} objectives={objectives} source={v.current.source} setAction={setAction} />
-          : <Work key={task.key} workspaceId={workspaceId} sessionId={sessionId} task={task} resource={resource} objectives={objectives} setAction={setAction} />}
+          : <Work key={task.key} workspaceId={workspaceId} sessionId={sessionId} task={task} resource={resource} objectives={objectives} names={v.current.names} setAction={setAction} />}
 
         {error && <p className="ax-error" role="alert">{error}</p>}
         <div className="ax-foot">
@@ -227,7 +229,11 @@ function Unlock({ onDone }: { onDone: () => void }) {
   );
 }
 
-function Work({ workspaceId, sessionId, task, resource, objectives, setAction }: { workspaceId: string; sessionId: string; task: TaskView; resource: Res; objectives: Obj[]; setAction: (a: Action) => void }) {
+function Work({ workspaceId, sessionId, task, resource, objectives, names, setAction }: { workspaceId: string; sessionId: string; task: TaskView; resource: Res; objectives: Obj[]; names: Record<string, string>; setAction: (a: Action) => void }) {
+  const byQuestion = resource.kind === "paper" && !!resource.paperQuestions?.length;
+  const [perPart, setPerPart] = useState(byQuestion);
+  const [got, setGot] = useState<Record<string, number>>({});
+  const [why, setWhy] = useState<Record<string, string>>({});
   const [phase, setPhase] = useState<"do" | "mark">("do");
   const [locked, setLocked] = useState(false);
   const [marks, setMarks] = useState("");
@@ -250,12 +256,17 @@ function Work({ workspaceId, sessionId, task, resource, objectives, setAction }:
       run: async () => {
         setErr(null);
         const n = Number(marks);
-        if (resource.kind === "paper" && (!marks.trim() || !Number.isFinite(n) || n < 0 || n > max)) { setErr(`Enter your mark, from 0 to ${max}.`); return false; }
+        const all = resource.paperQuestions?.flatMap((q) => q.parts) ?? [];
+        if (perPart) {
+          const left = all.filter((p) => got[p.id] == null);
+          if (left.length) { setErr(`Mark every part (${left.length} left: ${left.slice(0, 4).map((p) => p.label).join(", ")}${left.length > 4 ? "…" : ""}), or enter just the total.`); return false; }
+        } else if (resource.kind === "paper" && (!marks.trim() || !Number.isFinite(n) || n < 0 || n > max)) { setErr(`Enter your mark, from 0 to ${max}.`); return false; }
         if (resource.kind === "booklet" && !rating) { setErr("Say how it went."); return false; }
         const res = await fetch(`/api/workspaces/${workspaceId}/alevel/attempts`, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            resource: resource.id, marks: resource.kind === "paper" ? n : undefined, rating: rating ?? undefined,
+            resource: resource.id, rating: rating ?? undefined,
+            ...(perPart ? { parts: got, mistakes: why } : { marks: resource.kind === "paper" ? n : undefined }),
             unseen: !seen, assisted: helped, focus: task.focus, sessionId, idem: key(),
             minutes: Math.round((Date.now() - started) / 60_000),
           }),
@@ -264,7 +275,7 @@ function Work({ workspaceId, sessionId, task, resource, objectives, setAction }:
         return true;
       },
     });
-  }, [phase, marks, rating, seen, helped, resource, max, task.focus, workspaceId, sessionId, started, setAction]);
+  }, [phase, marks, rating, seen, helped, resource, max, task.focus, workspaceId, sessionId, started, setAction, perPart, got, why]);
 
   return (
     <>
@@ -290,10 +301,13 @@ function Work({ workspaceId, sessionId, task, resource, objectives, setAction }:
         </p>
       ) : (
         <section className="ax-block">
-          {resource.kind === "paper" ? (
+          {resource.kind === "paper" && perPart ? (
+            <MarkGrid questions={resource.paperQuestions!} subject={resource.subject} names={names} got={got} setGot={setGot} why={why} setWhy={setWhy} onTotal={() => setPerPart(false)} />
+          ) : resource.kind === "paper" ? (
             <>
               <p className="ax-block-t">Your mark{answers.length ? ", using the mark scheme" : ""}</p>
               <div className="ax-marks"><input className="ax-input" inputMode="decimal" value={marks} onChange={(e) => setMarks(e.target.value)} aria-label="Marks" autoFocus /> <span>out of {max}</span></div>
+              {byQuestion && <button type="button" className="ax-quiet" style={{ marginTop: 10 }} onClick={() => setPerPart(true)}>Mark question by question instead</button>}
             </>
           ) : (
             <>
@@ -316,6 +330,76 @@ function Work({ workspaceId, sessionId, task, resource, objectives, setAction }:
         <Objectives objectives={objectives} />
       </details>
     </>
+  );
+}
+
+/**
+ * Marking a paper question by question: tap the marks for each part (a
+ * number for long ones), and say why marks were lost if you like. Each part
+ * becomes evidence for the objectives it tests, so one paper tells apart
+ * what is secure from what isn't.
+ */
+function MarkGrid({ questions, subject, names, got, setGot, why, setWhy, onTotal }: {
+  questions: { n: string; parts: Part[] }[]; subject: string; names: Record<string, string>;
+  got: Record<string, number>; setGot: (g: Record<string, number>) => void;
+  why: Record<string, string>; setWhy: (w: Record<string, string>) => void; onTotal: () => void;
+}) {
+  const parts = questions.flatMap((q) => q.parts);
+  const total = parts.reduce((n, p) => n + p.marks, 0);
+  const sum = parts.reduce((n, p) => n + (got[p.id] ?? 0), 0);
+  const done = parts.filter((p) => got[p.id] != null).length;
+  const cats = categories(subject);
+  const set = (id: string, m: number) => setGot({ ...got, [id]: m });
+  return (
+    <div className="ax-grid">
+      <div className="ax-grid-head">
+        <p className="ax-block-t" style={{ margin: 0 }}>Mark each part with the mark scheme</p>
+        <p className="ax-grid-total"><b>{sum}</b> / {total}{done < parts.length ? <span className="ax-meta"> · {parts.length - done} to mark</span> : null}</p>
+      </div>
+      {questions.map((q) => {
+        const full = q.parts.every((p) => got[p.id] === p.marks);
+        return (
+          <section key={q.n} className="ax-q">
+            <div className="ax-q-head">
+              <p className="ax-q-n">Question {q.n}</p>
+              {!full && <button type="button" className="ax-quiet" onClick={() => setGot({ ...got, ...Object.fromEntries(q.parts.map((p) => [p.id, p.marks])) })}>All correct</button>}
+            </div>
+            {q.parts.map((p) => {
+              const m = got[p.id];
+              const lost = m != null && m < p.marks;
+              return (
+                <div key={p.id} className="ax-part" data-lost={lost || undefined}>
+                  <div className="ax-part-main">
+                    <p className="ax-part-l">{p.label.replace(/^\d+/, "")}<span className="ax-part-x">{p.text}</span></p>
+                    {p.objectives.length > 0 && <p className="ax-part-o">{p.objectives.map((o) => names[o] ?? o).join("; ")}</p>}
+                  </div>
+                  {p.marks <= 6 ? (
+                    <div className="ax-pips" role="radiogroup" aria-label={`Marks for ${p.label}`}>
+                      {Array.from({ length: p.marks + 1 }, (_, k) => (
+                        <button key={k} type="button" role="radio" aria-checked={m === k} className="ax-pip" onClick={() => set(p.id, k)}>{k}</button>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="ax-part-num">
+                      <input className="ax-input" inputMode="numeric" value={m ?? ""} aria-label={`Marks for ${p.label}`}
+                        onChange={(e) => { const v = e.target.value.trim(); const n = Number(v); if (!v) { const g = { ...got }; delete g[p.id]; setGot(g); } else if (Number.isFinite(n) && n >= 0 && n <= p.marks) set(p.id, Math.round(n)); }} />
+                      <span className="ax-meta">/ {p.marks}</span>
+                    </span>
+                  )}
+                  {lost && (
+                    <select className="ax-select ax-why" aria-label={`Why marks were lost on ${p.label}`} value={why[p.id] ?? ""} onChange={(e) => setWhy({ ...why, [p.id]: e.target.value })}>
+                      <option value="">Why? (optional)</option>
+                      {cats.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                    </select>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
+      <p className="ax-note">Which objectives each part tests is a suggestion, worked out from the wording. <button type="button" className="ax-link" onClick={onTotal}>Enter just the total instead</button></p>
+    </div>
   );
 }
 

@@ -54,7 +54,7 @@ const T = (unit: string, id = "a"): Teacher => ({ id, name: "", unit, next: null
 
 const paper = (id: string, objectives: string[], minutes = 60): Resource => ({
   id, kind: "paper", title: id, subject: "chemistry", objectives, units: [], marks: 50, minutes, pages: null, questions: null,
-  files: [], provenance: "", answers: true,
+  files: [], provenance: "", answers: true, paperQuestions: null,
 });
 const byObj = (list: Resource[]) => {
   const m = new Map<string, Resource[]>();

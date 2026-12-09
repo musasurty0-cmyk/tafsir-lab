@@ -16,6 +16,7 @@ import { asSchool, objectiveStatus, unitStatus, hasPosition, teachersOf, type Sc
 import { candidates, plan, DEFAULT_PREFS, type Energy, type Mode, type Prefs, type Task } from "@/lib/alevel/scheduler";
 import { resources as listResources, byObjective, type Resource } from "@/lib/alevel/resources";
 import { asCatalog, type Catalog } from "@/lib/dunya/catalog";
+import { isCategory, categoryLabel } from "@/lib/alevel/mistakes";
 import { PLAN_ID } from "@/lib/dunya/gate";
 
 export class ALevelError extends Error {
@@ -259,12 +260,41 @@ const RATING: Record<string, number> = { all: 1, most: 0.75, half: 0.5, little: 
 export async function recordAttempt(workspaceId: string, userId: string, body: unknown) {
   await gate(workspaceId, userId);
   const [ix, cat] = await Promise.all([curriculum(), catalog()]);
-  const b = (body ?? {}) as { resource?: unknown; marks?: unknown; maxMarks?: unknown; rating?: unknown; assisted?: unknown; unseen?: unknown; minutes?: unknown; focus?: unknown; sessionId?: unknown; idem?: unknown };
+  const b = (body ?? {}) as { resource?: unknown; marks?: unknown; maxMarks?: unknown; parts?: unknown; mistakes?: unknown; rating?: unknown; assisted?: unknown; unseen?: unknown; minutes?: unknown; focus?: unknown; sessionId?: unknown; idem?: unknown };
   const key = idem(b.idem);
   const res = listResources(ix, cat).find((r) => r.id === b.resource);
   if (!res) throw new ALevelError("That paper or booklet isn't on the list.", "NOT_FOUND");
+  const assisted = b.assisted === true, unseen = b.unseen !== false;
+  const sessionId = typeof b.sessionId === "string" ? b.sessionId : null;
+  const dimension = res.kind === "paper" ? "exam" : "standard";
+
   let marks: number | null = null, maxMarks: number | null = null, score: number;
-  if (res.kind === "paper") {
+  /* Evidence by objective: the marks it got out of the marks it could have got. */
+  const per = new Map<string, { got: number; max: number; parts: string[] }>();
+  let questions: object[] = [];
+  const partsIn = b.parts && typeof b.parts === "object" ? b.parts as Record<string, unknown> : null;
+
+  if (res.kind === "paper" && partsIn && res.paperQuestions) {
+    /* Marked question by question. Every part needs a mark. */
+    const mistakes = (b.mistakes && typeof b.mistakes === "object" ? b.mistakes : {}) as Record<string, unknown>;
+    let got = 0, max = 0;
+    const rows: { id: string; label: string; marks: number; max: number; category: string | null; objectives: string[] }[] = [];
+    for (const q of res.paperQuestions) for (const p of q.parts) {
+      const m = partsIn[p.id];
+      if (typeof m !== "number" || !Number.isFinite(m) || m < 0 || m > p.marks) throw new ALevelError(`Question ${p.label} needs a mark from 0 to ${p.marks}.`, "INVALID");
+      got += m; max += p.marks;
+      const category = m < p.marks && isCategory(res.subject, mistakes[p.id]) ? String(mistakes[p.id]) : null;
+      rows.push({ id: p.id, label: p.label, marks: m, max: p.marks, category, objectives: p.objectives });
+      for (const o of p.objectives) {
+        if (!ix.objective.has(o)) continue;
+        const e = per.get(o) ?? { got: 0, max: 0, parts: [] };
+        e.got += m; e.max += p.marks; e.parts.push(p.id);
+        per.set(o, e);
+      }
+    }
+    marks = got; maxMarks = max; score = max ? got / max : 0;
+    questions = rows;
+  } else if (res.kind === "paper") {
     maxMarks = typeof b.maxMarks === "number" && b.maxMarks > 0 ? b.maxMarks : res.marks;
     if (!maxMarks || typeof b.marks !== "number" || b.marks < 0 || b.marks > maxMarks) throw new ALevelError(`Enter a mark between 0 and ${maxMarks ?? "the total"}.`, "INVALID");
     marks = b.marks;
@@ -273,30 +303,31 @@ export async function recordAttempt(workspaceId: string, userId: string, body: u
     const r = RATING[String(b.rating)];
     if (r == null) throw new ALevelError("Say how it went.", "INVALID");
     score = r;
+    questions = [{ rating: String(b.rating) }];
   }
-  const assisted = b.assisted === true, unseen = b.unseen !== false;
-  const sessionId = typeof b.sessionId === "string" ? b.sessionId : null;
   const focus = Array.isArray(b.focus) ? (b.focus as unknown[]).filter((x): x is string => typeof x === "string" && res.objectives.includes(x)) : [];
-  /* A paper tests its whole range; a booklet rating is about what was practised. */
+  /* A paper marked as a total tests its whole range; a booklet rating is about what was practised. */
   const targets = res.kind === "paper" ? res.objectives : focus.length ? focus : res.objectives;
-  const dimension = res.kind === "paper" ? "exam" : "standard";
+
   return db.$transaction(async (tx) => {
     const existing = await tx.alAttempt.findUnique({ where: { idemKey: key } });
     if (existing) return { id: existing.id, score };
     const a = await tx.alAttempt.create({
       data: {
         workspaceId, userId, kind: res.kind, ref: res.id, marks, maxMarks, unseen, assisted, selfMarked: true,
-        minutes: typeof b.minutes === "number" ? Math.round(b.minutes) : null, sessionId, idemKey: key,
-        questions: res.kind === "booklet" ? [{ rating: String(b.rating) }] : [],
+        minutes: typeof b.minutes === "number" ? Math.round(b.minutes) : null, sessionId, idemKey: key, questions,
       },
     });
-    await tx.alEvidence.createMany({
-      data: targets.map((id, i) => ({
-        workspaceId, userId, objectiveId: id, dimension, source: res.kind, ref: res.id, score,
-        independent: !assisted, selfMarked: true, unseen, attemptId: a.id, sessionId, idemKey: `${key}:${i}`,
-      })),
-      skipDuplicates: true,
-    });
+    const data: Prisma.AlEvidenceCreateManyInput[] = per.size
+      ? [...per].map(([id, e], i) => ({
+          workspaceId, userId, objectiveId: id, dimension, source: res.kind, ref: `${res.id}#q${e.parts.join(",")}`, score: e.got / e.max,
+          independent: !assisted, selfMarked: true, unseen, attemptId: a.id, sessionId, idemKey: `${key}:${i}`,
+        }))
+      : targets.map((id, i) => ({
+          workspaceId, userId, objectiveId: id, dimension, source: res.kind, ref: res.id, score,
+          independent: !assisted, selfMarked: true, unseen, attemptId: a.id, sessionId, idemKey: `${key}:${i}`,
+        }));
+    await tx.alEvidence.createMany({ data, skipDuplicates: true });
     return { id: a.id, score };
   });
 }
@@ -450,6 +481,8 @@ export async function sessionView(workspaceId: string, userId: string, id: strin
       task: taskView(c, cur.task),
       objectives: cur.task.focus.map(objectiveView).filter(Boolean),
       resource: curRes ? { ...curRes } : null,
+      /* Names of everything a paper's parts test, for the marking grid. */
+      names: curRes ? Object.fromEntries(curRes.objectives.map((id) => { const o = c.ix.objective.get(id); return [id, o ? objectiveName(o, 60) : id]; })) : {},
       source: subject ? { title: subject.title, version: subject.version, url: subject.sourceUrl } : null,
     } : null,
   };
@@ -532,7 +565,24 @@ export async function progressView(workspaceId: string, userId: string) {
     for (const u of s.units) if (u.stream && !s.streams.find((x) => x.id === u.stream)?.untracked) by[unitStatus(c.ix, c.school, u.id)]++;
     return { id: s.id, school: by };
   });
+  /* Mistakes: every part that lost marks, newest first, with why when the student said. */
+  type Row = { id: string; label: string; marks: number; max: number; category: string | null; objectives: string[] };
+  const mistakes = attempts.flatMap((a) => {
+    const r = c.resources.find((x) => x.id === a.ref);
+    const rows = (Array.isArray(a.questions) ? a.questions : []) as Row[];
+    return rows.filter((q) => typeof q.max === "number" && q.marks < q.max).map((q) => ({
+      attempt: a.id, at: a.at.toISOString(), paper: r?.title ?? a.ref, subject: r?.subject ?? "", part: q.label, lost: q.max - q.marks, max: q.max,
+      category: q.category, categoryLabel: q.category ? categoryLabel(q.category) : null,
+      objectives: (q.objectives ?? []).map((id) => { const o = c.ix.objective.get(id); return o ? objectiveName(o, 60) : id; }),
+    }));
+  });
+  const monthAgo = Date.now() - 30 * 86_400_000;
+  const counts = new Map<string, number>();
+  for (const m of mistakes) if (m.category && new Date(m.at).getTime() >= monthAgo) counts.set(m.category, (counts.get(m.category) ?? 0) + 1);
+  const patterns = [...counts].sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ id, label: categoryLabel(id), n }));
   return {
+    mistakes: mistakes.slice(0, 30),
+    patterns,
     subjects: t.subjects.map((s) => ({ ...s, school: units.find((u) => u.id === s.id)!.school })),
     attempts: attempts.map((a) => {
       const r = c.resources.find((x) => x.id === a.ref);

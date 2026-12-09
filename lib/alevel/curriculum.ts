@@ -82,6 +82,10 @@ export interface Subject {
 export type EdgeKind = "essential" | "helpful";
 export interface Edge { from: string; to: string; kind: EdgeKind }
 
+/** One marked part of a practice paper: "2(b)", 3 marks, testing these objectives (a suggested mapping). */
+export interface PaperPart { id: string; label: string; marks: number; text: string; objectives: string[]; confidence: "auto" | "low" }
+export interface PaperMap { total: number; questions: { n: string; parts: PaperPart[] }[]; mapping: string }
+
 export interface Curriculum {
   v: 1;
   built: string;
@@ -90,6 +94,8 @@ export interface Curriculum {
   edges: Edge[];
   /** Tafsir Lab practice papers (DunyaPlan.catalog) → the objectives they test. */
   tests: Record<string, string[]>;
+  /** Each practice paper's questions and parts, by paper id. */
+  papers?: Record<string, PaperMap>;
   note?: string;
 }
 
