@@ -656,3 +656,18 @@
 .ax-notes-table th { font-weight: 650; color: var(--ax-text); }
 .ax-specbox--page { margin-top: 18px; padding: 14px 16px; border-radius: 14px; background: var(--ax-surface); }
 .ax-specbox-k { font-size: 12.5px; font-weight: 700; color: var(--ax-text-3); margin-bottom: 4px; }
+.ax-bond { stroke: var(--ax-text); stroke-width: 2; stroke-linecap: round; }
+.ax-atom-t { fill: var(--ax-text); font-size: 17px; font-weight: 600; }
+.ax-atom-t--big { font-size: 20px; }
+.ax-atom-q { fill: var(--c-ink); font-size: 13px; font-weight: 700; }
+.ax-lp { fill: var(--ax-text); }
+.ax-curly { fill: none; stroke: var(--c-ink); stroke-width: 2.2; }
+.ax-hi { fill: var(--c-soft); stroke: var(--c); stroke-width: 1.5; }
+.ax-orb { fill: color-mix(in srgb, var(--c) 30%, transparent); stroke: var(--c); stroke-width: 1.2; }
+.ax-pi { fill: none; stroke: var(--c-ink); stroke-width: 3; stroke-dasharray: 2 5; stroke-linecap: round; }
+.ax-sigma { stroke: var(--ax-text); stroke-width: 4; stroke-linecap: round; }
+.ax-sigma--thin { stroke-width: 2; }
+.ax-atom { fill: var(--ax-bg); stroke: var(--ax-text); stroke-width: 2; }
+.ax-ez-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 560px) { .ax-ez-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ax-choice[data-right] { box-shadow: inset 0 0 0 2px var(--biology); background: color-mix(in srgb, var(--biology) 10%, var(--ax-bg)); }

@@ -16,8 +16,8 @@ function above(Ea: number, T: number) { let s = 0; const d = 0.01; for (let E = 
 export default function Boltzmann({ props }: { props: Record<string, unknown> }) {
   const [T, setT] = useState(Number(props.T ?? 300));
   const [cat, setCat] = useState(false);
-  const Ea = Number(props.Ea ?? 5), EaCat = Ea * 0.6;
-  const W = 560, H = 290, x0 = 40, y0 = 250, xMax = 10, yMax = 0.95;
+  const Ea = Number(props.Ea ?? 4.5), EaCat = Ea * 0.62;
+  const W = 560, H = 290, x0 = 40, y0 = 250, xMax = 7, yMax = 0.62;
   const X = (E: number) => x0 + (E / xMax) * (W - x0 - 20), Y = (v: number) => y0 - (v / yMax) * (y0 - 20);
   const line = (T_: number) => Array.from({ length: 201 }, (_, i) => { const E = (i / 200) * xMax; return `${i ? "L" : "M"}${X(E).toFixed(1)} ${Y(f(E, T_)).toFixed(1)}`; }).join(" ");
   const shade = (from: number, T_: number) => {
