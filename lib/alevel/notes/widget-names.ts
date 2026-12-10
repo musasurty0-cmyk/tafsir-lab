@@ -4,7 +4,7 @@ export const WIDGETS = [
   "pi-bond", "ez-isomer", "mechanism", "polymer",
   "sa-volume", "heart-cycle", "correlation", "condensation", "bmi", "membrane", "transcribe", "replication", "punnett",
   "plot", "pascal", "moles", "mass-spectrum", "orbitals", "dot-cross", "alkane-bp", "suvat", "stats", "redox", "ionisation", "melting-points", "halides",
-  "cell", "mitosis", "lac-operon", "polygenic", "unit-circle", "vectors", "binomial", "ir", "synthesis-map",
+  "cell", "mitosis", "lac-operon", "polygenic", "unit-circle", "vectors", "binomial", "ir", "synthesis-map", "diversity", "hardy-weinberg", "selection",
   "lab-tangent", "lab-shapes", "lab-titration", "lab-equilibrium", "lab-enzymes",
 ] as const;
 export type WidgetName = (typeof WIDGETS)[number];
