@@ -72,7 +72,23 @@ const PROPENE: Frame[] = [
   },
 ];
 
+const SN2: Frame[] = [
+  {
+    atoms: [{ x: 190, y: 110, t: "CH₃" }, { x: 280, y: 110, t: "C", q: "δ+" }, { x: 280, y: 60, t: "H" }, { x: 280, y: 160, t: "H" }, { x: 370, y: 110, t: "Br", q: "δ−" }, { x: 200, y: 215, t: "HO", q: "−", lp: true }],
+    bonds: [[0, 1, 1], [1, 2, 1], [1, 3, 1], [1, 4, 1]],
+    arrows: [{ d: "M208 196 Q226 150 268 124" }, { d: "M326 104 Q346 80 368 94" }],
+    say: "The C–Br bond is polar: the carbon is δ+. A lone pair on the hydroxide ion (the nucleophile) is attracted to it: one arrow from the lone pair to the carbon. As the new bond forms, the C–Br bond breaks heterolytically: an arrow from the bond to the Br.",
+  },
+  {
+    atoms: [{ x: 190, y: 110, t: "CH₃" }, { x: 280, y: 110, t: "C" }, { x: 280, y: 60, t: "H" }, { x: 280, y: 160, t: "H" }, { x: 370, y: 110, t: "OH" }, { x: 470, y: 200, t: "Br", q: "−", lp: true }],
+    bonds: [[0, 1, 1], [1, 2, 1], [1, 3, 1], [1, 4, 1]],
+    arrows: [],
+    say: "CH₃CH₂Br + OH⁻ → CH₃CH₂OH + Br⁻. The OH has replaced the Br: nucleophilic substitution. Bromide leaves with both electrons from the old bond.",
+  },
+];
+
 const REACTIONS: Record<string, { label: string; frames: Frame[] }> = {
+  sn2: { label: "Bromoethane + OH⁻", frames: SN2 },
   br2: { label: "Ethene + Br₂", frames: addition("Br", "CH₂=CH₂ + Br₂ → CH₂BrCH₂Br", "1,2-dibromoethane") },
   hbr: { label: "Ethene + HBr", frames: addition("H", "CH₂=CH₂ + HBr → CH₃CH₂Br", "bromoethane") },
   propene: { label: "Propene + HBr", frames: PROPENE },
