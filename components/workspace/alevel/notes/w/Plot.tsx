@@ -9,22 +9,41 @@
  */
 
 import { useMemo, useState } from "react";
-import { compile, derivative, parse, rationalize, simplify } from "mathjs";
+import { compile, derivative, parse, rationalize, simplify, type MathNode } from "mathjs";
 
-type Props = { fn?: string; x?: [number, number]; y?: [number, number]; tangent?: boolean; normal?: boolean; derivative?: boolean; stationary?: boolean; area?: [number, number]; at?: number };
+type Props = {
+  fn?: string; x?: [number, number]; y?: [number, number]; tangent?: boolean; normal?: boolean; derivative?: boolean; stationary?: boolean; area?: [number, number]; at?: number;
+  /** Sliders: name → [min, max, step, start]. */ params?: Record<string, [number, number, number, number]>;
+  /** A faint curve to compare with (transformations). */ base?: string;
+  /** More curves to draw (a line to intersect, the other half of a circle). */ fns?: string[];
+  /** Equal scales on both axes (circles). */ equal?: boolean;
+  /** What to call it, with {param} replaced by its value: "(x − {a})² + (y − {b})² = {r}²". */ label?: string;
+};
 /** "3 * x ^ 2 - 6 * x - 9" → "3x² − 6x − 9" */
 const SUP: Record<string, string> = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "-": "⁻" };
-export const pretty = (s: string) => s.replace(/\s+/g, "").replace(/\^\(?(-?\d+)\)?/g, (_, d: string) => [...d].map((c) => SUP[c]).join("")).replace(/(\d)\*(?=[a-z(])/g, "$1").replace(/\*/g, "·").replace(/(?<=[\w)²³⁴⁵⁶⁷⁸⁹¹⁰])([+-])/g, " $1 ").replace(/-/g, "−");
+export const pretty = (s: string) => s.replace(/\s+/g, "").replace(/\^(?:\((-?\d+)\)|(-?\d+))/g, (_, d1: string | undefined, d2: string | undefined) => [...(d1 ?? d2 ?? "")].map((c) => SUP[c]).join("")).replace(/(\d)\*(?=[a-z(])/g, "$1").replace(/\*/g, "·").replace(/(?<=[\w)²³⁴⁵⁶⁷⁸⁹¹⁰])([+-])/g, " $1 ").replace(/-/g, "−");
 const fmt = (v: number, dp = 2) => { const s = Math.abs(v) < 1e-9 ? "0" : Number(v.toFixed(dp)).toString(); return s.replace("-", "−"); };
 
 export default function Plot({ props }: { props: Record<string, unknown> }) {
   const p = props as Props;
-  const [x0, x1] = p.x ?? [-4, 4], [y0, y1] = p.y ?? [-5, 5];
-  const { f, df, ddf, label } = useMemo(() => {
+  const [x0, x1] = p.x ?? [-4, 4];
+  /* Equal scales: fit the y-range to the drawing's shape, centred on the one asked for. */
+  const [y0, y1] = (() => { const [a0, a1] = p.y ?? [-5, 5]; if (!p.equal) return [a0, a1]; const h = ((x1 - x0) * (340 - 45)) / (560 - 60), m = (a0 + a1) / 2; return [m - h / 2, m + h / 2]; })();
+  const [vals, setVals] = useState<Record<string, number>>(() => Object.fromEntries(Object.entries(p.params ?? {}).map(([k, v]) => [k, v[3]])));
+  const { f, df, ddf, label, extra, base, shown } = useMemo(() => {
+    const scope = (x: number) => ({ x, ...vals });
+    const num = (c: { evaluate: (s: object) => unknown }) => (x: number) => { try { const v = c.evaluate(scope(x)); return typeof v === "number" ? v : NaN; } catch { return NaN; } };
     const node = parse(p.fn ?? "x^2"), d = derivative(node, "x"), dd = derivative(d, "x");
-    const cf = compile(node.toString()), cd = compile(d.toString()), cdd = compile(dd.toString());
-    return { f: (x: number) => Number(cf.evaluate({ x })), df: (x: number) => Number(cd.evaluate({ x })), ddf: (x: number) => Number(cdd.evaluate({ x })), label: pretty((() => { try { return rationalize(d).toString(); } catch { return simplify(d).toString(); } })()) };
-  }, [p.fn]);
+    /* With parameters, show the function with their current values put in. */
+    const sub = (n: MathNode) => n.transform((t: MathNode) => (t.type === "SymbolNode" && (t as unknown as { name: string }).name in vals ? parse(String(vals[(t as unknown as { name: string }).name])) : t));
+    const tidy = (n: MathNode) => { try { return rationalize(sub(n)).toString(); } catch { try { return simplify(sub(n)).toString(); } catch { return sub(n).toString(); } } };
+    return {
+      f: num(compile(node.toString())), df: num(compile(d.toString())), ddf: num(compile(dd.toString())),
+      label: pretty(tidy(d)), shown: pretty(p.params ? tidy(node) : node.toString()),
+      extra: (p.fns ?? []).map((s) => num(compile(s))),
+      base: p.base ? num(compile(p.base)) : null,
+    };
+  }, [p.fn, p.fns, p.base, p.params, vals]);
   const [a, setA] = useState(p.at ?? (x0 + x1) / 2 + 0.5);
   const [showD, setShowD] = useState(false);
   const [lim, setLim] = useState<[number, number]>(p.area ?? [0, 1]);
@@ -80,6 +99,8 @@ export default function Plot({ props }: { props: Record<string, unknown> }) {
         {ticks(y0, y1).map((v) => <text key={`ty${v}`} x={X(0) - 6} y={Y(v) + 4} className="ax-svg-label" textAnchor="end">{fmt(v, 1)}</text>)}
         <g clipPath={`url(#pc-${p.fn})`}>
           {p.area && <path d={shade} className="ax-svg-shade" />}
+          {base && <path d={path(base)} className="ax-svg-curve ax-svg-curve--ghost" />}
+          {extra.map((g, k) => <path key={k} d={path(g)} className={p.fn?.includes("sqrt") ? "ax-svg-curve" : "ax-svg-curve ax-svg-curve--alt"} />)}
           {showD && <path d={path(df)} className="ax-svg-curve ax-svg-curve--2" />}
           <path d={path(f)} className="ax-svg-curve" />
           {p.tangent && Number.isFinite(y) && <line x1={X(a - span)} y1={Y(tan(a - span))} x2={X(a + span)} y2={Y(tan(a + span))} className="ax-svg-arrow ax-svg-arrow--c" />}
@@ -90,7 +111,7 @@ export default function Plot({ props }: { props: Record<string, unknown> }) {
         {p.area && [0, 1].map((k) => <line key={k} x1={X(lim[k])} y1={pad / 2} x2={X(lim[k])} y2={H - pad} className="ax-svg-dash ax-svg-dash--c" />)}
       </svg>
       <div className="ax-lab-read">
-        <span>y = <b>{pretty(p.fn ?? "")}</b>{(p.tangent || p.derivative) && <> · dy/dx = <b>{label}</b></>}</span>
+        <span>{p.label ? <b>{p.label.replace(/\{(\w+)\}/g, (_, k: string) => fmt(vals[k] ?? 0))}</b> : <>y = <b>{shown}</b></>}{(p.tangent || p.derivative) && <> · dy/dx = <b>{label}</b></>}</span>
         {p.tangent && <span>At x = {fmt(a)}: y = {fmt(y)}, gradient of the tangent = <b>{fmt(m)}</b>{p.normal ? <>, so the normal&apos;s gradient = <b>{m === 0 ? "undefined (vertical)" : fmt(-1 / m)}</b></> : ""}{Math.abs(m) < 0.05 ? ". Stationary here." : m > 0 ? ": increasing." : ": decreasing."}</span>}
         {p.area && <span>∫ from {fmt(lim[0])} to {fmt(lim[1])} = <b>{fmt(integral, 3)}</b>{integral < -1e-6 ? " (negative: the curve is below the axis there)" : ""}</span>}
       </div>
@@ -99,6 +120,13 @@ export default function Plot({ props }: { props: Record<string, unknown> }) {
         <div className="ax-sliders">
           <label className="ax-field">Lower limit: {fmt(lim[0])}<input type="range" min={x0} max={x1} step={(x1 - x0) / 100} value={lim[0]} onChange={(e) => setLim([Number(e.target.value), lim[1]])} /></label>
           <label className="ax-field">Upper limit: {fmt(lim[1])}<input type="range" min={x0} max={x1} step={(x1 - x0) / 100} value={lim[1]} onChange={(e) => setLim([lim[0], Number(e.target.value)])} /></label>
+        </div>
+      )}
+      {p.params && (
+        <div className="ax-sliders">
+          {Object.entries(p.params).map(([k, [lo, hi, st]]) => (
+            <label key={k} className="ax-field">{k} = {fmt(vals[k], 2)}<input type="range" min={lo} max={hi} step={st} value={vals[k]} onChange={(e) => setVals({ ...vals, [k]: Number(e.target.value) })} /></label>
+          ))}
         </div>
       )}
       {p.derivative && <div className="ax-lab-row"><button type="button" className="ax-quiet" aria-pressed={showD} onClick={() => setShowD(!showD)}>{showD ? "Hide the gradient function" : "Show the gradient function, dy/dx"}</button></div>}
