@@ -36,8 +36,10 @@ describe("every note", () => {
         if (b.t === "widget") expect(WIDGETS as readonly string[], `${key}: unknown widget`).toContain(b.name);
         if (b.t === "choose") expect(b.options.filter((o) => o.right).length, `${key}: a choice needs one right answer`).toBe(1);
         if (b.t === "check") {
-          const e = b.expected as { kind: string; value?: unknown };
-          const answer = e.kind === "number" ? String(e.value) : e.kind === "expression" ? String(e.value) : null;
+          /* An integral's check holds the integrand; its note gives a model answer to test with. */
+          const e = b.expected as { kind: string; value?: unknown; constant?: boolean; answer?: string };
+          if (e.constant) expect(e.answer, `${key}: an integral check needs a model answer`).toBeTruthy();
+          const answer = e.answer ?? (e.kind === "number" || e.kind === "expression" ? String(e.value) : null);
           if (answer) expect(check(answer, b.expected).result, `${key}: its own answer is marked wrong`).toBe("correct");
         }
       });

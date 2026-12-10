@@ -13,6 +13,7 @@
  *   caption
  *   :::
  *   :::check {"kind":"number","value":2.5,"sf":2}   a typed answer, checked by lib/alevel/check
+ *                           (an integral: value is the integrand, constant: true, and "answer" a model answer)
  *   question
  *   ---
  *   explanation
