@@ -680,6 +680,14 @@ export async function learnTree(workspaceId: string, userId: string, subjectId: 
       school: unitStatus(c.ix, c.school, p.unit),
     }])),
     first: pages.find((p) => unitStatus(c.ix, c.school, p.unit) === "current")?.key ?? pages[0]?.key ?? null,
+    /* Textbooks for this subject, each section pointing at the Learn page (and point) that covers it. */
+    textbooks: (c.ix.c.textbooks ?? []).filter((t) => t.subject === s.id).map((t) => ({
+      id: t.id, title: t.title, publisher: t.publisher,
+      chapters: t.chapters.map((ch) => ({
+        n: ch.n, title: ch.title, school: unitStatus(c.ix, c.school, ch.unit),
+        sections: ch.sections.map((sec) => ({ code: sec.code, title: sec.title, objective: sec.objective, page: pageKeyOf(c.ix, sec.objective), notes: hasNotes(sec.objective) })),
+      })),
+    })),
   };
 }
 

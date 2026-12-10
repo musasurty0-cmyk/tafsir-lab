@@ -99,6 +99,8 @@ export interface Curriculum {
   /** Each practice paper's questions and parts, by paper id. */
   papers?: Record<string, PaperMap>;
   /** Published grade boundaries by qualification and series (lib/alevel/grades.ts). */
+  /** Textbooks: their chapters and numbered sections, each mapped to the objective whose notes cover it (private data). */
+  textbooks?: { id: string; subject: SubjectId; title: string; publisher: string; chapters: { n: number; title: string; unit: string; sections: { code: string; title: string; objective: string }[] }[] }[];
   boundaries?: { source: string; boundaries: Record<string, Record<string, { overall?: { max: number; "A*": number; A: number; B: number; C: number; D: number; E: number }; papers?: Record<string, { max: number; "A*": number; A: number; B: number; C: number; D: number; E: number; name?: string }> }>> } | null;
   note?: string;
 }

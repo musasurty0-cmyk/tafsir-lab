@@ -17,7 +17,8 @@ import NoteBlocks from "./notes/NoteBlocks";
 import { SCHOOL, STATE } from "./words";
 
 type PageInfo = { written: number; total: number; secure: number; started: number; school: keyof typeof SCHOOL };
-export type Tree = { subject: { id: string; name: string; qual: string; board: string }; tree: SpecNode[]; pages: Record<string, PageInfo>; first: string | null };
+type Book = { id: string; title: string; publisher: string; chapters: { n: number; title: string; school: string; sections: { code: string; title: string; objective: string; page: string | null; notes: boolean }[] }[] };
+export type Tree = { subject: { id: string; name: string; qual: string; board: string }; tree: SpecNode[]; pages: Record<string, PageInfo>; first: string | null; textbooks?: Book[] };
 export type Page = {
   key: string; subject: string; code: string; title: string; crumbs: string[]; unit: string; school: keyof typeof SCHOOL; statement: string | null;
   intro: Block[] | null;
@@ -37,6 +38,10 @@ export default function ALLearn({ workspaceId, tree, page }: { workspaceId: stri
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [navOpen, setNavOpen] = useState(false);
+  const book = tree.textbooks?.[0] ?? null;
+  const [view, setView] = useState<"spec" | "book">("spec");
+  useEffect(() => { try { const v = localStorage.getItem(`al-learn-view:${tree.subject.id}`); if (v === "book" && book) setView("book"); } catch { /* fine */ } }, [tree.subject.id, book]);
+  const pickView = (v: "spec" | "book") => { setView(v); try { localStorage.setItem(`al-learn-view:${tree.subject.id}`, v); } catch { /* fine */ } };
   const subject = tree.subject.id;
   useEffect(() => { setNavOpen(false); document.querySelector(".ax-main")?.scrollTo({ top: 0 }); }, [page?.key]);
 
@@ -58,8 +63,23 @@ export default function ALLearn({ workspaceId, tree, page }: { workspaceId: stri
             <Link key={s.id} href={href(workspaceId, s.id)} role="tab" aria-selected={subject === s.id} className="ax-tab" data-subject={s.id}><span className="ax-dot" aria-hidden /> {s.label}</Link>
           ))}
         </div>
-        <p className="ax-spec-q">{tree.subject.board} {tree.subject.qual}</p>
-        <SpecTree nodes={tree.tree} pages={tree.pages} current={page?.key ?? null} ws={workspaceId} subject={subject} depth={0} />
+        {book && (
+          <div className="ax-choices ax-choices--sm ax-spec-view" role="radiogroup" aria-label="Arrange by">
+            <button type="button" role="radio" aria-checked={view === "spec"} className="ax-choice" onClick={() => pickView("spec")}>Specification</button>
+            <button type="button" role="radio" aria-checked={view === "book"} className="ax-choice" onClick={() => pickView("book")}>Textbook</button>
+          </div>
+        )}
+        {view === "book" && book ? (
+          <>
+            <p className="ax-spec-q">{book.publisher}: {book.title}</p>
+            <BookTree book={book} ws={workspaceId} subject={subject} current={page?.key ?? null} />
+          </>
+        ) : (
+          <>
+            <p className="ax-spec-q">{tree.subject.board} {tree.subject.qual}</p>
+            <SpecTree nodes={tree.tree} pages={tree.pages} current={page?.key ?? null} ws={workspaceId} subject={subject} depth={0} />
+          </>
+        )}
       </nav>
       <article className="ax-learn-page">
         <button type="button" className="ax-quiet ax-spec-toggle" onClick={() => setNavOpen(!navOpen)}><ListTree size={15} aria-hidden /> Specification</button>
@@ -163,4 +183,37 @@ function Dot({ info }: { info?: PageInfo }) {
   if (!info) return null;
   const s = info.secure === info.total && info.total > 0 ? "secure" : info.started ? "started" : info.written ? "notes" : "none";
   return <i className="ax-spec-dot" data-s={s} title={s === "secure" ? "Secure" : s === "started" ? "Started" : s === "notes" ? "Notes written" : "No notes yet"} />;
+}
+
+/** The textbook's chapters and numbered sections, each opening the notes that cover it. */
+function BookTree({ book, ws, subject, current }: { book: Book; ws: string; subject: string; current: string | null }) {
+  const [open, setOpen] = useState<number | null>(() => book.chapters.find((c) => c.sections.some((s) => s.page === current))?.n ?? null);
+  return (
+    <ul className="ax-spec-ul" data-depth={0}>
+      {book.chapters.map((c) => (
+        <li key={c.n}>
+          <button type="button" className="ax-spec-b" aria-expanded={open === c.n} onClick={() => setOpen(open === c.n ? null : c.n)}>
+            <ChevronRight size={13} aria-hidden />
+            <span className="ax-spec-code">{c.n}</span>
+            <span className="ax-spec-t">{c.title}</span>
+          </button>
+          {open === c.n && (
+            <ul className="ax-spec-ul" data-depth={1}>
+              {c.sections.map((sec) => (
+                <li key={sec.code}>
+                  {sec.page ? (
+                    <Link href={`${href(ws, subject, sec.page)}#${sec.objective.replace(/\W/g, "-")}`} className="ax-spec-a" aria-current={sec.page === current ? "page" : undefined}>
+                      <span className="ax-spec-code">{sec.code}</span>
+                      <span className="ax-spec-t">{sec.title}</span>
+                      <i className="ax-spec-dot" data-s={sec.notes ? "notes" : "none"} />
+                    </Link>
+                  ) : <span className="ax-spec-a"><span className="ax-spec-code">{sec.code}</span><span className="ax-spec-t">{sec.title}</span></span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
 }

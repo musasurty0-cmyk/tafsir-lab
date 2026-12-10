@@ -12,7 +12,8 @@ export type { Block };
 
 const points = new Map<string, string>(), intros = new Map<string, string>();
 for (const f of FILES) {
-  for (const [k, v] of Object.entries(f.points)) points.set(k, v);
+  /* Several files may add to one point (e.g. textbook sections the first notes didn't cover): they're joined in order. */
+  for (const [k, v] of Object.entries(f.points)) points.set(k, points.has(k) ? `${points.get(k)}\n\n${v}` : v);
   for (const [k, v] of Object.entries(f.intros ?? {})) intros.set(k, v);
 }
 const cache = new Map<string, Block[]>();
