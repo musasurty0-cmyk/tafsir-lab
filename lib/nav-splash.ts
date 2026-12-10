@@ -26,7 +26,12 @@
  * Removal is layered:
  *   • LoadingVerse adopts it the moment a route's loading UI mounts.
  *   • NavSplashCleaner (root layout) removes it whenever the pathname changes.
- *   • A 12s failsafe fades it out in case navigation never completes.
+ *   • If the navigation hasn't arrived after a few seconds, it is finished by
+ *     a normal page load of the destination. Client navigations can be dropped
+ *     (a flaky connection, a cold server, a navigation superseded mid-flight);
+ *     fading the overlay out then left the user exactly where they started,
+ *     which reads as the button not working. A hard load always lands.
+ *   • A 12s failsafe fades it out if there was no destination to load.
  */
 
 import { LOADING_VERSES } from "./loading-verses";
@@ -51,6 +56,10 @@ const CSS = `
 
 let failsafe: ReturnType<typeof setTimeout> | null = null;
 let pending:  ReturnType<typeof setTimeout> | null = null;
+let rescue:   ReturnType<typeof setTimeout> | null = null;
+
+/** How long a client navigation gets before the destination is loaded the ordinary way. */
+const RESCUE_MS = 6000;
 
 /** Index of the verse this navigation is showing, so the route's loading UI
  *  can continue with the same one instead of starting a different screen. */
@@ -93,18 +102,34 @@ function paint(): void {
  * Arm the splash. Nothing is painted unless the navigation is still running
  * GRACE_MS later, so an instant navigation is never dressed up as a slow one.
  */
-export function showNavSplash(): void {
+export function showNavSplash(href?: string): void {
   if (typeof document === "undefined") return;
+  armRescue(href);
   if (pending || document.getElementById(SPLASH_ID)) return; // already armed
 
   verseIdx = Math.floor(Math.random() * LOADING_VERSES.length);
   pending = setTimeout(() => { pending = null; paint(); }, GRACE_MS);
 }
 
+/** If we're still not at the destination after RESCUE_MS, load it directly. */
+function armRescue(href?: string): void {
+  if (rescue) { clearTimeout(rescue); rescue = null; }
+  if (!href) return;
+  const target = new URL(href, window.location.href);
+  if (target.origin !== window.location.origin) return;
+  const from = window.location.pathname;
+  rescue = setTimeout(() => {
+    rescue = null;
+    /* Still where we started: the client navigation never arrived. */
+    if (window.location.pathname === from && target.pathname !== from) window.location.assign(target.href);
+  }, RESCUE_MS);
+}
+
 /** Cancel a pending splash, and fade out one that is already up. */
 export function hideNavSplash(): void {
   if (typeof document === "undefined") return;
   if (pending) { clearTimeout(pending); pending = null; }
+  if (rescue) { clearTimeout(rescue); rescue = null; }
   verseIdx = null;
 
   const el = document.getElementById(SPLASH_ID);
@@ -132,6 +157,7 @@ export function adoptNavSplash(): number | null {
   const idx = verseIdx;
 
   if (pending) { clearTimeout(pending); pending = null; }
+  if (rescue) { clearTimeout(rescue); rescue = null; }
   document.getElementById(SPLASH_ID)?.remove();
   document.getElementById(STYLE_ID)?.remove();
   if (failsafe) { clearTimeout(failsafe); failsafe = null; }
@@ -142,6 +168,6 @@ export function adoptNavSplash(): number | null {
 
 /** router.push with the splash armed — drop-in replacement for router.push. */
 export function pushWithSplash(router: { push: (href: string) => void }, href: string): void {
-  showNavSplash();
+  showNavSplash(href);
   router.push(href);
 }

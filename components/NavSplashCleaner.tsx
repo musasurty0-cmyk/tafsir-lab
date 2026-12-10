@@ -61,7 +61,7 @@ export default function NavSplashCleaner() {
       if (a.target && a.target !== "_self") return;        // new tab etc.
       if (isFileLink(a, href)) return;                     // a download, not a page
       if (href.split("?")[0] === window.location.pathname) return; // same page
-      showNavSplash();
+      showNavSplash(href);
     }
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
