@@ -1,15 +1,17 @@
 "use client";
 
 /**
- * A pen board for working out, under a question or split beside it full
- * screen. The strokes are drawn by the same engine as the Mushaf ink
+ * A pen board for working out, under a question, or filling the whole
+ * screen (the browser's own full screen where it allows it) with the
+ * question in a panel that can be hidden. The strokes are drawn by the same engine as the Mushaf ink
  * (lib/ink: smoothing, pressure), without the real-time sync, which working
  * out doesn't need. Once a pen has touched it, fingers no longer draw, so a
  * resting palm leaves no marks. Working is kept on this device, per question.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Eraser, Maximize2, Minimize2, Pen, Redo2, Trash2, Undo2 } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Eraser, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Pen, Redo2, Trash2, Undo2 } from "lucide-react";
 import { hitTest, paintStroke, type InkStroke } from "@/lib/ink";
 
 type Pt = [number, number, number];
@@ -26,6 +28,8 @@ export default function ALBoard({ storageKey, side }: { storageKey: string; side
   const [width, setWidth] = useState(WIDTHS[1]);
   const [height, setHeight] = useState(460);
   const [full, setFull] = useState(false);
+  const [showSide, setShowSide] = useState(true);
+  const fullRef = useRef<HTMLDivElement>(null);
   const drawing = useRef<{ id: number; pts: Pt[] } | null>(null);
   const penSeen = useRef(false);
   const key = `al-board:${storageKey}`;
@@ -103,6 +107,34 @@ export default function ALBoard({ storageKey, side }: { storageKey: string; side
   const redo = () => { const s = undone.at(-1); if (!s) return; const next = [...strokes, s]; setStrokes(next); setUndone(undone.slice(0, -1)); save(next); };
   const clear = () => { if (strokes.length && window.confirm("Clear this working? It can't be undone.")) { setStrokes([]); setUndone([]); save([]); } };
 
+  /* Full screen: the browser's own where it can (no tabs or toolbars), the whole window where it can't (iPhone). */
+  async function enter() {
+    setFull(true);
+    requestAnimationFrame(() => {
+      const el = fullRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> }) | null;
+      const req = el?.requestFullscreen?.bind(el) ?? el?.webkitRequestFullscreen?.bind(el);
+      req?.().catch(() => {});
+    });
+  }
+  function leave() {
+    const d = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => Promise<void> };
+    if (d.fullscreenElement) void d.exitFullscreen().catch(() => {});
+    else if (d.webkitFullscreenElement) void d.webkitExitFullscreen?.();
+    setFull(false);
+  }
+  useEffect(() => {
+    if (!full) return;
+    /* Esc in the browser's full screen leaves it: leave ours too. */
+    const onChange = () => { const d = document as Document & { webkitFullscreenElement?: Element }; if (!d.fullscreenElement && !d.webkitFullscreenElement) setFull(false); };
+    const onEsc = (e: KeyboardEvent) => { if (e.key === "Escape") setFull(false); };
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    window.addEventListener("keydown", onEsc);
+    const html = document.documentElement, prev = html.style.overflow;
+    html.style.overflow = "hidden";
+    return () => { document.removeEventListener("fullscreenchange", onChange); document.removeEventListener("webkitfullscreenchange", onChange); window.removeEventListener("keydown", onEsc); html.style.overflow = prev; };
+  }, [full]);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (!(e.ctrlKey || e.metaKey)) return;
@@ -126,7 +158,8 @@ export default function ALBoard({ storageKey, side }: { storageKey: string; side
         <button type="button" className="ax-tool" onClick={undo} disabled={!strokes.length} title="Undo (Ctrl+Z)"><Undo2 size={16} aria-hidden /></button>
         <button type="button" className="ax-tool" onClick={redo} disabled={!undone.length} title="Redo"><Redo2 size={16} aria-hidden /></button>
         <button type="button" className="ax-tool" onClick={clear} disabled={!strokes.length} title="Clear"><Trash2 size={16} aria-hidden /></button>
-        <button type="button" className="ax-tool" onClick={() => setFull(!full)} title={full ? "Leave full screen" : "Full screen, beside the question"}>{full ? <Minimize2 size={16} aria-hidden /> : <Maximize2 size={16} aria-hidden />}</button>
+        {full && side && <button type="button" className="ax-tool" onClick={() => setShowSide(!showSide)} title={showSide ? "Hide the question" : "Show the question"}>{showSide ? <PanelLeftClose size={16} aria-hidden /> : <PanelLeftOpen size={16} aria-hidden />}</button>}
+        <button type="button" className="ax-tool" onClick={() => (full ? leave() : void enter())} title={full ? "Leave full screen (Esc)" : "Full screen"} aria-label={full ? "Leave full screen" : "Full screen"}>{full ? <Minimize2 size={16} aria-hidden /> : <Maximize2 size={16} aria-hidden />}</button>
       </div>
       <div ref={wrap} className="ax-board-paper" style={full ? undefined : { height }}>
         <canvas ref={canvas} className="ax-board-canvas" data-erase={tool === "erase" || undefined}
@@ -137,10 +170,12 @@ export default function ALBoard({ storageKey, side }: { storageKey: string; side
   );
 
   if (!full) return board;
-  return (
-    <div className="ax-board-full" role="dialog" aria-label="Question and whiteboard">
-      {side && <div className="ax-board-side">{side}</div>}
+  /* In a portal on <body>, so no parent's layout, transform or stacking can box it in. */
+  return createPortal(
+    <div ref={fullRef} className="ax ax-board-full" data-side={side && showSide ? "" : undefined} role="dialog" aria-modal="true" aria-label="Whiteboard">
+      {side && showSide && <div className="ax-board-side">{side}</div>}
       <div className="ax-board-main">{board}</div>
-    </div>
+    </div>,
+    document.body,
   );
 }

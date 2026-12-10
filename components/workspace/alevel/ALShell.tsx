@@ -4,6 +4,7 @@
  * The frame of an A-level workspace: a quiet sidebar and one page.
  *
  *   Today       the one thing to do now, and the plan behind it
+ *   Learn       the specification point by point, with notes and interactives
  *   Curriculum  every topic and objective, where school is, what is secure
  *   Progress    what the evidence shows, subject by subject
  *   Settings    what each teacher is on, and how you like to study
@@ -16,7 +17,7 @@
 import "./alevel.css";
 import Link from "next/link";
 import { useLayoutEffect } from "react";
-import { BookOpen, ChartNoAxesColumn, FlaskConical, Layers, Settings2, Sun } from "lucide-react";
+import { BookOpen, ChartNoAxesColumn, FlaskConical, GraduationCap, Layers, Settings2, Sun } from "lucide-react";
 import Rail from "../Rail";
 import { alHref, type ALSection } from "./href";
 
@@ -24,6 +25,7 @@ export { alHref, type ALSection };
 
 const PLACES: { id: ALSection; label: string; Icon: typeof Sun }[] = [
   { id: "today", label: "Today", Icon: Sun },
+  { id: "learn", label: "Learn", Icon: GraduationCap },
   { id: "curriculum", label: "Curriculum", Icon: BookOpen },
   { id: "flashcards", label: "Flashcards", Icon: Layers },
   { id: "lab", label: "Laboratory", Icon: FlaskConical },
@@ -51,7 +53,7 @@ export default function ALShell({ workspaceId, name, section, children }: { work
           ))}
           <p className="ax-side-h">Subjects</p>
           {SUBJECTS.map((s) => (
-            <Link key={s.id} href={`${alHref(workspaceId, "curriculum")}?s=${s.id}`} className="ax-nav ax-side-subj" data-subject={s.id}>
+            <Link key={s.id} href={`${alHref(workspaceId, "learn")}?s=${s.id}`} className="ax-nav ax-side-subj" data-subject={s.id}>
               <span className="ax-dot" aria-hidden /> {s.name}
             </Link>
           ))}

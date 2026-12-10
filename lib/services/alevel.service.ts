@@ -16,6 +16,8 @@ import { asSchool, objectiveStatus, unitStatus, hasPosition, teachersOf, type Sc
 import { candidates, plan, BASE, DEFAULT_PREFS, type Energy, type Mode, type Prefs, type Task } from "@/lib/alevel/scheduler";
 import { NEW_PER_DAY } from "@/lib/alevel/cards";
 import { LAB, labFor } from "@/lib/alevel/lab";
+import { pageKeyOf, specOf } from "@/lib/alevel/spec";
+import { hasNotes, introFor, notesFor } from "@/lib/alevel/notes";
 import { QUAL, estimate, fullSets, gradePapers, seriesLabel, type Boundaries, type OfficialAttempt } from "@/lib/alevel/grades";
 import { resources as listResources, byObjective, bundleId, bundleParts, questionKeys, type Resource } from "@/lib/alevel/resources";
 import { asCatalog, type Catalog } from "@/lib/dunya/catalog";
@@ -211,13 +213,15 @@ export async function startSession(workspaceId: string, userId: string, body: un
 /** Start a session on one objective or unit from the curriculum: learn it, practise it, or test it. */
 export async function startOn(workspaceId: string, userId: string, body: unknown) {
   const c = await context(workspaceId, userId);
-  const b = (body ?? {}) as { unit?: unknown; action?: unknown };
+  const b = (body ?? {}) as { unit?: unknown; action?: unknown; objectives?: unknown };
   const unitId = typeof b.unit === "string" ? b.unit : "";
   const unit = c.ix.unit.get(unitId);
   if (!unit) throw new ALevelError("That unit isn't in the curriculum.", "NOT_FOUND");
   const action = b.action === "practise" || b.action === "test" ? b.action : "learn";
-  const objs = (c.ix.inUnit.get(unitId) ?? []).map((o) => o.id);
-  const focus = action === "learn" ? objs.filter((id) => !isSecure((c.mastery.get(id) ?? EMPTY).state)).slice(0, 4) : objs;
+  /* A notes page names its own spec points; they must be of this unit's subject. */
+  const chosen = Array.isArray(b.objectives) ? b.objectives.filter((x): x is string => typeof x === "string" && c.ix.subjectOf.get(x) === c.ix.unitSubject.get(unitId)).slice(0, 12) : [];
+  const objs = chosen.length ? chosen : (c.ix.inUnit.get(unitId) ?? []).map((o) => o.id);
+  const focus = action === "learn" ? (chosen.length ? chosen.slice(0, 6) : objs.filter((id) => !isSecure((c.mastery.get(id) ?? EMPTY).state)).slice(0, 4)) : objs;
   const pool = new Map<string, Resource>();
   for (const id of objs) for (const r of c.byObj.get(id) ?? []) pool.set(r.id, r);
   /* Practice is a few unseen questions when the topic has any; a test is a whole paper. */
@@ -592,6 +596,9 @@ export async function sessionView(workspaceId: string, userId: string, id: strin
       source: subject ? { title: subject.title, version: subject.version, url: subject.sourceUrl } : null,
       /* Models and practicals tied to anything in this topic. */
       lab: cur ? labFor((c.ix.inUnit.get(cur.task.unit) ?? []).map((o) => o.id)).map((m) => ({ id: m.id, title: m.title, blurb: m.blurb })) : [],
+      /* For learning: the notes on each point, and the Learn page it's on. */
+      notes: cur.task.kind === "learn" ? Object.fromEntries(cur.task.focus.map((id) => [id, notesFor(id)])) : {},
+      pages: Object.fromEntries(cur.task.focus.map((id) => [id, pageKeyOf(c.ix, id)])),
     } : null,
   };
 }
@@ -639,6 +646,52 @@ export async function curriculumView(workspaceId: string, userId: string, subjec
     streams: s.streams.map((x) => ({ id: x.id, name: x.name, untracked: !!x.untracked, units: x.units })),
     teachers: teachersOf(c.school, s.id),
     units,
+  };
+}
+
+/** Learn: a subject's specification as the board numbers it, each page with how far it's got. */
+export async function learnTree(workspaceId: string, userId: string, subjectId: string) {
+  const c = await context(workspaceId, userId);
+  const s = c.ix.subject.get(subjectId);
+  if (!s || s.id === "prior") throw new ALevelError("No such subject.", "NOT_FOUND");
+  const { tree, pages } = specOf(c.ix, s.id);
+  return {
+    subject: { id: s.id, name: s.name, qual: s.qual, board: s.board },
+    tree,
+    pages: Object.fromEntries(pages.map((p) => [p.key, {
+      written: p.objectives.filter(hasNotes).length, total: p.objectives.length,
+      secure: p.objectives.filter((id) => isSecure((c.mastery.get(id) ?? EMPTY).state)).length,
+      started: p.objectives.filter((id) => (c.mastery.get(id) ?? EMPTY).state !== "unassessed").length,
+      school: unitStatus(c.ix, c.school, p.unit),
+    }])),
+    first: pages.find((p) => unitStatus(c.ix, c.school, p.unit) === "current")?.key ?? pages[0]?.key ?? null,
+  };
+}
+
+/** One page of notes: its spec points in the board's words, the notes under each, and where to go next. */
+export async function notesPage(workspaceId: string, userId: string, key: string) {
+  const c = await context(workspaceId, userId);
+  const subjectId = key.startsWith("H432/") ? "chemistry" : key.startsWith("9BN0/") ? "biology" : key.startsWith("9MA0/") ? "maths" : null;
+  if (!subjectId) throw new ALevelError("No such page.", "NOT_FOUND");
+  const { pages } = specOf(c.ix, subjectId);
+  const i = pages.findIndex((p) => p.key === key);
+  if (i < 0) throw new ALevelError("No such page.", "NOT_FOUND");
+  const p = pages[i];
+  const near = (q: typeof p | undefined) => q ? { key: q.key, code: q.code, title: q.title } : null;
+  return {
+    key: p.key, subject: subjectId, code: p.code, title: p.title, crumbs: p.crumbs, unit: p.unit,
+    /* Maths pages are a spec statement: show the board's own words for it. */
+    statement: subjectId === "maths" ? (c.ix.subject.get("maths")?.statements ?? []).find((st) => `9MA0/${st.code}` === p.key)?.text ?? null : null,
+    school: unitStatus(c.ix, c.school, p.unit),
+    intro: introFor(p.key),
+    sections: p.objectives.map((id) => {
+      const o = c.ix.objective.get(id)!;
+      const m = c.mastery.get(id) ?? EMPTY;
+      return { id, code: o.code, title: o.title ?? null, text: o.text, points: o.points, state: m.state, review: m.review, blocks: notesFor(id) };
+    }),
+    questions: p.objectives.some((id) => (c.byObj.get(id) ?? []).length > 0),
+    lab: labFor(p.objectives).map((m) => ({ id: m.id, title: m.title })),
+    prev: near(pages[i - 1]), next: near(pages[i + 1]),
   };
 }
 

@@ -11,6 +11,8 @@ export interface LabModule {
   kind: "model" | "practical";
   blurb: string;
   objectives: string[];
+  /** The Learn pages that teach what this module shows. */
+  learn: { page: string; label: string }[];
 }
 
 export const LAB: LabModule[] = [
@@ -18,26 +20,31 @@ export const LAB: LabModule[] = [
     id: "tangent", title: "Gradient and tangent", subject: "maths", kind: "model",
     blurb: "Move a point along a curve and watch the tangent, its gradient, and the chord that closes in on it as h shrinks.",
     objectives: ["9MA0/diff-gradient", "9MA0/diff-first-principles", "9MA0/diff-tangents", "9MA0/diff-stationary", "9MA0/diff-second"],
+    learn: [{ page: "9MA0/P7.1", label: "7.1 Differentiation from first principles" }],
   },
   {
     id: "shapes", title: "Shapes of molecules and polarity", subject: "chemistry", kind: "model",
     blurb: "Turn molecules in 3D, see bond angles and lone pairs, and find out why some molecules with polar bonds are not polar.",
     objectives: ["H432/2.2.2g", "H432/2.2.2h", "H432/2.2.2i", "H432/2.2.2j", "H432/2.2.2k"],
+    learn: [{ page: "H432/2.2.2", label: "2.2.2 Bonding and structure" }],
   },
   {
     id: "titration", title: "Acid–base titration", subject: "chemistry", kind: "practical",
     blurb: "Fill the burette, read the meniscus, find the end point, repeat until concordant, then work out the concentration.",
     objectives: ["H432/2.1.4d", "H432/2.1.4e", "H432/2.1.3e", "H432/2.1.3g"],
+    learn: [{ page: "H432/2.1.3", label: "2.1.3 Amount of substance" }, { page: "H432/2.1.4", label: "2.1.4 Acids" }],
   },
   {
     id: "equilibrium", title: "Dynamic equilibrium", subject: "chemistry", kind: "model",
     blurb: "A + B ⇌ C, exothermic forwards. Change a concentration, the temperature or the pressure, or add a catalyst, and watch both rates and where the equilibrium settles.",
     objectives: ["H432/3.2.3a", "H432/3.2.3b", "H432/3.2.3c", "H432/3.2.3f", "H432/3.2.3g"],
+    learn: [{ page: "H432/3.2.3", label: "3.2.3 Chemical equilibrium" }],
   },
   {
     id: "enzymes", title: "Enzymes and temperature", subject: "biology", kind: "practical",
     blurb: "Measure the initial rate of an enzyme-controlled reaction at different temperatures, plot it, find the optimum and work out Q10.",
     objectives: ["9BN0/2.10", "9BN0/5.16"],
+    learn: [{ page: "9BN0/2.10", label: "2.10 Enzymes" }, { page: "9BN0/5.16", label: "5.16 Temperature and enzymes" }],
   },
 ];
 

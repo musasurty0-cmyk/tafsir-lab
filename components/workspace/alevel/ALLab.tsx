@@ -42,6 +42,7 @@ export default function ALLab({ workspaceId }: { workspaceId: string }) {
         <p className="ax-kicker" style={{ marginTop: 14 }}>{mod.kind === "practical" ? "Practical" : "Model"} · {mod.subject === "maths" ? "Maths" : mod.subject === "chemistry" ? "Chemistry" : "Biology"}</p>
         <h1 className="ax-h1">{mod.title}</h1>
         <p className="ax-sub">{mod.blurb}</p>
+        <p className="ax-note">The theory, with notes and worked examples: {mod.learn.map((l, i) => <span key={l.page}>{i ? ", " : ""}<Link className="ax-link" href={`/workspaces/${workspaceId}/alevel/learn?s=${mod.subject}&p=${encodeURIComponent(l.page)}`}>{l.label}</Link></span>)}.</p>
         <div style={{ marginTop: 24 }}>
           {mod.id === "tangent" && <LabTangent onResult={onResult} />}
           {mod.id === "shapes" && <LabShapes onResult={onResult} />}

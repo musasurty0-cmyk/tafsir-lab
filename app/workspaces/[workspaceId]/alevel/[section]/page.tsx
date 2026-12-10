@@ -18,12 +18,14 @@ import ALSettings from "@/components/workspace/alevel/ALSettings";
 import ALProgress from "@/components/workspace/alevel/ALProgress";
 import ALFlashcards from "@/components/workspace/alevel/ALFlashcards";
 import ALLab from "@/components/workspace/alevel/ALLab";
+import ALLearn from "@/components/workspace/alevel/ALLearn";
 
-const SECTIONS = ["curriculum", "flashcards", "lab", "progress", "settings"] as const;
+const SECTIONS = ["learn", "curriculum", "flashcards", "lab", "progress", "settings"] as const;
 type Section = (typeof SECTIONS)[number];
 
-export default async function ALevelSectionPage({ params }: { params: Promise<{ workspaceId: string; section: string }> }) {
+export default async function ALevelSectionPage({ params, searchParams }: { params: Promise<{ workspaceId: string; section: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { workspaceId, section } = await params;
+  const q = await searchParams;
   if (!(SECTIONS as readonly string[]).includes(section)) notFound();
   const { userId } = await getSession();
   const gate = await gatePage(WorkspacesService.getWorkspaceWithRole(workspaceId, userId));
@@ -31,7 +33,13 @@ export default async function ALevelSectionPage({ params }: { params: Promise<{ 
   const s = section as Section;
 
   let body: React.ReactNode;
-  if (s === "curriculum") body = <Suspense><ALCurriculum workspaceId={workspaceId} /></Suspense>;
+  if (s === "learn") {
+    const subj = typeof q.s === "string" && ["biology", "chemistry", "maths"].includes(q.s) ? q.s : "chemistry";
+    const tree = await ALevel.learnTree(workspaceId, userId, subj);
+    const key = typeof q.p === "string" ? q.p : tree.first;
+    const page = key ? await ALevel.notesPage(workspaceId, userId, key).catch(() => null) : null;
+    body = <ALLearn key={page?.key ?? subj} workspaceId={workspaceId} tree={JSON.parse(JSON.stringify(tree))} page={page ? JSON.parse(JSON.stringify(page)) : null} />;
+  } else if (s === "curriculum") body = <Suspense><ALCurriculum workspaceId={workspaceId} /></Suspense>;
   else if (s === "flashcards") body = <Suspense><ALFlashcards workspaceId={workspaceId} /></Suspense>;
   else if (s === "lab") body = <Suspense><ALLab workspaceId={workspaceId} /></Suspense>;
   else if (s === "progress") body = <ALProgress workspaceId={workspaceId} data={JSON.parse(JSON.stringify(await ALevel.progressView(workspaceId, userId)))} />;

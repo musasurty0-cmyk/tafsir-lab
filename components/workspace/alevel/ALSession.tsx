@@ -24,6 +24,9 @@ import { alHref } from "./href";
 import { REASON, STATE, key, minutesRange, taskSubject, taskTitle } from "./words";
 import ALReview from "./ALReview";
 import ALBoard from "./ALBoard";
+import NoteBlocks from "./notes/NoteBlocks";
+import Widget from "./notes/widgets";
+import type { Block } from "@/lib/alevel/notes/parse";
 import { categories } from "@/lib/alevel/mistakes";
 
 type Obj = { id: string; code: string; name: string; text: string; points: string[]; guidance: string | null; page: number | null; state: keyof typeof STATE; title: string | null };
@@ -34,7 +37,7 @@ type Source = { title: string; version: string; url: string | null } | null;
 type View = {
   id: string; minutes: number | null; spent: number; endedAt: string | null;
   log: { status: string; task: TaskView }[];
-  current: { task: TaskView; objectives: Obj[]; resource: Res | null; source: Source; names: Record<string, string>; lab: { id: string; title: string; blurb: string }[] } | null;
+  current: { task: TaskView; objectives: Obj[]; resource: Res | null; source: Source; names: Record<string, string>; lab: { id: string; title: string; blurb: string }[]; notes: Record<string, Block[] | null>; pages: Record<string, string | null> } | null;
 };
 type Summary = { done: number; skipped: number; studied: number; attempts: { title: string; marks: number | null; maxMarks: number | null; kind: string }[]; secure: string[]; minutes: number };
 
@@ -116,7 +119,7 @@ export default function ALSession({ workspaceId, sessionId }: { workspaceId: str
           : resource?.kind === "question"
           ? <Questions key={task.key} workspaceId={workspaceId} sessionId={sessionId} task={task} resource={resource} names={v.current.names} setAction={setAction} />
           : task.kind === "learn" || !resource
-          ? <Learn key={task.key} workspaceId={workspaceId} sessionId={sessionId} objectives={objectives} source={v.current.source} lab={v.current.lab} setAction={setAction} />
+          ? <Learn key={task.key} workspaceId={workspaceId} sessionId={sessionId} objectives={objectives} source={v.current.source} lab={v.current.lab} notes={v.current.notes} pages={v.current.pages} subject={task.subject} setAction={setAction} />
           : <Work key={task.key} workspaceId={workspaceId} sessionId={sessionId} task={task} resource={resource} objectives={objectives} names={v.current.names} setAction={setAction} />}
 
         {error && <p className="ax-error" role="alert">{error}</p>}
@@ -305,7 +308,9 @@ function checklist(o: Obj): string[] {
  * remember, and tick it off against the specification's points. That is
  * self-marked recall evidence; questions come next.
  */
-function Learn({ workspaceId, sessionId, objectives, source, lab, setAction }: { workspaceId: string; sessionId: string; objectives: Obj[]; source: Source; lab: { id: string; title: string; blurb: string }[]; setAction: (a: Action) => void }) {
+function Learn({ workspaceId, sessionId, objectives, source, lab, notes, pages, subject, setAction }: { workspaceId: string; sessionId: string; objectives: Obj[]; source: Source; lab: { id: string; title: string; blurb: string }[]; notes: Record<string, Block[] | null>; pages: Record<string, string | null>; subject: string; setAction: (a: Action) => void }) {
+  const [openLab, setOpenLab] = useState<string | null>(null);
+  const withNotes = objectives.filter((o) => notes[o.id]);
   const [step, setStep] = useState<"learn" | "recall" | "check">("learn");
   const [text, setText] = useState("");
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
@@ -338,18 +343,30 @@ function Learn({ workspaceId, sessionId, objectives, source, lab, setAction }: {
   }, [step, ticks, workspaceId, sessionId, objectives, setAction]);
 
   if (step === "learn") {
+    const pageHref = (id: string) => pages[id] ? `/workspaces/${workspaceId}/alevel/learn?s=${subject}&p=${encodeURIComponent(pages[id]!)}#${id.replace(/\W/g, "-")}` : null;
     return (
       <>
         <Objectives objectives={objectives} source={source} />
-        <section className="ax-block ax-card">
-          <p className="ax-card-t">Learn it, then test yourself</p>
-          <p className="ax-card-m">Use your lesson notes, the textbook or a video lesson, one objective at a time. When you&apos;re ready, these will be hidden and you&apos;ll write down everything you remember. No video is linked to these yet.</p>
-        </section>
+        {withNotes.length < objectives.length && (
+          <section className="ax-block ax-card">
+            <p className="ax-card-t">{withNotes.length ? "The rest: from your own notes" : "Learn it, then test yourself"}</p>
+            <p className="ax-card-m">{withNotes.length ? `There aren't notes here yet for ${objectives.length - withNotes.length === 1 ? "one of these points" : "some of these points"}. Use your class notes or the textbook for ${objectives.length - withNotes.length === 1 ? "it" : "them"}.` : "There aren't notes here for these points yet. Use your class notes or the textbook, one point at a time."} When you&apos;re ready, everything will be hidden and you&apos;ll write down what you remember.</p>
+          </section>
+        )}
+        {withNotes.map((o) => (
+          <section key={o.id} className="ax-block ax-learn-notes">
+            <p className="ax-block-t">{o.code}{o.title ? `: ${o.title}` : ""}{pageHref(o.id) && <> · <a className="ax-link" href={pageHref(o.id)!} target="_blank" rel="noopener noreferrer">Open on its page</a></>}</p>
+            <NoteBlocks blocks={notes[o.id]!} workspaceId={workspaceId} />
+          </section>
+        ))}
         {lab.map((m) => (
-          <a key={m.id} className="ax-block ax-card ax-lablink" href={`/workspaces/${workspaceId}/alevel/lab?m=${m.id}`} target="_blank" rel="noopener noreferrer">
-            <p className="ax-card-t">Explore it: {m.title}</p>
-            <p className="ax-card-m">{m.blurb} Opens in a new tab.</p>
-          </a>
+          <section key={m.id} className="ax-block ax-card ax-lablink">
+            <p className="ax-card-t">Try it in the laboratory: {m.title}</p>
+            <p className="ax-card-m">{m.blurb}</p>
+            {openLab === m.id
+              ? <div style={{ marginTop: 16 }}><Widget name={`lab-${m.id}`} props={{}} workspaceId={workspaceId} /></div>
+              : <div className="ax-row"><button type="button" className="ax-btn" onClick={() => setOpenLab(m.id)}>Open it here</button></div>}
+          </section>
         ))}
       </>
     );
