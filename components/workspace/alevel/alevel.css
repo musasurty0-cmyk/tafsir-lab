@@ -740,3 +740,12 @@ button.ax-base:hover { box-shadow: inset 0 0 0 1.5px var(--ax-text-3); }
 .ax-terms { display: flex; flex-wrap: wrap; gap: 6px; }
 .ax-term { height: 32px; padding: 0 12px; border-radius: 9px; background: var(--ax-bg); font-weight: 600; box-shadow: inset 0 0 0 1px var(--ax-surface-2); }
 .ax-term[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--c); color: var(--c-ink); }
+.ax-peak { stroke: var(--c); stroke-width: 6; stroke-linecap: round; }
+.ax-orbs { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: end; }
+.ax-orb-g { display: grid; justify-items: center; gap: 4px; }
+.ax-orb-g small { font-size: 12.5px; font-weight: 700; color: var(--c-ink); }
+.ax-orb-g[data-empty] { opacity: 0.4; }
+.ax-orb-boxes { display: flex; }
+.ax-orb-box { width: 30px; height: 34px; display: grid; place-items: center; font-size: 17px; font-weight: 700; letter-spacing: -3px; color: var(--c-ink); background: var(--ax-bg); box-shadow: inset 0 0 0 1.5px var(--ax-text-3); margin-left: -1.5px; }
+.ax-dot-e { fill: var(--c-ink); }
+.ax-cross-e { stroke: #c4553a; stroke-width: 2; stroke-linecap: round; }
