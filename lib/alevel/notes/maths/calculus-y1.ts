@@ -75,6 +75,26 @@ The derivative tells you how fast $y$ changes as $x$ changes. If $s$ is distance
 :::tip Read it off the curve
 Go along the curve left to right, saying "up, steep / up, gentle / flat / down…" and plot that as heights. Every max or min of $f$ becomes a root of $f'$.
 :::
+
+:::steps Worked example: sketch the gradient function of $y = x^3 - 3x$
+The curve rises, turns at a maximum at $x = -1$, falls, turns at a minimum at $x = 1$, then rises again.
++++
+**Mark the roots of $f'$**: the turning points are at $x = -1$ and $x = 1$, so the gradient function crosses the $x$-axis there.
++++
+**Signs between them**: going up for $x < -1$ (so $f' > 0$); down between $-1$ and $1$ ($f' < 0$); up again for $x > 1$ ($f' > 0$).
++++
+**Steepest point**: the curve is falling fastest at $x = 0$, so $f'$ is at its lowest there.
++++
+**Ends**: the curve gets steeper and steeper at both ends, so $f'$ heads up at both ends. Join it up: a ∪-shaped curve through $(-1, 0)$ and $(1, 0)$ with its minimum at $x = 0$. (Check: $f'(x) = 3x^2 - 3$.)
+:::
+
+:::widget gradient-sketch {}
+A curve, and three sketches. Which one is its gradient function?
+:::
+
+:::remember One degree down
+Differentiating a polynomial lowers its degree by one: a cubic's gradient function is a quadratic, a quadratic's is a straight line. Use it to check the shape of your sketch.
+:::
 `,
     "9MA0/diff-first-principles": String.raw`
 Take two points on the curve: $(x, f(x))$ and a point a tiny step $h$ further along, $(x + h, f(x+h))$. The gradient of the chord between them is
@@ -235,6 +255,70 @@ $\dfrac{dy}{dx} = 2x - 8 = 0$, so $x = 4$.
 
 :::exam Optimisation questions
 "Find the maximum volume" is a stationary point question: write the quantity in one variable, differentiate, set to zero, solve, **show it's a maximum** with the second derivative, and answer the question asked (the volume, not just $x$).
+:::
+
+### Sketching a curve with differentiation
+Put together everything you can find, in this order:
+1. **Where it crosses the axes**: $y$ when $x = 0$; $x$ when $y = 0$ (factorise).
+2. **Stationary points**: solve $\dfrac{dy}{dx} = 0$, find $y$, and decide max or min with $\dfrac{d^2y}{dx^2}$.
+3. **What happens at the ends**: for a polynomial, the leading term decides (e.g. $+x^3$ goes from bottom left to top right).
+4. **Sketch**: plot the points, label them with coordinates, and join with a smooth curve that has exactly those turning points.
+
+:::steps Worked example: sketch $y = x^3 - 3x^2$
++++
+**Axes**: $y = 0$ when $x^2(x - 3) = 0$: at $x = 0$ (a repeated root: the curve **touches** the axis) and $x = 3$. The $y$-intercept is 0.
++++
+**Stationary points**: $\dfrac{dy}{dx} = 3x^2 - 6x = 3x(x - 2) = 0$, so $x = 0$ or $x = 2$; that gives $(0, 0)$ and $(2, -4)$.
++++
+**Nature**: $\dfrac{d^2y}{dx^2} = 6x - 6$: at $x = 0$ it's $-6$ (a **maximum**), at $x = 2$ it's $6$ (a **minimum**).
++++
+**Ends**: a positive cubic: down on the left, up on the right. Sketch through $(0, 0)$ (max, touching the axis), down to $(2, -4)$ (min), up through $(3, 0)$.
+:::
+
+:::widget plot {"fn": "x^3 - 3*x^2", "x": [-1.5, 4], "y": [-6, 4], "stationary": true, "tangent": true, "at": 1}
+Check the sketch: the stationary points are found and labelled for you.
+:::
+
+### Modelling with differentiation
+In a modelling question, the derivative is a **rate of change** in a real context, and stationary points are the **largest or smallest** possible values: the most volume, the least material, the lowest cost.
+
+### The method
+1. Write the quantity you want to maximise or minimise (volume, area, cost) as a formula.
+2. If it has two variables, use the other information (a fixed amount of fencing, a fixed volume) to **eliminate one**.
+3. **Differentiate** and set the derivative equal to zero.
+4. **Solve**, keeping only values that make sense (lengths must be positive, and fit inside the card).
+5. **Show it's a maximum (or minimum)**: second derivative.
+6. **Answer the question**: give the volume (or cost), with units.
+
+:::steps Worked example: the open box
+Squares of side $x$ cm are cut from the corners of a 30 cm square of card, and the sides folded up to make an open box. Find the greatest volume.
++++
+**Formula**: the base is $(30 - 2x)$ by $(30 - 2x)$ and the height is $x$, so $V = x(30 - 2x)^2 = 4x^3 - 120x^2 + 900x$.
++++
+**Sensible values**: $0 < x < 15$ (you can't cut more than half the side away).
++++
+**Differentiate**: $\dfrac{dV}{dx} = 12x^2 - 240x + 900 = 0$, so $x^2 - 20x + 75 = 0$, $(x - 5)(x - 15) = 0$, and $x = 5$ (15 gives no box).
++++
+**Maximum?** $\dfrac{d^2V}{dx^2} = 24x - 240 = -120$ at $x = 5$: negative, so a **maximum**.
++++
+**Answer**: $V = 5 \times 20^2 = 2000$ cm³.
+:::
+
+:::widget optimise {}
+Change the size of the cut-out squares and watch the volume. Where is the gradient of the volume graph zero?
+:::
+
+:::check {"kind":"number","value":1250,"sf":3}
+A farmer has 100 m of fencing to make a rectangular pen against a long wall (so only three sides need fencing). Find the largest area, in m².
+---
+Let the sides perpendicular to the wall be $x$: the other side is $100 - 2x$. $A = x(100 - 2x) = 100x - 2x^2$. $\dfrac{dA}{dx} = 100 - 4x = 0$, so $x = 25$; $\dfrac{d^2A}{dx^2} = -4 < 0$, a maximum. $A = 25 \times 50 = 1250$ m².
+:::
+
+### Rates of change in context
+The derivative's **units** are "units of $y$ per unit of $x$". If $V$ (cm³) depends on $t$ (seconds), $\dfrac{dV}{dt}$ is in cm³ s⁻¹: how fast the volume is changing **at that moment**. A negative value means it's decreasing.
+
+:::mistake Answering the wrong question
+Finding $x = 5$ is the method, not the answer. Read the question again and give what it asks for, with units, and check it's possible (a length can't be negative or longer than the card).
 :::
 `,
     "9MA0/int-powers": String.raw`

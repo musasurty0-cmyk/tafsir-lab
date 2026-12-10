@@ -613,7 +613,7 @@
 @keyframes ax-step-in { from { opacity: 0; transform: translateY(6px); } }
 
 /* Widgets */
-.ax-svg { display: block; width: 100%; height: auto; color: var(--ax-text); overflow: visible; }
+.ax-svg { display: block; width: 100%; height: auto; color: var(--ax-text); overflow: hidden; }
 .ax-svg-axis { stroke: var(--ax-text-3); stroke-width: 1.5; }
 .ax-svg-label { fill: var(--ax-text-3); font-size: 12px; }
 .ax-svg-text { fill: var(--ax-text-2); font-size: 13px; font-weight: 600; }
@@ -860,3 +860,15 @@ button.ax-base:hover { box-shadow: inset 0 0 0 1.5px var(--ax-text-3); }
 .ax-lab .ax-hw > i { display: block; width: 14px; height: 14px; border-radius: 50%; }
 .ax-hw-key { display: flex; gap: 14px; justify-content: center; font-size: 12.5px; color: var(--ax-text-2); }
 .ax-hw-key i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.ax-gs-top { padding: 8px; border-radius: 12px; background: var(--ax-bg); }
+.ax-gs-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ax-gs-opt { padding: 8px; border-radius: 12px; background: var(--ax-bg); box-shadow: inset 0 0 0 1px var(--ax-surface-2); }
+.ax-gs-opt:hover:not(:disabled) { box-shadow: inset 0 0 0 2px var(--ax-text-3); }
+.ax-gs-opt[data-state="right"] { box-shadow: inset 0 0 0 2px var(--biology); }
+.ax-gs-opt[data-state="wrong"] { box-shadow: inset 0 0 0 2px var(--ax-bad); }
+.ax-net { fill: color-mix(in srgb, #b5793b 14%, var(--ax-bg)); stroke: var(--ax-text-3); }
+.ax-net-cut { fill: var(--ax-bg); stroke: #c4553a; stroke-dasharray: 4 3; }
+.ax-net-base { fill: color-mix(in srgb, var(--c) 16%, transparent); stroke: var(--c); stroke-dasharray: 3 3; }
+/* Diagrams stay inside their own card: nothing a widget draws may spill onto the notes. */
+.ax-widget { overflow: hidden; contain: paint; }
+.ax-notes-math { max-width: 100%; }

@@ -8,7 +8,7 @@
  * with the definite integral.
  */
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { compile, derivative, parse, rationalize, simplify, type MathNode } from "mathjs";
 
 type Props = {
@@ -26,6 +26,8 @@ const fmt = (v: number, dp = 2) => { const s = Math.abs(v) < 1e-9 ? "0" : Number
 
 export default function Plot({ props }: { props: Record<string, unknown> }) {
   const p = props as Props;
+  /* A clip id that's a valid URL fragment (the formula itself has *, ^, spaces). */
+  const clip = `pc-${useId().replace(/[^\w-]/g, "")}`;
   const [x0, x1] = p.x ?? [-4, 4];
   /* Equal scales: fit the y-range to the drawing's shape, centred on the one asked for. */
   const [y0, y1] = (() => { const [a0, a1] = p.y ?? [-5, 5]; if (!p.equal) return [a0, a1]; const h = ((x1 - x0) * (340 - 45)) / (560 - 60), m = (a0 + a1) / 2; return [m - h / 2, m + h / 2]; })();
@@ -90,14 +92,14 @@ export default function Plot({ props }: { props: Record<string, unknown> }) {
   return (
     <div className="ax-lab">
       <svg viewBox={`0 0 ${W} ${H}`} className="ax-svg" role="img" aria-label={`Graph of y = ${p.fn}`}>
-        <defs><clipPath id={`pc-${p.fn}`}><rect x={pad} y={pad / 2} width={W - 2 * pad} height={H - pad * 1.5} /></clipPath></defs>
+        <defs><clipPath id={clip}><rect x={pad} y={pad / 2} width={W - 2 * pad} height={H - pad * 1.5} /></clipPath></defs>
         {ticks(x0, x1).map((v) => <line key={`gx${v}`} x1={X(v)} y1={pad / 2} x2={X(v)} y2={H - pad} className="ax-grid" />)}
         {ticks(y0, y1).map((v) => <line key={`gy${v}`} x1={pad} y1={Y(v)} x2={W - pad} y2={Y(v)} className="ax-grid" />)}
         <line x1={pad} y1={Y(0)} x2={W - pad} y2={Y(0)} className="ax-svg-axis" />
         <line x1={X(0)} y1={pad / 2} x2={X(0)} y2={H - pad} className="ax-svg-axis" />
         {ticks(x0, x1).map((v) => <text key={`tx${v}`} x={X(v)} y={Math.min(H - 10, Y(0) + 15)} className="ax-svg-label" textAnchor="middle">{fmt(v, 1)}</text>)}
         {ticks(y0, y1).map((v) => <text key={`ty${v}`} x={X(0) - 6} y={Y(v) + 4} className="ax-svg-label" textAnchor="end">{fmt(v, 1)}</text>)}
-        <g clipPath={`url(#pc-${p.fn})`}>
+        <g clipPath={`url(#${clip})`}>
           {p.area && <path d={shade} className="ax-svg-shade" />}
           {base && <path d={path(base)} className="ax-svg-curve ax-svg-curve--ghost" />}
           {extra.map((g, k) => <path key={k} d={path(g)} className={p.fn?.includes("sqrt") ? "ax-svg-curve" : "ax-svg-curve ax-svg-curve--alt"} />)}

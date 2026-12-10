@@ -38,11 +38,11 @@ export default function SAVolume({ props }: { props: Record<string, unknown> }) 
           <path d={`M${k} 0 L${k * 1.5} ${-k * 0.35} L${k * 1.5} ${-k * 1.35} L${k} ${-k} Z`} className="ax-cube ax-cube--s" />
           <circle cx={k * 0.75} cy={-k * 0.67} r={4} fill="var(--ax-bad)" />
         </g>
-        <text x="420" y="80" className="ax-svg-text">Side: {s} cm</text>
-        <text x="420" y="110" className="ax-svg-text">Surface area: {SA} cm²</text>
-        <text x="420" y="140" className="ax-svg-text">Volume: {V} cm³</text>
-        <text x="420" y="176" className="ax-svg-text ax-svg-text--c ax-svg-text--big">SA : V = {(SA / V).toFixed(2)} : 1</text>
-        <text x="420" y="206" className="ax-svg-label">Middle (red) is {s / 2} cm from the surface</text>
+        <text x="360" y="70" className="ax-svg-text">Side: {s} cm</text>
+        <text x="360" y="100" className="ax-svg-text">Surface area: {SA} cm²</text>
+        <text x="360" y="130" className="ax-svg-text">Volume: {V} cm³</text>
+        <text x="360" y="166" className="ax-svg-text ax-svg-text--c ax-svg-text--big">SA : V = {(SA / V).toFixed(2)} : 1</text>
+        <text x="360" y="196" className="ax-svg-label">Middle (red dot): {s / 2} cm in</text>
       </svg>
       <label className="ax-field">Side of the cube: {s} cm<input type="range" min={1} max={6} step={1} value={s} onChange={(e) => setS(Number(e.target.value))} /></label>
       <p className="ax-note" style={{ margin: 0 }}>{s === 1 ? "A small organism: lots of surface for its volume, and nowhere far from the outside." : `${s} times wider, but only 1/${s} as much surface for each cm³ of body, and ${s} times as far to the middle. Diffusion alone can't keep up.`}</p>
