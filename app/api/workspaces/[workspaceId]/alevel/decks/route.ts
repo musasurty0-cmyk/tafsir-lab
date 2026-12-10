@@ -10,7 +10,6 @@ export async function GET(_req: Request, { params }: Ctx) {
   try {
     const { workspaceId } = await params;
     const { userId } = await getSession();
-    const [decks, due] = await Promise.all([Cards.decks(workspaceId, userId), Cards.dueCount(workspaceId, userId)]);
-    return NextResponse.json({ decks, due });
+    return NextResponse.json(await Cards.overview(workspaceId, userId));
   } catch (err) { return apiError(err); }
 }

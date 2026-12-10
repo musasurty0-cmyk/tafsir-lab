@@ -44,9 +44,12 @@ export interface Prefs {
   subject: SubjectId | null;
   /** How many units past the class's to allow. */
   ahead: number;
+  /** Units whose new flashcards you've switched on, or off, by hand. */
+  cardsOpen: string[];
+  cardsClosed: string[];
 }
 
-export const DEFAULT_PREFS: Prefs = { minutes: 90, energy: "normal", mode: "recommended", subject: null, ahead: 1 };
+export const DEFAULT_PREFS: Prefs = { minutes: 90, energy: "normal", mode: "recommended", subject: null, ahead: 1, cardsOpen: [], cardsClosed: [] };
 
 export interface Task {
   /** Stable while the situation is the same: what was done is matched against it. */

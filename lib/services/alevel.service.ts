@@ -17,6 +17,7 @@ import { candidates, plan, BASE, DEFAULT_PREFS, type Energy, type Mode, type Pre
 import { NEW_PER_DAY } from "@/lib/alevel/cards";
 import { LAB, labFor } from "@/lib/alevel/lab";
 import { pageKeyOf, specOf } from "@/lib/alevel/spec";
+import { byPlacement, openReason, placeDeck } from "@/lib/alevel/deck-place";
 import { hasNotes, introFor, notesFor } from "@/lib/alevel/notes";
 import { QUAL, estimate, fullSets, gradePapers, seriesLabel, type Boundaries, type OfficialAttempt } from "@/lib/alevel/grades";
 import { resources as listResources, byObjective, bundleId, bundleParts, questionKeys, type Resource } from "@/lib/alevel/resources";
@@ -67,6 +68,8 @@ const MODES: Mode[] = ["recommended", "catch_up", "get_ahead", "exam", "review",
 const ENERGY: Energy[] = ["low", "normal", "high"];
 const SUBJECTS: SubjectId[] = ["biology", "chemistry", "maths"];
 
+const unitList = (v: unknown) => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && /^(H432|9BN0|9MA0)\/[\w.-]{1,30}$/.test(x)))].slice(0, 400) : [];
+
 export function asPrefs(raw: unknown): Prefs {
   const p = (raw ?? {}) as Partial<Prefs>;
   return {
@@ -75,6 +78,7 @@ export function asPrefs(raw: unknown): Prefs {
     mode: MODES.includes(p.mode as Mode) ? p.mode as Mode : "recommended",
     subject: SUBJECTS.includes(p.subject as SubjectId) ? p.subject as SubjectId : null,
     ahead: typeof p.ahead === "number" && p.ahead >= 1 && p.ahead <= 4 ? Math.round(p.ahead) : 1,
+    cardsOpen: unitList(p.cardsOpen), cardsClosed: unitList(p.cardsClosed),
   };
 }
 
@@ -95,14 +99,23 @@ async function evidenceOf(workspaceId: string, userId: string): Promise<Evidence
 /* ── Flashcards in the plan ── */
 
 /** Reviews due now, and today's share of new cards (lib/alevel/cards.ts NEW_PER_DAY). */
-async function cardsDue(workspaceId: string, userId: string, now = new Date()) {
+async function cardsDue(workspaceId: string, userId: string, now: Date, openDecks: string[]) {
   const day = new Date(now); day.setHours(0, 0, 0, 0);
-  const [due, introduced, fresh] = await Promise.all([
+  const [due, introduced, fresh, waiting] = await Promise.all([
     db.alCard.count({ where: { workspaceId, userId, suspended: false, state: { not: 0 }, due: { lte: now } } }),
     db.alCardReview.count({ where: { userId, state: 0, at: { gte: day }, source: "app" } }),
-    db.alCard.count({ where: { workspaceId, userId, suspended: false, state: 0 } }),
+    db.alCard.count({ where: { workspaceId, userId, suspended: false, state: 0, deckId: { in: openDecks } } }),
+    db.alCard.count({ where: { workspaceId, userId, suspended: false, state: 0, deckId: { notIn: openDecks } } }),
   ]);
-  return { due, fresh: Math.min(fresh, Math.max(0, NEW_PER_DAY - introduced)) };
+  return { due, fresh: Math.min(fresh, Math.max(0, NEW_PER_DAY - introduced)), waiting };
+}
+
+/** Every deck: where it sits in the specification, and whether its new cards are in play yet. */
+async function deckPlan(workspaceId: string, userId: string, ix: Index, school: School, prefs: Prefs, mastery: Map<string, Mastery>) {
+  const decks = await db.alDeck.findMany({ where: { workspaceId, userId }, select: { id: true, name: true, source: true, createdAt: true } });
+  return decks
+    .map((d) => { const p = placeDeck(ix, d.name); return { ...d, place: p, open: openReason(ix, school, mastery, prefs, p.unit) }; })
+    .sort((a, b) => byPlacement(a.place, b.place) || a.createdAt.getTime() - b.createdAt.getTime());
 }
 
 /** Due flashcards as a task: first in a session, about eight seconds a review, longer for new cards. */
@@ -121,18 +134,20 @@ function cardsTask(cards: { due: number; fresh: number }, now: Date): Task | nul
 /** Everything the scheduler needs, read once. */
 export async function context(workspaceId: string, userId: string, now = new Date()) {
   await gate(workspaceId, userId);
-  const [ix, cat, st, ev, attempts, sessions, cards] = await Promise.all([
+  const [ix, cat, st, ev, attempts, sessions] = await Promise.all([
     curriculum(), catalog(), state(workspaceId, userId), evidenceOf(workspaceId, userId),
     db.alAttempt.findMany({ where: { workspaceId, userId }, select: { ref: true, at: true }, orderBy: { at: "asc" } }),
     db.alSession.findMany({ where: { workspaceId, userId, startedAt: { gte: new Date(now.getTime() - 2 * 86_400_000) } }, orderBy: { startedAt: "desc" }, take: 10 }),
-    cardsDue(workspaceId, userId, now),
   ]);
+  const mastery = masteryMap(ev, now);
+  const decks = await deckPlan(workspaceId, userId, ix, st.school, st.prefs, mastery);
+  const cards = await cardsDue(workspaceId, userId, now, decks.filter((d) => d.open).map((d) => d.id));
   const res = listResources(ix, cat);
   const used = new Map<string, Date>();
   for (const a of attempts) used.set(a.ref, a.at);
   const recent: { unit: string; at: Date }[] = [];
   for (const s of sessions) for (const t of asLog(s.tasks)) if (t.doneAt) recent.push({ unit: t.task.unit, at: new Date(t.doneAt) });
-  return { ix, catalog: cat, ...st, evidence: ev, mastery: masteryMap(ev, now), resources: res, byObj: byObjective(res), used, recent, sessions, now, cards };
+  return { ix, catalog: cat, ...st, evidence: ev, mastery, resources: res, byObj: byObjective(res), used, recent, sessions, now, cards, decks };
 }
 type Ctx = Awaited<ReturnType<typeof context>>;
 

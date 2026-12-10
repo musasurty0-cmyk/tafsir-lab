@@ -758,3 +758,59 @@ button.ax-base:hover { box-shadow: inset 0 0 0 1.5px var(--ax-text-3); }
 .ax-tt-glass i { display: block; transition: background 300ms ease; }
 .ax-tt-glass i:last-of-type { border-radius: 0 0 19px 19px; }
 .ax-tt-glass b { position: absolute; left: 3px; right: 3px; bottom: 3px; height: 26px; border-radius: 0 0 19px 19px; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12); }
+
+/* ── Flashcards: decks by specification topic ── */
+.ax-fc-today { margin-top: 24px; display: flex; align-items: center; gap: 20px; justify-content: space-between; padding: 22px 24px; border-radius: 20px; background: var(--ax-surface); }
+.ax-fc-big { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; }
+.ax-fc-big b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.ax-fc-sub { margin-top: 4px; font-size: 14px; color: var(--ax-text-2); max-width: 56ch; }
+.ax-fc-tabs { margin: 30px 0 6px; }
+.ax-tab-n { font-size: 12px; font-weight: 600; color: var(--ax-text-3); font-variant-numeric: tabular-nums; }
+.ax-fc-list { display: grid; gap: 10px; }
+.ax-fc-mod { margin: 18px 4px 2px; font-size: 13px; font-weight: 700; color: var(--ax-text-3); }
+.ax-fc-topic { border-radius: 18px; background: var(--ax-surface); padding: 6px; }
+.ax-fc-topic-h { display: flex; align-items: center; gap: 12px; padding: 10px 10px 8px 12px; }
+.ax-fc-code { flex: none; min-width: 46px; height: 32px; padding: 0 8px; border-radius: 10px; display: grid; place-items: center; background: var(--c-soft); color: var(--c-ink); font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ax-fc-topic-t { flex: 1; min-width: 0; }
+.ax-fc-topic-t p { font-size: 15.5px; font-weight: 650; letter-spacing: -0.01em; }
+.ax-fc-topic-t small { display: block; margin-top: 1px; font-size: 12.5px; color: var(--ax-text-3); }
+.ax-fc-learnt { height: 34px; padding: 0 14px; font-size: 13.5px; }
+.ax-fc-topic[data-locked] .ax-fc-code { background: var(--ax-surface-2); color: var(--ax-text-3); }
+.ax-fc-topic[data-locked] .ax-fc-name { color: var(--ax-text-2); }
+.ax-fc-decks { display: grid; gap: 2px; }
+.ax-fc-decks > li { border-radius: 12px; background: var(--ax-bg); }
+.ax-fc-deck { display: grid; grid-template-columns: 14px auto minmax(0, 1fr) 120px 74px 40px; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 12px; text-align: left; font-size: 14.5px; }
+.ax-fc-deck:hover { background: var(--ax-hover); }
+.ax-fc-deck svg:first-child { color: var(--ax-text-3); transition: transform 160ms ease; }
+.ax-fc-deck[aria-expanded="true"] svg:first-child { transform: rotate(90deg); }
+.ax-fc-point { min-width: 30px; height: 22px; padding: 0 6px; border-radius: 7px; display: grid; place-items: center; background: var(--ax-surface); color: var(--c-ink); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ax-fc-deck:not(:has(.ax-fc-point)) { grid-template-columns: 14px minmax(0, 1fr) 120px 74px 40px; }
+.ax-fc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ax-fc-bar { display: flex; height: 6px; border-radius: 99px; background: var(--ax-surface-2); overflow: hidden; }
+.ax-fc-bar i { display: block; height: 100%; }
+.ax-fc-bar i[data-k="mature"] { background: var(--c); }
+.ax-fc-bar i[data-k="young"] { background: color-mix(in srgb, var(--c) 50%, var(--ax-bg)); }
+.ax-fc-bar i[data-k="learning"] { background: #e0a03a; }
+.ax-fc-n { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 12.5px; color: var(--ax-text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ax-fc-n b { color: var(--c-ink); font-weight: 700; }
+.ax-fc-total { text-align: right; font-size: 12.5px; color: var(--ax-text-3); font-variant-numeric: tabular-nums; }
+.ax-fc-decks .ax-unit-b { padding: 4px 12px 14px 36px; }
+@media (max-width: 640px) {
+  .ax-fc-today { flex-direction: column; align-items: flex-start; }
+  .ax-fc-deck, .ax-fc-deck:not(:has(.ax-fc-point)) { grid-template-columns: 14px auto minmax(0, 1fr) 60px; }
+  .ax-fc-bar, .ax-fc-total { display: none; }
+  .ax-fc-topic-h { flex-wrap: wrap; }
+}
+/* Card rows inside a deck */
+.ax-cards { display: grid; gap: 6px; }
+.ax-cardrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: start; padding: 12px 14px; border-radius: 12px; background: var(--ax-surface); }
+.ax-cardrow[data-off] { opacity: 0.55; }
+.ax-cardrow-qa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.ax-cardrow-f { font-size: 14px; font-weight: 600; }
+.ax-cardrow-b { font-size: 14px; color: var(--ax-text-2); }
+.ax-cardrow-s { font-size: 12px; font-weight: 600; color: var(--ax-text-3); white-space: nowrap; }
+.ax-cardrow-s[data-s="review"] { color: var(--c-ink); }
+.ax-cardrow-s[data-s="learning"] { color: #b5791f; }
+.ax-cardrow-acts { grid-column: 1 / -1; display: flex; gap: 2px; margin: -4px 0 -6px -10px; }
+.ax-cardrow-acts .ax-quiet { height: 28px; font-size: 13px; }
+@media (max-width: 640px) { .ax-cardrow-qa { grid-template-columns: 1fr; gap: 4px; } }

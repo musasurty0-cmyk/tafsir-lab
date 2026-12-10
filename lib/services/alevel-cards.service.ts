@@ -6,8 +6,9 @@
 
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { ALevelError, gate, curriculum } from "./alevel.service";
-import { cardText, fromAnki, fromPlain, intervals, newState, review, sanitizeCard, NEW_PER_DAY, type CardState, type Grade4 } from "@/lib/alevel/cards";
+import { ALevelError, gate, curriculum, context, savePrefs, state } from "./alevel.service";
+import { unitStatus } from "@/lib/alevel/school";
+import { cardText, fromAnki, fromPlain, intervals, newState, review, sanitizeCard, type CardState, type Grade4 } from "@/lib/alevel/cards";
 import { objectiveName } from "@/lib/alevel/curriculum";
 
 const FLAGS = ["incorrect", "confusing", "duplicate", "edit", "outside"] as const;
@@ -22,7 +23,6 @@ const text = (v: unknown, what: string, max: number) => {
   if (v.length > max) throw new ALevelError(`${what} is too long.`, "INVALID");
   return v.trim();
 };
-const startOfDay = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 
 async function deckFor(workspaceId: string, userId: string, name: string, source = "own", subject: string | null = null) {
   return db.alDeck.upsert({
@@ -37,59 +37,88 @@ const stateOf = (c: { due: Date; stability: number; difficulty: number; schedule
   reps: c.reps, lapses: c.lapses, state: c.state, lastReview: c.lastReview,
 });
 
-/** Decks with what is in them and what is due. */
+/**
+ * Decks in specification order, each with where it sits in the spec, its
+ * counts, and whether its new cards are in play yet (and why).
+ */
 export async function decks(workspaceId: string, userId: string) {
-  await gate(workspaceId, userId);
-  const now = new Date();
-  const [list, counts] = await Promise.all([
-    db.alDeck.findMany({ where: { workspaceId, userId }, orderBy: { createdAt: "asc" } }),
-    db.$queryRaw<{ deckId: string; total: bigint; due: bigint; fresh: bigint; suspended: bigint; flagged: bigint }[]>`
+  return (await overview(workspaceId, userId)).decks;
+}
+
+/** Decks and the day's counts, from one read of the context. */
+export async function overview(workspaceId: string, userId: string) {
+  const c = await context(workspaceId, userId);
+  const counts = await db.$queryRaw<{ deckId: string; total: bigint; due: bigint; fresh: bigint; learning: bigint; young: bigint; mature: bigint; suspended: bigint; flagged: bigint }[]>`
       SELECT "deckId",
              count(*) AS total,
-             count(*) FILTER (WHERE NOT "suspended" AND "state" <> 0 AND "due" <= ${now}) AS due,
+             count(*) FILTER (WHERE NOT "suspended" AND "state" <> 0 AND "due" <= ${c.now}) AS due,
              count(*) FILTER (WHERE NOT "suspended" AND "state" = 0) AS fresh,
+             count(*) FILTER (WHERE NOT "suspended" AND "state" IN (1, 3)) AS learning,
+             count(*) FILTER (WHERE NOT "suspended" AND "state" = 2 AND "scheduledDays" < 21) AS young,
+             count(*) FILTER (WHERE NOT "suspended" AND "state" = 2 AND "scheduledDays" >= 21) AS mature,
              count(*) FILTER (WHERE "suspended") AS suspended,
              count(*) FILTER (WHERE "flag" IS NOT NULL) AS flagged
         FROM "AlCard" WHERE "workspaceId" = ${workspaceId}::uuid AND "userId" = ${userId}::uuid
-       GROUP BY "deckId"`,
-  ]);
-  const by = new Map(counts.map((c) => [c.deckId, c]));
-  return list.map((d) => {
-    const c = by.get(d.id);
-    return { id: d.id, name: d.name, source: d.source, subject: d.subject, total: Number(c?.total ?? 0), due: Number(c?.due ?? 0), fresh: Number(c?.fresh ?? 0), suspended: Number(c?.suspended ?? 0), flagged: Number(c?.flagged ?? 0) };
-  });
-}
-
-/** How many reviews are due now, and how many new cards today would introduce. */
-export async function dueCount(workspaceId: string, userId: string) {
-  const now = new Date();
-  const [due, introduced, fresh] = await Promise.all([
-    db.alCard.count({ where: { workspaceId, userId, suspended: false, state: { not: 0 }, due: { lte: now } } }),
-    db.alCardReview.count({ where: { userId, state: 0, at: { gte: startOfDay(now) }, source: "app" } }),
-    db.alCard.count({ where: { workspaceId, userId, suspended: false, state: 0 } }),
-  ]);
-  return { due, fresh: Math.min(fresh, Math.max(0, NEW_PER_DAY - introduced)) };
-}
-
-/** The review queue: learning and due cards first, then today's share of new ones. */
-export async function queue(workspaceId: string, userId: string, deckId: string | null = null, limit = 60) {
-  await gate(workspaceId, userId);
-  const now = new Date();
-  const where = { workspaceId, userId, suspended: false, ...(deckId ? { deckId } : {}) };
-  const { fresh } = await dueCount(workspaceId, userId);
-  const [due, news] = await Promise.all([
-    db.alCard.findMany({ where: { ...where, state: { not: 0 }, due: { lte: now } }, orderBy: [{ state: "asc" }, { due: "asc" }], take: limit }),
-    fresh > 0 ? db.alCard.findMany({ where: { ...where, state: 0 }, orderBy: { createdAt: "asc" }, take: Math.min(fresh, limit) }) : Promise.resolve([]),
-  ]);
-  const ix = await curriculum();
-  return [...due, ...news].slice(0, limit).map((c) => {
-    const o = c.objectiveId ? ix.objective.get(c.objectiveId) : null;
+       GROUP BY "deckId"`;
+  const by = new Map(counts.map((x) => [x.deckId, x]));
+  const n = (v: bigint | undefined) => Number(v ?? 0);
+  return { due: c.cards, decks: c.decks.map((d) => {
+    const k = by.get(d.id), u = d.place.unit ? c.ix.unit.get(d.place.unit) : null, o = d.place.objective ? c.ix.objective.get(d.place.objective) : null;
+    const pr = d.place.practical ? c.ix.subject.get(d.place.subject!)?.practicals.find((x) => x.id === d.place.practical) : null;
     return {
-      id: c.id, deckId: c.deckId, front: c.front, back: c.back, tags: c.tags, flag: c.flag, state: c.state,
+      id: d.id, name: d.name, label: d.place.label, source: d.source, subject: d.place.subject,
+      unit: u ? { id: u.id, code: u.code, title: u.title, module: u.module ?? null, section: u.section ?? null, school: unitStatus(c.ix, c.school, u.id) } : null,
+      point: o ? o.code : pr ? pr.id.split("/")[1] : null,
+      open: d.open,
+      manual: d.place.unit && c.prefs.cardsOpen.includes(d.place.unit) ? "open" : d.place.unit && c.prefs.cardsClosed.includes(d.place.unit) ? "closed" : null,
+      total: n(k?.total), due: n(k?.due), fresh: n(k?.fresh), learning: n(k?.learning), young: n(k?.young), mature: n(k?.mature), suspended: n(k?.suspended), flagged: n(k?.flagged),
+    };
+  }) };
+}
+
+/** Reviews due now, today's share of new cards (from topics you've learnt), and how many wait for topics you haven't. */
+export async function dueCount(workspaceId: string, userId: string) {
+  return (await context(workspaceId, userId)).cards;
+}
+
+/** The review queue: learning and due cards first, then today's new ones, in specification order, from topics you've learnt. */
+export async function queue(workspaceId: string, userId: string, deckId: string | null = null, limit = 60) {
+  const c = await context(workspaceId, userId);
+  const now = c.now;
+  const where = { workspaceId, userId, suspended: false, ...(deckId ? { deckId } : {}) };
+  const open = c.decks.filter((d) => d.open && (!deckId || d.id === deckId));
+  const due = await db.alCard.findMany({ where: { ...where, state: { not: 0 }, due: { lte: now } }, orderBy: [{ state: "asc" }, { due: "asc" }], take: limit });
+  const news: typeof due = [];
+  for (const d of open) {
+    const want = Math.min(c.cards.fresh, limit) - news.length;
+    if (want <= 0) break;
+    news.push(...await db.alCard.findMany({ where: { ...where, deckId: d.id, state: 0 }, orderBy: { createdAt: "asc" }, take: want }));
+  }
+  const ix = c.ix;
+  const place = new Map(c.decks.map((d) => [d.id, d.place]));
+  return [...due, ...news].slice(0, limit).map((card) => {
+    const o = card.objectiveId ? ix.objective.get(card.objectiveId) : place.get(card.deckId)?.objective ? ix.objective.get(place.get(card.deckId)!.objective!) : null;
+    return {
+      id: card.id, deckId: card.deckId, front: card.front, back: card.back, tags: card.tags, flag: card.flag, state: card.state,
       objective: o ? { id: o.id, code: o.code, name: objectiveName(o, 60) } : null,
-      intervals: intervals(stateOf(c), now),
+      intervals: intervals(stateOf(card), now),
     };
   });
+}
+
+/** Switch a unit's new cards on or off by hand, or back to automatic (null). */
+export async function setUnitCards(workspaceId: string, userId: string, body: unknown) {
+  await gate(workspaceId, userId);
+  const b = (body ?? {}) as { unit?: unknown; open?: unknown };
+  const ix = await curriculum();
+  if (typeof b.unit !== "string" || !ix.unit.has(b.unit)) throw new ALevelError("No such topic.", "INVALID");
+  const unit = b.unit;
+  const { prefs } = await state(workspaceId, userId);
+  const cardsOpen = prefs.cardsOpen.filter((u) => u !== unit), cardsClosed = prefs.cardsClosed.filter((u) => u !== unit);
+  if (b.open === true) cardsOpen.push(unit);
+  else if (b.open === false) cardsClosed.push(unit);
+  await savePrefs(workspaceId, userId, { cardsOpen, cardsClosed });
+  return { ok: true };
 }
 
 export async function reviewCard(workspaceId: string, userId: string, cardId: string, body: unknown) {
@@ -117,7 +146,7 @@ export async function createCard(workspaceId: string, userId: string, body: unkn
   const back = fromPlain(text(b.back, "The back", 8000));
   const objectiveId = typeof b.objectiveId === "string" && ix.objective.has(b.objectiveId) ? b.objectiveId : null;
   const subject = objectiveId ? ix.subjectOf.get(objectiveId) ?? null : null;
-  const deckName = typeof b.deck === "string" && b.deck.trim() ? b.deck.trim().slice(0, 80) : subject ? `${ix.subject.get(subject)!.name}` : "My cards";
+  const deckName = typeof b.deck === "string" && b.deck.trim() ? b.deck.trim().slice(0, 200) : subject ? `${ix.subject.get(subject)!.name}` : "My cards";
   const deck = await deckFor(workspaceId, userId, deckName, "own", subject);
   /* The same question twice in a deck is a duplicate, whatever its formatting. */
   const same = await db.alCard.findMany({ where: { deckId: deck.id }, select: { front: true } });
