@@ -79,6 +79,7 @@ export async function proxy(req: NextRequest) {
   const AUTH_PATHS = [
     "/home", "/workspaces", "/workspace",
     "/analytics", "/leaderboard", "/friends", "/settings", "/contact", "/explore", "/assistant",
+    "/arabic",
     // Sign in before the portal's password, so the organisers know who is in the circle.
     "/youth-majlis",
   ];
@@ -132,6 +133,7 @@ export const config = {
     "/home/:path*", "/workspaces/:path*", "/workspace/:path*",
     "/analytics/:path*", "/leaderboard/:path*", "/friends/:path*",
     "/settings/:path*", "/contact/:path*", "/explore/:path*", "/assistant/:path*",
+    "/arabic/:path*",
     "/youth-majlis/:path*",
   ],
 };

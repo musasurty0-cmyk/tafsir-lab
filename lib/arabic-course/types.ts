@@ -48,7 +48,7 @@ export type FormKind =
   | "sing" | "pl" | "pl2" | "dual" | "fem" | "fem_pl" | "masc_pl"
   | "past" | "present" | "imperative" | "masdar" | "variant";
 
-export interface Form { ar: string; kind: FormKind; tr?: string }
+export interface Form { ar: string; kind: FormKind; tr?: string; gloss?: string }
 
 export interface AuthoredLexeme {
   id: string;                 // stable: "kitab", "kataba"; never reused for another word

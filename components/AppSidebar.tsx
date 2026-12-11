@@ -19,7 +19,7 @@
 
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Home, Users, PieChart, Trophy, MessageSquare, LogOut } from "lucide-react";
+import { Home, Users, PieChart, Trophy, MessageSquare, LogOut, Languages } from "lucide-react";
 import { pushWithSplash } from "@/lib/nav-splash";
 import { signOut } from "@/lib/sign-out";
 import Avatar from "./Avatar";
@@ -42,6 +42,7 @@ interface Item {
 const PLACES: Item[] = [
   { href: "/home",        label: "Home",        Icon: Home },
   { href: "/friends",     label: "Friends",     Icon: Users },
+  { href: "/arabic",      label: "Arabic",      Icon: Languages },
   { href: "/analytics",   label: "Analytics",   Icon: PieChart },
   { href: "/leaderboard", label: "Leaderboard", Icon: Trophy },
 ];

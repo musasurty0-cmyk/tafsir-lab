@@ -64,14 +64,7 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
 - **Phase A** (audit and foundations): references read in full and the audit written. In progress: schema, libs, pipeline, shell.
 
 ## Next steps
-1. Write the SQL migration and Prisma models, then apply them.
-2. Pure libs, each with tests:
-   - normalisation and transliteration
-   - FSRS adapter and status policy
-   - chip gate
-   - grader
-   - coverage
-   - streak and active time
-3. Content types, validator and builder.
-4. The shell, the dock and the route skeletons.
-5. Chapter 1 content, built end to end.
+1. Phase C screens: review (`/arabic/review`, summary), bank (vocabulary + grammar tabs), grammar level list, rule detail + exercises, word detail.
+2. Phase D: progress + Qur'an words, settings, dictionary (search, root, word, in the Qur'an), Qur'an reader with inspector (per-segment corpus file), books (shelf, overview, reader).
+3. Phase E content: L1 script lessons; topics 2–13 lexicon (transcribe pp15–20) and chapters 2–13; rules 5–110; books.
+4. Phase F: visual QA vs 41 screens (docs/arabic/visual-qa.md), light theme, desktop, accessibility, build.

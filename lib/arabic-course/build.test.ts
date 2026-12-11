@@ -13,6 +13,7 @@ const lex: AuthoredLexeme[] = [
   { id: "bi", lemma: "بِ", gloss: "with, by", pos: "particle", root: null },
   { id: "li", lemma: "لِ", gloss: "for", pos: "particle", root: null },
   { id: "huwa", lemma: "هُوَ", gloss: "he, it", pos: "noun", chips: ["damir"], root: null },
+  { id: "suf_hu", lemma: "ـهُ", gloss: "his, him", pos: "noun", chips: ["damir", "attached"], root: null },
 ];
 const quiz: Question[] = [{ id: "q1", type: "choice", prompt: "x", options: ["a", "b"], answer: 0, explain: "" }];
 
@@ -46,11 +47,11 @@ describe("buildCourse", () => {
     expect(t[0].seg?.map((g) => [g.t, g.lex])).toEqual([["وَ", "wa"], ["هٰذَا", "hadha"]]);
     expect(t[2].seg?.map((g) => g.lex)).toEqual(["bi", "qalam"]);
     expect(t[2].chips).toContain("marifa");
-    expect(t[3].seg?.map((g) => [g.t, g.lex])).toEqual([["كِتَابُ", "kitab"], ["هُ", "huwa"]]);
+    expect(t[3].seg?.map((g) => [g.t, g.lex])).toEqual([["كِتَابُ", "kitab"], ["هُ", "suf_hu"]]);
     expect(t[4]).toMatchObject({ lex: "kitab", gloss: "book (plural)" });
     expect(t[4].chips).toContain("pl");
     expect(t[4].chips).not.toContain("sing");
-    expect(t[5].seg?.map((g) => g.lex)).toEqual(["madrasa", "huwa"]);
+    expect(t[5].seg?.map((g) => g.lex)).toEqual(["madrasa", "suf_hu"]);
   });
 
   it("fails on unknown words and on new words that never appear", () => {

@@ -18,6 +18,8 @@ import type {
   BuiltLexeme, BuiltRule, Catalog, ConceptPart, Form, Level, LevelId, Question, ReviewStatus, Segment, Sentence, Source, Token,
 } from "./types";
 import type { UnitTable } from "./stats";
+// units may carry a gloss as a third element (quran-units.json)
+type Units = Record<string, [number, string, string?]>;
 
 export interface CourseSource {
   version: number;
@@ -30,7 +32,7 @@ export interface CourseSource {
 }
 
 export interface Row { kind: string; id: string; data: unknown }
-export interface BuildReport { errors: string[]; warnings: string[]; counts: Record<string, number>; quranMap: { manual: number; auto: number; none: number; checkedAbsent: number } }
+export interface BuildReport { errors: string[]; warnings: string[]; counts: Record<string, number>; quranMap: { manual: number; auto: number; none: number; checkedAbsent: number }; autoMapped: string[] }
 export interface BuildOutput { rows: Row[]; catalog: Catalog; lexicon: BuiltLexeme[]; lessons: BuiltLesson[]; rules: BuiltRule[]; report: BuildReport }
 
 // ── Clitics: a closed list, each matched only when the rest is a known word ─
@@ -42,17 +44,19 @@ const PREFIXES: { re: RegExp; ar: string; lex: string }[] = [
 const PREP_PREFIX: { sk: string; lex: string }[] = [
   { sk: "ب", lex: "bi" }, { sk: "ل", lex: "li" }, { sk: "ك", lex: "ka" },
 ];
+// attached pronouns have their own lexemes (my/me, your/you...): not the free pronouns
 const SUFFIXES: { sk: string; lex: string; chips: string[] }[] = [
-  { sk: "هما", lex: "huma", chips: ["damir", "attached"] },
-  { sk: "هم", lex: "hum", chips: ["damir", "attached"] },
-  { sk: "هن", lex: "hunna", chips: ["damir", "attached"] },
-  { sk: "كم", lex: "antum", chips: ["damir", "attached"] },
-  { sk: "كن", lex: "antunna", chips: ["damir", "attached"] },
-  { sk: "ها", lex: "hiya", chips: ["damir", "attached"] },
-  { sk: "نا", lex: "nahnu", chips: ["damir", "attached"] },
-  { sk: "ه", lex: "huwa", chips: ["damir", "attached"] },
-  { sk: "ك", lex: "anta", chips: ["damir", "attached"] },
-  { sk: "ي", lex: "ana", chips: ["damir", "attached"] },
+  { sk: "هما", lex: "suf_huma", chips: ["damir", "attached"] },
+  { sk: "كما", lex: "suf_kuma", chips: ["damir", "attached"] },
+  { sk: "هم", lex: "suf_hum", chips: ["damir", "attached"] },
+  { sk: "هن", lex: "suf_hunna", chips: ["damir", "attached"] },
+  { sk: "كم", lex: "suf_kum", chips: ["damir", "attached"] },
+  { sk: "كن", lex: "suf_kunna", chips: ["damir", "attached"] },
+  { sk: "ها", lex: "suf_ha", chips: ["damir", "attached"] },
+  { sk: "نا", lex: "suf_na", chips: ["damir", "attached"] },
+  { sk: "ه", lex: "suf_hu", chips: ["damir", "attached"] },
+  { sk: "ك", lex: "suf_ka", chips: ["damir", "attached"] }, // ـكِ (kasra) is told apart below
+  { sk: "ي", lex: "suf_i", chips: ["damir", "attached"] },
 ];
 
 interface Hit { lex: BuiltLexeme; form: Form | null }
@@ -61,6 +65,7 @@ function indexLexicon(lex: BuiltLexeme[]) {
   const idx = new Map<string, Hit[]>();
   const add = (k: string, h: Hit) => { const a = idx.get(k) ?? []; if (!a.some((x) => x.lex.id === h.lex.id && x.form?.kind === h.form?.kind)) a.push(h); idx.set(k, a); };
   for (const l of lex) {
+    if (l.id.startsWith("suf_")) continue; // attached pronouns are only ever matched as suffixes
     add(skeleton(l.lemma), { lex: l, form: null });
     for (const f of l.forms) add(skeleton(f.ar), { lex: l, form: f });
   }
@@ -79,7 +84,8 @@ function candidates(sk: string): { stem: string; article: boolean }[] {
   return out;
 }
 
-export function buildCourse(src: CourseSource, units: UnitTable | null): BuildOutput {
+export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | null): BuildOutput {
+  const units = unitTable as Units | null;
   const errors: string[] = [];
   const warnings: string[] = [];
   const err = (m: string) => errors.push(m);
@@ -101,6 +107,7 @@ export function buildCourse(src: CourseSource, units: UnitTable | null): BuildOu
 
   // Qur'an unit mapping (D4): explicit, or automatic only when unambiguous
   const quranMap = { manual: 0, auto: 0, none: 0, checkedAbsent: 0 };
+  const autoMapped: string[] = [];
   if (units) {
     const bySk = new Map<string, string[]>();
     for (const key of Object.keys(units)) {
@@ -115,11 +122,16 @@ export function buildCourse(src: CourseSource, units: UnitTable | null): BuildOu
         else quranMap.manual++;
         continue;
       }
-      const hits = (bySk.get(skeleton(l.lemma)) ?? []).filter((k) => {
+      let hits = (bySk.get(skeleton(l.lemma)) ?? []).filter((k) => {
         const root = k.split("|")[0];
         return l.root ? root === l.root : root === "";
       });
-      if (hits.length === 1) { l.quran = hits[0]; quranMap.auto++; } else { l.quran = undefined; quranMap.none++; }
+      // same letters and root can still be another word (مُذَكَّر masculine / مُذَكِّر reminder):
+      // map automatically only when the vowelled lemma agrees too
+      hits = hits.filter((k) => lemmaKey(k.split("|")[1]) === lemmaKey(l.lemma));
+      if (l.id.startsWith("suf_")) hits = []; // attached pronouns are mapped by hand to the corpus person tags
+      if (hits.length === 1) { l.quran = hits[0]; quranMap.auto++; autoMapped.push(`${l.id} (${l.gloss}) → ${hits[0]} "${units[hits[0]][2] ?? ""}"`); }
+      else { l.quran = undefined; quranMap.none++; }
     }
   }
 
@@ -186,6 +198,19 @@ export function buildCourse(src: CourseSource, units: UnitTable | null): BuildOu
       }
     }
     if (forced) found = found.filter((f) => f.hit.lex.id === forced);
+    // letters alone can't tell كِتَاب from كُتَّاب or أَنْتَ from أَنْتِ: break ties on the vowels
+    if (new Set(found.map((f) => f.hit.lex.id)).size > 1) {
+      const surf = (f: Found) => {
+        let stem = splitLetters(tok.t, f.pre.map(() => 1), f.suf ? [...f.suf.sk].length : 0).stem;
+        if (f.article) stem = [...splitLetters(stem, [2], 0).stem].filter((c, i) => !(i === 1 && c === "\u0651")).join("").replace(/^(.)\u0651/, "$1");
+        return stem;
+      };
+      const formOf = (f: Found) => f.hit.form?.ar ?? f.hit.lex.lemma;
+      for (const dropFinal of [false, true]) {
+        const exact = found.filter((f) => vowelCore(surf(f), dropFinal) === vowelCore(formOf(f), dropFinal));
+        if (exact.length && new Set(exact.map((f) => f.hit.lex.id)).size === 1) { found = exact; break; }
+      }
+    }
     const lexIds = [...new Set(found.map((f) => f.hit.lex.id))];
     if (!lexIds.length) {
       if (forced && lexById.has(forced)) { // authored lexeme for a spelling the matcher cannot reach
@@ -216,7 +241,7 @@ export function buildCourse(src: CourseSource, units: UnitTable | null): BuildOu
       tok.seg = [
         ...best.pre.map((p, k) => seg(p.lex, parts.pre[k], p.chips)),
         { t: parts.stem, lex: l.id, gloss: formGloss(l, best.hit.form) ?? l.gloss, chips: [...new Set([l.pos, ...formChips, ...def])] },
-        ...(best.suf ? [seg(best.suf.lex, parts.suf, best.suf.chips)] : []),
+        ...(best.suf ? [seg(best.suf.lex === "suf_ka" && parts.suf.includes("\u0650") ? "suf_ki" : best.suf.lex, parts.suf, best.suf.chips)] : []),
       ];
     }
   };
@@ -343,10 +368,18 @@ export function buildCourse(src: CourseSource, units: UnitTable | null): BuildOu
     books: src.books.length, bookChapters: bookChapters.length,
     bookSentences: bookChapters.reduce((s, c) => s + c.sentences.length, 0),
   };
-  return { rows, catalog, lexicon, lessons, rules, report: { errors, warnings, counts, quranMap } };
+  return { rows, catalog, lexicon, lessons, rules, report: { errors, warnings, counts, quranMap, autoMapped } };
 }
 
 const MARK = /[\u064B-\u0652\u0670]/;
+/** A lemma compared with the corpus's spelling, which leaves out a fatḥa before alif and the case ending. */
+const lemmaKey = (s: string) => vowelCore(s, true).replace(/\u064E(?=[\u0627\u0649])/g, "").replace(/\u0670/g, "\u0627");
+/** Vowelled letters for telling look-alike words apart: no sukūn or tatweel; optionally without the case ending. */
+export function vowelCore(s: string, dropFinal: boolean): string {
+  let t = s.normalize("NFC").replace(/\u0640/g, "").replace(/\u0671/g, "\u0627").replace(/\u0652/g, "");
+  if (dropFinal) t = t.replace(/\u064B\u0627$|\u0627\u064B$/, "").replace(/[\u064B-\u0650]+$/, "");
+  return t;
+}
 /** Cut a written word into prefix letters, stem and suffix letters, keeping each letter's marks with it. */
 export function splitLetters(text: string, pre: number[], sufLetters: number): { pre: string[]; stem: string; suf: string } {
   const ch = [...text];
@@ -377,7 +410,7 @@ function formAdjust(chips: string[], form: Form | null): string[] {
 
 function formGloss(l: BuiltLexeme, f: Form | null): string | undefined {
   if (!f) return undefined;
-  const g = (f as Form & { gloss?: string }).gloss;
+  const g = f.gloss;
   if (g) return g;
   if (f.kind === "pl" || f.kind === "pl2" || f.kind === "masc_pl" || f.kind === "fem_pl") return `${l.gloss} (plural)`;
   if (f.kind === "dual") return `${l.gloss} (two)`;
