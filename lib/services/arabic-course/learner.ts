@@ -282,3 +282,12 @@ export async function bookmark(userId: string, body: unknown) {
   else await db.arBookmark.deleteMany({ where: { userId, kind, ref } });
   return { on: !!b.on };
 }
+
+/** Explicit feedback from the learner: their own words and what it is about, nothing captured automatically. */
+export async function feedback(userId: string, body: unknown) {
+  const b = (body ?? {}) as { route?: unknown; ref?: unknown; text?: unknown };
+  const text = typeof b.text === "string" ? b.text.trim().slice(0, 2000) : "";
+  if (!text) throw new LearnerError("INVALID", "Write what is wrong first");
+  await db.arFeedback.create({ data: { userId, route: String(b.route ?? "").slice(0, 200), ref: typeof b.ref === "string" ? b.ref.slice(0, 200) : null, text } });
+  return { ok: true };
+}

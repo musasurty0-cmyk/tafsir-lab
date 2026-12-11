@@ -1,0 +1,54 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, ChevronRight, Lock } from "lucide-react";
+import { getSession } from "@/lib/session";
+import * as Learner from "@/lib/services/arabic-course/learner";
+
+export default async function GrammarLevel({ params }: { params: Promise<{ levelId: string }> }) {
+  const { levelId } = await params;
+  const { userId } = await getSession();
+  const c = await Learner.course(userId);
+  const lv = c.cat.levels.find((l) => l.id === levelId);
+  if (!lv) notFound();
+  const rules = c.cat.rules.filter((r) => r.levelId === levelId);
+  const chapterOf = (id: string | null) => c.cat.chapters.find((ch) => ch.id === id);
+  const groups = new Map<string, typeof rules>();
+  for (const r of rules) { const k = r.chapterId ?? "later"; groups.set(k, [...(groups.get(k) ?? []), r]); }
+  const order = [...groups.keys()].sort((a, b) => (chapterOf(a)?.order ?? 999) - (chapterOf(b)?.order ?? 999));
+  return (
+    <div className="ar-page">
+      <header className="ar-top">
+        <Link href="/arabic/bank?tab=grammar" className="ar-circle" aria-label="Back to grammar"><ArrowLeft /></Link>
+        <div className="ar-top__title"><b>Level {lv.id.slice(1)} · {lv.titleEn}</b></div><span />
+      </header>
+      {rules.length === 0 && <div className="ar-empty"><h2>No rules published for this level yet.</h2><p>{lv.description}</p></div>}
+      {order.map((k) => {
+        const ch = chapterOf(k);
+        return (
+          <section key={k}>
+            <div className="ar-eyebrow">{ch ? `Chapter ${ch.order}` : "Not yet taught in a lesson"}</div>
+            <div className="ar-stack">
+              {groups.get(k)!.sort((a, b) => a.n - b.n).map((r) => {
+                const p = c.rules.get(r.id);
+                const intro = !!p?.introducedAt;
+                return (
+                  <Link key={r.id} href={`/arabic/bank/grammar/rules/${r.id}`} className="ar-card ar-card--link" style={intro ? undefined : { opacity: .55 }}
+                    aria-label={`${r.titleEn}${intro ? "" : ", not learnt yet: preview"}`}>
+                    <div className="ar-row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+                      <div>
+                        <b style={{ fontSize: 16.5 }}>{r.titleEn}</b>
+                        <div className="ar-muted" style={{ fontSize: 14, marginTop: 2 }}>{intro ? r.short : `${ch ? `Level ${lv.id.slice(1)} · Chapter ${ch.order}` : "Coming in a later lesson"}`}</div>
+                      </div>
+                      {intro ? <ChevronRight className="ar-muted" /> : <Lock className="ar-lock" />}
+                    </div>
+                    {intro && r.stages.length > 1 && <div className="ar-stagebar" aria-label={`${p?.stagesDone.length ?? 0} of ${r.stages.length} stages`}>{r.stages.map((s) => <i key={s.k} data-done={p?.stagesDone.includes(String(s.k)) ?? false} />)}</div>}
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
