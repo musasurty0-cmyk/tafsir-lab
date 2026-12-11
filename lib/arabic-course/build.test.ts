@@ -1,0 +1,81 @@
+import { describe, it, expect } from "vitest";
+import { buildCourse, splitLetters, type CourseSource } from "./build";
+import { reassemble } from "./arabic";
+import type { AuthoredLexeme, Question } from "./types";
+
+const lex: AuthoredLexeme[] = [
+  { id: "hadha", lemma: "هٰذَا", gloss: "this", pos: "noun", chips: ["isharah", "sing", "masc"], root: null },
+  { id: "qalam", lemma: "قَلَمٌ", gloss: "pen", pos: "noun", chips: ["sing", "masc"], root: "قلم", forms: [{ ar: "أَقْلَامٌ", kind: "pl" }] },
+  { id: "kitab", lemma: "كِتَابٌ", gloss: "book", pos: "noun", chips: ["sing", "masc"], root: "كتب", forms: [{ ar: "كُتُبٌ", kind: "pl" }] },
+  { id: "bayt", lemma: "بَيْتٌ", gloss: "house", pos: "noun", chips: ["sing", "masc"], root: "بيت" },
+  { id: "madrasa", lemma: "مَدْرَسَةٌ", gloss: "school", pos: "noun", chips: ["sing", "fem"], root: "درس" },
+  { id: "wa", lemma: "وَ", gloss: "and", pos: "particle", root: null },
+  { id: "bi", lemma: "بِ", gloss: "with, by", pos: "particle", root: null },
+  { id: "li", lemma: "لِ", gloss: "for", pos: "particle", root: null },
+  { id: "huwa", lemma: "هُوَ", gloss: "he, it", pos: "noun", chips: ["damir"], root: null },
+];
+const quiz: Question[] = [{ id: "q1", type: "choice", prompt: "x", options: ["a", "b"], answer: 0, explain: "" }];
+
+const src = (lines: { ar: string; en: string }[], words = ["hadha", "qalam"]): CourseSource => ({
+  version: 1,
+  levels: [{ id: "L2", order: 2, titleEn: "Student", titleAr: "", cefr: "A1", description: "" }],
+  chapters: [{ id: "l2.c01", levelId: "L2", titleEn: "Ch", titleAr: "", icon: "hand", lessons: [
+    { id: "l2.c01.01", titleEn: "L1", titleAr: "", objective: "", minutes: 5, words, concepts: [], reading: { lines }, quiz, stages: ["r1@1"] },
+  ] }],
+  rules: [{ n: 1, titleEn: "Pointing", titleAr: "", short: "", explain: [], examples: [{ ar: "هٰذَا قَلَمٌ", en: "" }], terms: [], chips: [{ id: "isharah" }], stages: ["this"], exercises: [quiz[0], { ...quiz[0], id: "q2" }, { ...quiz[0], id: "q3" }, { ...quiz[0], id: "q4" }] }],
+  lexicon: lex, books: [], sources: [],
+});
+
+describe("buildCourse", () => {
+  it("annotates every word from the lexicon and keeps the text exact", () => {
+    const out = buildCourse(src([{ ar: "هٰذَا{mubtada} قَلَمٌ{khabar}.", en: "This is a pen." }]), null);
+    expect(out.report.errors).toEqual([]);
+    const s = out.lessons[0].reading.sentences[0];
+    expect(s.ar).toBe("هٰذَا قَلَمٌ.");
+    expect(reassemble(s.tokens)).toBe("هٰذَا قَلَمٌ.");
+    expect(s.tokens[0]).toMatchObject({ lex: "hadha", gloss: "this", chips: ["noun", "isharah", "sing", "masc", "mubtada"] });
+    expect(s.tokens[2].p).toBe(true);
+    const rule = out.rules[0];
+    expect(rule.stages[0].lessonId).toBe("l2.c01.01");
+  });
+
+  it("splits wa-, bi-, the article and pronoun suffixes only onto known words", () => {
+    const out = buildCourse(src([{ ar: "وَهٰذَا قَلَمٌ بِالْقَلَمِ كِتَابُهُ كُتُبٌ مَدْرَسَتُهُ", en: "" }]), null);
+    expect(out.report.errors).toEqual([]);
+    const t = out.lessons[0].reading.sentences[0].tokens.filter((x) => !x.p);
+    expect(t[0].seg?.map((g) => [g.t, g.lex])).toEqual([["وَ", "wa"], ["هٰذَا", "hadha"]]);
+    expect(t[2].seg?.map((g) => g.lex)).toEqual(["bi", "qalam"]);
+    expect(t[2].chips).toContain("marifa");
+    expect(t[3].seg?.map((g) => [g.t, g.lex])).toEqual([["كِتَابُ", "kitab"], ["هُ", "huwa"]]);
+    expect(t[4]).toMatchObject({ lex: "kitab", gloss: "book (plural)" });
+    expect(t[4].chips).toContain("pl");
+    expect(t[4].chips).not.toContain("sing");
+    expect(t[5].seg?.map((g) => g.lex)).toEqual(["madrasa", "huwa"]);
+  });
+
+  it("fails on unknown words and on new words that never appear", () => {
+    const out = buildCourse(src([{ ar: "هٰذَا زَيْدٌ", en: "" }]), null);
+    expect(out.report.errors.some((e) => e.includes("no lexeme matches"))).toBe(true);
+    expect(out.report.errors.some((e) => e.includes("new word qalam appears in no reading"))).toBe(true);
+  });
+
+  it("rejects contradictory chips and bad questions", () => {
+    const s = src([{ ar: "هٰذَا{fem} قَلَمٌ", en: "" }]);
+    s.chapters[0].lessons[0].quiz = [{ id: "q", type: "choice", prompt: "", options: ["a"], answer: 3, explain: "" }];
+    const out = buildCourse(s, null);
+    expect(out.report.errors.some((e) => e.includes("contradictory"))).toBe(true);
+    expect(out.report.errors.some((e) => e.includes("answer out of range"))).toBe(true);
+  });
+
+  it("maps a lexeme to a Qur'an unit only when the match is unique", () => {
+    const out = buildCourse(src([{ ar: "هٰذَا قَلَمٌ", en: "" }]), { "قلم|قَلَم": [4, "N"], "|هٰذا": [200, "N"] });
+    expect(out.lexicon.find((l) => l.id === "qalam")?.quran).toBe("قلم|قَلَم");
+    expect(out.lexicon.find((l) => l.id === "hadha")?.quran).toBe("|هٰذا");
+    expect(out.lexicon.find((l) => l.id === "bayt")?.quran).toBeUndefined();
+  });
+
+  it("splitLetters keeps marks with their letters", () => {
+    expect(splitLetters("وَهٰذَا", [1], 0)).toEqual({ pre: ["وَ"], stem: "هٰذَا", suf: "" });
+    expect(splitLetters("كِتَابُهُ", [], 1)).toEqual({ pre: [], stem: "كِتَابُ", suf: "هُ" });
+  });
+});

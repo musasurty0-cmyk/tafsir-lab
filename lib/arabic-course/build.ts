@@ -1,0 +1,449 @@
+/**
+ * The content builder: authored course → validated, annotated rows for
+ * ArContent (decision D2). Deterministic: the same source always builds the
+ * same output. It never writes to the database; scripts/arabic-course.mts does.
+ *
+ * Reading lines use a small markup on top of plain Arabic:
+ *   قَلَمٌ{khabar,marfu}   occurrence chips (case, role) for that word
+ *   ذٰلِكَ=dhalika          the lexeme, when the spelling alone is ambiguous
+ * Everything else about a word (meaning, type, gender, number, root) comes
+ * from the lexicon, matched by its letters. A word that matches nothing, or
+ * more than one lexeme without `=id`, is a build error: published text never
+ * shows a guessed analysis.
+ */
+import { reassemble, skeleton, tokenize, transliterate } from "./arabic";
+import { chipProblems } from "./gate";
+import type {
+  AuthoredBook, AuthoredChapter, AuthoredLexeme, AuthoredLine, AuthoredRule, BuiltBookChapter, BuiltLesson,
+  BuiltLexeme, BuiltRule, Catalog, ConceptPart, Form, Level, LevelId, Question, ReviewStatus, Segment, Sentence, Source, Token,
+} from "./types";
+import type { UnitTable } from "./stats";
+
+export interface CourseSource {
+  version: number;
+  levels: Level[];
+  chapters: AuthoredChapter[];
+  rules: AuthoredRule[];
+  lexicon: AuthoredLexeme[];
+  books: AuthoredBook[];
+  sources: Source[];
+}
+
+export interface Row { kind: string; id: string; data: unknown }
+export interface BuildReport { errors: string[]; warnings: string[]; counts: Record<string, number>; quranMap: { manual: number; auto: number; none: number; checkedAbsent: number } }
+export interface BuildOutput { rows: Row[]; catalog: Catalog; lexicon: BuiltLexeme[]; lessons: BuiltLesson[]; rules: BuiltRule[]; report: BuildReport }
+
+// ── Clitics: a closed list, each matched only when the rest is a known word ─
+
+const PREFIXES: { re: RegExp; ar: string; lex: string }[] = [
+  { re: /^وَ?/, ar: "وَ", lex: "wa" },
+  { re: /^فَ?/, ar: "فَ", lex: "fa" },
+];
+const PREP_PREFIX: { sk: string; lex: string }[] = [
+  { sk: "ب", lex: "bi" }, { sk: "ل", lex: "li" }, { sk: "ك", lex: "ka" },
+];
+const SUFFIXES: { sk: string; lex: string; chips: string[] }[] = [
+  { sk: "هما", lex: "huma", chips: ["damir", "attached"] },
+  { sk: "هم", lex: "hum", chips: ["damir", "attached"] },
+  { sk: "هن", lex: "hunna", chips: ["damir", "attached"] },
+  { sk: "كم", lex: "antum", chips: ["damir", "attached"] },
+  { sk: "كن", lex: "antunna", chips: ["damir", "attached"] },
+  { sk: "ها", lex: "hiya", chips: ["damir", "attached"] },
+  { sk: "نا", lex: "nahnu", chips: ["damir", "attached"] },
+  { sk: "ه", lex: "huwa", chips: ["damir", "attached"] },
+  { sk: "ك", lex: "anta", chips: ["damir", "attached"] },
+  { sk: "ي", lex: "ana", chips: ["damir", "attached"] },
+];
+
+interface Hit { lex: BuiltLexeme; form: Form | null }
+
+function indexLexicon(lex: BuiltLexeme[]) {
+  const idx = new Map<string, Hit[]>();
+  const add = (k: string, h: Hit) => { const a = idx.get(k) ?? []; if (!a.some((x) => x.lex.id === h.lex.id && x.form?.kind === h.form?.kind)) a.push(h); idx.set(k, a); };
+  for (const l of lex) {
+    add(skeleton(l.lemma), { lex: l, form: null });
+    for (const f of l.forms) add(skeleton(f.ar), { lex: l, form: f });
+  }
+  return idx;
+}
+
+/** Letters of a surface word reduced for lookup: tanwīn-fatḥa alif and the article are tried off. */
+function candidates(sk: string): { stem: string; article: boolean }[] {
+  const out = [{ stem: sk, article: false }];
+  if (sk.endsWith("ا") && sk.length > 2) out.push({ stem: sk.slice(0, -1), article: false });
+  if (sk.startsWith("ال") && sk.length > 3) {
+    const rest = sk.slice(2);
+    out.push({ stem: rest, article: true });
+    if (rest.endsWith("ا")) out.push({ stem: rest.slice(0, -1), article: true });
+  }
+  return out;
+}
+
+export function buildCourse(src: CourseSource, units: UnitTable | null): BuildOutput {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const err = (m: string) => errors.push(m);
+
+  // ── lexicon ──
+  const lexById = new Map<string, BuiltLexeme>();
+  for (const a of src.lexicon) {
+    if (lexById.has(a.id)) { err(`lexeme ${a.id}: duplicate id`); continue; }
+    if (!a.lemma || !a.gloss) err(`lexeme ${a.id}: lemma and gloss are required`);
+    for (const p of chipProblems(a.chips ?? [])) err(`lexeme ${a.id}: ${p}`);
+    lexById.set(a.id, {
+      id: a.id, lemma: a.lemma, gloss: a.gloss, pos: a.pos, senses: a.senses ?? [], chips: a.chips ?? [],
+      forms: a.forms ?? [], root: a.root ?? null, pattern: a.pattern ?? null, quran: a.quran,
+      topic: a.topic ?? null, tr: a.tr ?? transliterate(a.lemma), source: a.source ?? null, lessons: [],
+    });
+  }
+  const lexicon = [...lexById.values()];
+  const idx = indexLexicon(lexicon);
+
+  // Qur'an unit mapping (D4): explicit, or automatic only when unambiguous
+  const quranMap = { manual: 0, auto: 0, none: 0, checkedAbsent: 0 };
+  if (units) {
+    const bySk = new Map<string, string[]>();
+    for (const key of Object.keys(units)) {
+      const [, lemma] = key.split("|");
+      const k = skeleton(lemma);
+      bySk.set(k, [...(bySk.get(k) ?? []), key]);
+    }
+    for (const l of lexicon) {
+      if (l.quran === null) { quranMap.checkedAbsent++; continue; }
+      if (l.quran) {
+        if (!units[l.quran]) err(`lexeme ${l.id}: quran unit ${l.quran} is not in the corpus table`);
+        else quranMap.manual++;
+        continue;
+      }
+      const hits = (bySk.get(skeleton(l.lemma)) ?? []).filter((k) => {
+        const root = k.split("|")[0];
+        return l.root ? root === l.root : root === "";
+      });
+      if (hits.length === 1) { l.quran = hits[0]; quranMap.auto++; } else { l.quran = undefined; quranMap.none++; }
+    }
+  }
+
+  // ── tokens ──
+  const annotate = (line: AuthoredLine, sid: string, where: string): Sentence => {
+    const chunks = line.ar.split(/(\s+)/);
+    const notes: { lex?: string; chips?: string[] }[] = [];
+    const clean = chunks.map((ch, i) => {
+      if (i % 2 === 1) return ch;
+      let lex: string | undefined; let chips: string[] | undefined;
+      const c = ch.replace(/=([A-Za-z0-9_-]+)/g, (_, id) => { lex = id; return ""; })
+        .replace(/\{([^}]*)\}/g, (_, list: string) => { chips = list.split(",").map((s) => s.trim()).filter(Boolean); return ""; });
+      notes.push({ lex, chips });
+      return c;
+    }).join("");
+    const pieces = tokenize(clean);
+    if (reassemble(pieces) !== clean.trimStart()) err(`${where}: tokens do not reassemble`);
+    // map each chunk's note to the last word piece of that chunk
+    const words = clean.trim().split(/\s+/);
+    const tokens: Token[] = [];
+    let pi = 0;
+    words.forEach((w, wi) => {
+      const sub = tokenize(w);
+      const lastWord = [...sub].reverse().find((p) => !p.p);
+      for (const p of sub) {
+        const piece = pieces[pi++];
+        const tok: Token = { i: tokens.length, t: piece.t, sp: piece.sp, ...(piece.p ? { p: true as const } : {}) };
+        if (!piece.p) {
+          const note = p === lastWord ? notes[wi] : {};
+          resolveToken(tok, note.lex, note.chips ?? [], line.gloss?.[tokens.filter((t) => !t.p).length], `${where} "${piece.t}"`);
+        }
+        tokens.push(tok);
+      }
+    });
+    return { id: sid, ar: clean, en: line.en, tokens, ...(line.speaker ? { speaker: line.speaker } : {}), audio: null };
+  };
+
+  const resolveToken = (tok: Token, forced: string | undefined, occChips: string[], glossOverride: string | undefined, where: string) => {
+    for (const p of chipProblems(occChips)) err(`${where}: ${p}`);
+    const sk = skeleton(tok.t);
+    type Found = { hit: Hit; article: boolean; pre: { lex: string; chips: string[] }[]; suf: (typeof SUFFIXES)[number] | null };
+    let found: Found[] = [];
+    const tryStem = (s: string, pre: Found["pre"], suf: Found["suf"]) => {
+      for (const c of candidates(s)) {
+        const hits = idx.get(c.stem) ?? (c.stem.endsWith("ت") ? (idx.get(c.stem.slice(0, -1) + "ة") ?? []) : []);
+        for (const h of hits) found.push({ hit: h, article: c.article, pre, suf });
+      }
+    };
+    tryStem(sk, [], null);
+    if (!found.length) {
+      // clitics, a closed list: wa/fa, then bi/li/ka, then a pronoun suffix; each only if the rest is a known word
+      const variants: { sk: string; pre: Found["pre"] }[] = [{ sk, pre: [] }];
+      for (const [P, lex] of [["و", "wa"], ["ف", "fa"]] as const) {
+        if (sk.startsWith(P) && sk.length > 2) variants.push({ sk: sk.slice(1), pre: [{ lex, chips: ["atf"] }] });
+      }
+      for (const v of [...variants]) for (const P of PREP_PREFIX) if (v.sk.startsWith(P.sk) && v.sk.length > 2) {
+        const rest = v.sk.slice(1);
+        // li + al- is written لِلْ: the article's alif drops
+        variants.push({ sk: P.sk === "ل" && rest.startsWith("ل") ? "ا" + rest : rest, pre: [...v.pre, { lex: P.lex, chips: ["jarr"] }] });
+      }
+      for (const v of variants) {
+        if (v.pre.length) tryStem(v.sk, v.pre, null);
+        for (const S of SUFFIXES) if (v.sk.endsWith(S.sk) && v.sk.length > S.sk.length + 1) tryStem(v.sk.slice(0, -S.sk.length), v.pre, S);
+      }
+    }
+    if (forced) found = found.filter((f) => f.hit.lex.id === forced);
+    const lexIds = [...new Set(found.map((f) => f.hit.lex.id))];
+    if (!lexIds.length) {
+      if (forced && lexById.has(forced)) { // authored lexeme for a spelling the matcher cannot reach
+        const l = lexById.get(forced)!;
+        Object.assign(tok, { lex: l.id, gloss: glossOverride ?? l.gloss, tr: transliterate(tok.t, false), chips: [l.pos, ...l.chips, ...occChips], prov: "curated" as const });
+        return;
+      }
+      err(`${where}: no lexeme matches${forced ? ` (=${forced})` : ""}`);
+      return;
+    }
+    if (lexIds.length > 1) { err(`${where}: ambiguous (${lexIds.join(", ")}); add =id`); return; }
+    const best = found.find((f) => !f.pre.length && !f.suf) ?? found[0];
+    const l = best.hit.lex;
+    const formChips = formAdjust(l.chips, best.hit.form);
+    const def = best.article ? ["marifa"] : [];
+    const chips = [...new Set([l.pos, ...formChips, ...def, ...occChips])];
+    for (const p of chipProblems(chips)) err(`${where}: ${p}`);
+    const gloss = glossOverride ?? formGloss(l, best.hit.form) ?? l.gloss;
+    Object.assign(tok, { lex: l.id, gloss, tr: transliterate(tok.t, false), chips, prov: forced || occChips.length ? "curated" : "auto" } as Partial<Token>);
+    if (best.pre.length || best.suf) {
+      const seg = (lexId: string, t: string, extra: string[]): Segment => {
+        const x = lexById.get(lexId);
+        if (!x) err(`${where}: clitic lexeme ${lexId} is missing from the lexicon`);
+        return { t, ...(x ? { lex: lexId, gloss: x.gloss } : {}), chips: [...new Set([x?.pos ?? "particle", ...(x?.chips ?? []), ...extra])] };
+      };
+      const counts = [...best.pre.map(() => 1)];
+      const parts = splitLetters(tok.t, counts, best.suf ? [...best.suf.sk].length : 0);
+      tok.seg = [
+        ...best.pre.map((p, k) => seg(p.lex, parts.pre[k], p.chips)),
+        { t: parts.stem, lex: l.id, gloss: formGloss(l, best.hit.form) ?? l.gloss, chips: [...new Set([l.pos, ...formChips, ...def])] },
+        ...(best.suf ? [seg(best.suf.lex, parts.suf, best.suf.chips)] : []),
+      ];
+    }
+  };
+
+  // ── lessons ──
+  const lessons: BuiltLesson[] = [];
+  const chapterIds = new Set<string>();
+  const levelIds = new Set(src.levels.map((l) => l.id));
+  const lessonIds = new Set<string>();
+  const stageTaught = new Map<string, string>(); // r@k → lesson
+  let globalOrder = 0;
+  for (const ch of src.chapters) {
+    if (chapterIds.has(ch.id)) err(`chapter ${ch.id}: duplicate id`);
+    chapterIds.add(ch.id);
+    if (!levelIds.has(ch.levelId)) err(`chapter ${ch.id}: unknown level ${ch.levelId}`);
+    ch.lessons.forEach((a, i) => {
+      const where = `lesson ${a.id}`;
+      if (lessonIds.has(a.id)) err(`${where}: duplicate id`);
+      lessonIds.add(a.id);
+      for (const w of a.words) if (!lexById.has(w)) err(`${where}: unknown word ${w}`);
+      if (new Set(a.words).size !== a.words.length) err(`${where}: a word is listed twice`);
+      for (const s of a.stages ?? []) {
+        if (!/^r\d+@\d+$/.test(s)) err(`${where}: bad stage ${s}`);
+        else if (stageTaught.has(s)) err(`${where}: stage ${s} is already taught by ${stageTaught.get(s)}`);
+        else stageTaught.set(s, a.id);
+      }
+      checkQuestions(a.quiz, where, err);
+      if (!a.quiz.length) err(`${where}: no quiz`);
+      const sentences = a.reading.lines.map((ln, k) => annotate(ln, `${a.id}.s${k + 1}`, `${where} reading ${k + 1}`));
+      // every new word must occur in the reading or a concept example
+      const used = new Set<string>();
+      for (const s of sentences) for (const t of s.tokens) { if (t.lex) used.add(t.lex); for (const g of t.seg ?? []) if (g.lex) used.add(g.lex); }
+      const exampleText = a.concepts.flatMap((c) => c.parts).flatMap((p) => exampleStrings(p)).map(skeleton).join(" ");
+      for (const w of a.words) {
+        const l = lexById.get(w);
+        if (!l) continue;
+        l.lessons.push(a.id);
+        const inExamples = [l.lemma, ...l.forms.map((f) => f.ar)].some((f) => exampleText.includes(skeleton(f)));
+        if (!used.has(w) && !inExamples) err(`${where}: new word ${w} appears in no reading line or example`);
+      }
+      lessons.push({
+        ...a, chapterId: ch.id, levelId: ch.levelId, order: i + 1, globalOrder: ++globalOrder,
+        stages: a.stages ?? [], reading: { title: a.reading.title, sentences }, review: a.review ?? "unreviewed", version: src.version,
+      } as BuiltLesson);
+    });
+  }
+
+  // ── rules ──
+  const rules: BuiltRule[] = [];
+  const ns = new Set<number>();
+  for (const r of src.rules) {
+    const where = `rule ${r.n}`;
+    if (ns.has(r.n)) err(`${where}: duplicate`);
+    ns.add(r.n);
+    if (!r.examples.length) err(`${where}: no examples`);
+    if (r.exercises.length < 4) err(`${where}: needs at least 4 exercises (has ${r.exercises.length})`);
+    checkQuestions(r.exercises, where, err);
+    for (const ch of r.chips) {
+      for (const p of chipProblems([ch.id])) err(`${where}: ${p}`);
+      if ((ch.stage ?? 1) > r.stages.length) err(`${where}: chip ${ch.id} unlocks at a stage that does not exist`);
+    }
+    const stages = r.stages.map((label, k) => ({ k: k + 1, label, lessonId: stageTaught.get(`r${r.n}@${k + 1}`) ?? null }));
+    const first = stages.find((s) => s.lessonId)?.lessonId;
+    const firstLesson = first ? lessons.find((l) => l.id === first) : undefined;
+    rules.push({ ...r, id: `r${r.n}`, levelId: firstLesson?.levelId ?? levelForRule(r.n), chapterId: firstLesson?.chapterId ?? null, stages, review: r.review ?? "unreviewed" } as BuiltRule);
+  }
+  for (const [s, lesson] of stageTaught) {
+    const [n, k] = s.slice(1).split("@").map(Number);
+    const rule = src.rules.find((r) => r.n === n);
+    if (!rule) err(`lesson ${lesson}: teaches ${s} but rule ${n} is not authored`);
+    else if (k > rule.stages.length) err(`lesson ${lesson}: teaches ${s} but rule ${n} has ${rule.stages.length} stages`);
+  }
+  const missingRules = Array.from({ length: 110 }, (_, i) => i + 1).filter((n) => !ns.has(n));
+  if (missingRules.length) warnings.push(`rules not yet authored: ${compactRanges(missingRules)}`);
+
+  // ── books ──
+  const bookChapters: BuiltBookChapter[] = [];
+  for (const b of src.books) {
+    if (!levelIds.has(b.levelId)) err(`book ${b.id}: unknown level`);
+    if (b.availability !== "unavailable" && !b.chapters.length) err(`book ${b.id}: no chapters but not marked unavailable`);
+    if (b.availability === "unavailable" && b.chapters.length) err(`book ${b.id}: marked unavailable but has chapters`);
+    for (const s of b.sourceIds) if (!src.sources.some((x) => x.id === s)) err(`book ${b.id}: unknown source ${s}`);
+    let n = 0;
+    for (const c of b.chapters) {
+      bookChapters.push({
+        id: c.id, bookId: b.id, n: c.intro ? 0 : ++n, intro: !!c.intro, titleEn: c.titleEn, titleAr: c.titleAr,
+        ref: c.ref ?? null, note: c.note ?? null,
+        sentences: c.lines.map((ln, k) => annotate(ln, `${b.id}/${c.id}.s${k + 1}`, `book ${b.id}/${c.id} line ${k + 1}`)),
+      });
+    }
+  }
+
+  for (const l of lexicon) if (!l.lessons.length && l.topic) warnings.push(`word ${l.id} (topic ${l.topic}) is taught by no lesson yet`);
+
+  // ── catalog ──
+  const catalog: Catalog = {
+    version: src.version,
+    builtAt: new Date(0).toISOString(), // filled by the loader; kept fixed here so builds compare equal
+    levels: src.levels,
+    chapters: src.chapters.map((c, i) => ({ id: c.id, levelId: c.levelId, order: i + 1, titleEn: c.titleEn, titleAr: c.titleAr, icon: c.icon, topic: c.topic ?? null, lessons: c.lessons.map((l) => l.id) })),
+    lessons: lessons.map((l) => ({ id: l.id, chapterId: l.chapterId, levelId: l.levelId, order: l.order, globalOrder: l.globalOrder, titleEn: l.titleEn, titleAr: l.titleAr, words: l.words, minutes: l.minutes, stages: l.stages ?? [] })),
+    rules: rules.sort((a, b) => a.n - b.n).map((r) => ({ id: r.id, n: r.n, levelId: r.levelId, chapterId: r.chapterId, titleEn: r.titleEn, titleAr: r.titleAr, tr: r.tr ?? null, short: r.short, stages: r.stages, chips: r.chips, exercises: r.exercises.length })),
+    books: src.books.map((b) => ({ id: b.id, levelId: b.levelId, titleEn: b.titleEn, titleAr: b.titleAr, author: b.author, description: b.description, cover: b.cover, availability: b.availability, note: b.note ?? null, chapters: b.chapters.map((c) => ({ id: c.id, titleEn: c.titleEn, titleAr: c.titleAr, intro: !!c.intro })) })),
+    sources: src.sources,
+  };
+
+  const rows: Row[] = [
+    { kind: "catalog", id: "course", data: catalog },
+    { kind: "lexicon", id: "course", data: lexicon },
+    ...lessons.map((l) => ({ kind: "lesson", id: l.id, data: l })),
+    ...rules.map((r) => ({ kind: "rule", id: r.id, data: r })),
+    ...bookChapters.map((c) => ({ kind: "bookch", id: `${c.bookId}/${c.id}`, data: c })),
+  ];
+
+  const forms = lexicon.reduce((s, l) => s + 1 + l.forms.length, 0);
+  const counts = {
+    levels: src.levels.length, chapters: src.chapters.length, lessons: lessons.length,
+    rules: rules.length, ruleStages: rules.reduce((s, r) => s + r.stages.length, 0),
+    stagesTaught: stageTaught.size, exercises: rules.reduce((s, r) => s + r.exercises.length, 0),
+    quizQuestions: lessons.reduce((s, l) => s + l.quiz.length, 0),
+    lexemes: lexicon.length, forms, reviewItems: lexicon.length,
+    roots: new Set(lexicon.map((l) => l.root).filter(Boolean)).size,
+    readingSentences: lessons.reduce((s, l) => s + l.reading.sentences.length, 0),
+    books: src.books.length, bookChapters: bookChapters.length,
+    bookSentences: bookChapters.reduce((s, c) => s + c.sentences.length, 0),
+  };
+  return { rows, catalog, lexicon, lessons, rules, report: { errors, warnings, counts, quranMap } };
+}
+
+const MARK = /[\u064B-\u0652\u0670]/;
+/** Cut a written word into prefix letters, stem and suffix letters, keeping each letter's marks with it. */
+export function splitLetters(text: string, pre: number[], sufLetters: number): { pre: string[]; stem: string; suf: string } {
+  const ch = [...text];
+  const units: string[] = [];
+  for (const c of ch) { if (MARK.test(c) && units.length) units[units.length - 1] += c; else units.push(c); }
+  const out: string[] = [];
+  let i = 0;
+  for (const n of pre) { out.push(units.slice(i, i + n).join("")); i += n; }
+  const end = units.length - sufLetters;
+  return { pre: out, stem: units.slice(i, end).join(""), suf: units.slice(end).join("") };
+}
+
+function formAdjust(chips: string[], form: Form | null): string[] {
+  if (!form) return chips;
+  const drop = (xs: string[], ...ids: string[]) => xs.filter((x) => !ids.includes(x));
+  switch (form.kind) {
+    case "pl": case "pl2": return [...drop(chips, "sing", "dual"), "pl"];
+    case "masc_pl": return [...drop(chips, "sing", "dual", "fem"), "pl", "masc"];
+    case "fem_pl": return [...drop(chips, "sing", "dual", "masc"), "pl", "fem"];
+    case "dual": return [...drop(chips, "sing", "pl"), "dual"];
+    case "fem": return [...drop(chips, "masc"), "fem"];
+    case "present": return [...drop(chips, "past", "command"), "present"];
+    case "imperative": return [...drop(chips, "past", "present"), "command"];
+    case "masdar": return ["masdar"];
+    default: return chips;
+  }
+}
+
+function formGloss(l: BuiltLexeme, f: Form | null): string | undefined {
+  if (!f) return undefined;
+  const g = (f as Form & { gloss?: string }).gloss;
+  if (g) return g;
+  if (f.kind === "pl" || f.kind === "pl2" || f.kind === "masc_pl" || f.kind === "fem_pl") return `${l.gloss} (plural)`;
+  if (f.kind === "dual") return `${l.gloss} (two)`;
+  if (f.kind === "fem") return `${l.gloss} (feminine)`;
+  return undefined;
+}
+
+function exampleStrings(p: ConceptPart): string[] {
+  if (p.kind === "examples") return p.items.map((x) => x.ar);
+  const inline = (s: string) => [...s.matchAll(/\[([^\]|]+)/g)].map((m) => m[1]);
+  if (p.kind === "text" || p.kind === "tip") return inline(p.text);
+  if (p.kind === "bullets") return p.items.flatMap(inline);
+  if (p.kind === "table") return p.rows.flat().flatMap(inline);
+  return [];
+}
+
+export function checkQuestions(qs: Question[], where: string, err: (m: string) => void) {
+  const ids = new Set<string>();
+  for (const q of qs) {
+    const w = `${where} ${q.id}`;
+    if (ids.has(q.id)) err(`${w}: duplicate question id`);
+    ids.add(q.id);
+    switch (q.type) {
+      case "choice":
+        if (q.options.length < 2) err(`${w}: fewer than 2 options`);
+        if (!(q.answer >= 0 && q.answer < q.options.length)) err(`${w}: answer out of range`);
+        if (new Set(q.options).size !== q.options.length) err(`${w}: duplicate options`);
+        break;
+      case "blanks": {
+        const n = (q.text.match(/___/g) ?? []).length;
+        if (n !== q.blanks.length) err(`${w}: ${n} blanks in text, ${q.blanks.length} answers`);
+        for (const b of q.blanks) if (!b.length || !b.some((x) => q.chips.some((c) => skeleton(c) === skeleton(x)))) err(`${w}: a blank's answer is not among the chips`);
+        break;
+      }
+      case "build":
+        if (q.words.length < 2) err(`${w}: build needs 2+ words`);
+        break;
+      case "match":
+        if (q.pairs.length < 2) err(`${w}: match needs 2+ pairs`);
+        if (new Set(q.pairs.map((p) => p[1])).size !== q.pairs.length) err(`${w}: two pairs share an answer`);
+        break;
+      case "type":
+        if (!q.accept.length) err(`${w}: no accepted answer`);
+        break;
+      case "tokens": {
+        const n = tokenize(q.sentence).filter((p) => !p.p).length;
+        if (!q.answer.length || q.answer.some((i) => i < 0 || i >= n)) err(`${w}: token index out of range`);
+        break;
+      }
+    }
+  }
+}
+
+export function levelForRule(n: number): LevelId {
+  return n <= 27 ? "L2" : n <= 51 ? "L3" : n <= 70 ? "L4" : n <= 97 ? "L5" : "L6";
+}
+
+function compactRanges(ns: number[]): string {
+  const out: string[] = [];
+  for (let i = 0; i < ns.length; i++) {
+    let j = i;
+    while (j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++;
+    out.push(i === j ? `${ns[i]}` : `${ns[i]}–${ns[j]}`);
+    i = j;
+  }
+  return out.join(", ");
+}
+
+export type { ReviewStatus };
