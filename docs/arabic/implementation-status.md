@@ -64,7 +64,7 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
 - **Phase A** (audit and foundations): references read in full and the audit written. In progress: schema, libs, pipeline, shell.
 
 ## Next steps
-1. Phase C screens: review (`/arabic/review`, summary), bank (vocabulary + grammar tabs), grammar level list, rule detail + exercises, word detail.
+1. Phase C screens DONE (d4ed9dd, not yet browser-tested): review + summary, bank (vocab/grammar), grammar level, rule detail + exercises, word detail. Next: write a browser test for them (like ar1.cjs). STILL DEAD LINKS from home/inspector: /arabic/progress, /progress/quran, /settings, /dictionary (+roots, words/*/quran), /quran, /books.
 2. Phase D: progress + Qur'an words, settings, dictionary (search, root, word, in the Qur'an), Qur'an reader with inspector (per-segment corpus file), books (shelf, overview, reader).
 3. Phase E content: L1 script lessons; topics 2–13 lexicon (transcribe pp15–20) and chapters 2–13; rules 5–110; books.
 4. Phase F: visual QA vs 41 screens (docs/arabic/visual-qa.md), light theme, desktop, accessibility, build.
