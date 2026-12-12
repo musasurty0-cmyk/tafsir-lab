@@ -213,10 +213,10 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
       }
     }
     // regular verb conjugations of a known verb: past + person ending, present prefix (+ ending), future سَ
-    if (!found.length) {
+    const conjugated = (word: string): { hits: Hit[]; fut: boolean } => {
       const verbs = (k: string, kind: "past" | "present") => (kind === "past" ? (idx.get(k) ?? []).filter((h) => h.lex.pos === "verb" && !h.form) : (presentTail.get(k) ?? []));
-      let rest = sk, fut = false;
-      if (rest.startsWith("س") && /^س[أنتي]/.test(rest) && rest.length > 4) { rest = rest.slice(1); fut = true; }
+      let rest = word, fut = false;
+      if (/^س[أنتي]/.test(rest) && rest.length > 4) { rest = rest.slice(1); fut = true; }
       const out: Hit[] = [];
       if (!fut) for (const suf of ["تما", "تم", "تن", "نا", "وا", "ت", "ا", "ن"]) {
         if (rest.endsWith(suf) && rest.length > suf.length + 1) out.push(...verbs(rest.slice(0, -suf.length), "past").map((h) => ({ lex: h.lex, form: { ar: tok.t, kind: "past" as FormKind } })));
@@ -230,8 +230,12 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
           if (out.length) break;
         }
       }
-      for (const h of out) found.push({ hit: h, article: false, pre: [], suf: null });
-      if (fut && found.length) futureTok = true;
+      return { hits: out, fut: fut && out.length > 0 };
+    };
+    if (!found.length) {
+      const c = conjugated(sk);
+      for (const h of c.hits) found.push({ hit: h, article: false, pre: [], suf: null });
+      if (c.fut) futureTok = true;
     }
     if (!found.length) {
       // clitics, a closed list: wa/fa, then bi/li/ka, then a pronoun suffix; each only if the rest is a known word
@@ -245,7 +249,15 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
         variants.push({ sk: P.sk === "ل" && rest.startsWith("ل") ? "ا" + rest : rest, pre: [...v.pre, { lex: P.lex, chips: ["jarr"] }] });
       }
       for (const v of variants) {
-        if (v.pre.length) tryStem(v.sk, v.pre, null);
+        if (v.pre.length) {
+          const before = found.length;
+          tryStem(v.sk, v.pre, null);
+          if (found.length === before) {
+            const c = conjugated(v.sk);
+            for (const h of c.hits) found.push({ hit: h, article: false, pre: v.pre, suf: null });
+            if (c.fut) futureTok = true;
+          }
+        }
         for (const S of SUFFIXES) if (v.sk.endsWith(S.sk) && v.sk.length > S.sk.length + 1) tryStem(v.sk.slice(0, -S.sk.length), v.pre, S);
       }
     }

@@ -85,7 +85,7 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
 1. **Phase E content**, the biggest remaining piece:
    - L1 script lessons, so onboarding's "Start with the alphabet" opens.
    - ~~Vocabulary transcription~~ **DONE (12 Dec):** all 13 topics in `content/lexicon/t01-02…t13.ts`, 1,210 forms in 621 entries. Every topic count matches the appendix, verified by script. There are 329 distinct roots against the PDF's claimed 340, because names, loanwords and particles get no root rather than a guessed one. 277 entries map to the Qurʾān automatically (vowels and part of speech must agree), 31 by hand, and 11 are checked as absent.
-   - Chapters 2–13 (L2). **Chapters 2 and 3 DONE** (rules 5–11, 13, 24, 26). Then Chapter 4, "Daily Life": verbs, r15–r20 (past, present, command, fāʿil, jumla fiʿliyya), r25@2 (ثُمَّ), r27 nidāʾ (يَا).
+   - Chapters 2–13 (L2). **Chapters 2–4 DONE** (rules 5–11, 13, 15–18, 20, 24, 26, 27). Next is Chapter 5, Food and Drink (t05): r21 transitive/intransitive (the object), r25@2 (فَ, أَوْ), more verbs. Then Chapter 6 Prayer, 7 Studies (r26@2 لَمْ), 8 Professions, 9 Shopping (r19 future سَوْفَ, r26@3 لَيْسَ), 10 Weather, 11–13 stories (readings retell Qurʾānic stories; cite the āyāt, invent nothing). Then Chapter 4, "Daily Life": verbs, r15–r20 (past, present, command, fāʿil, jumla fiʿliyya), r25@2 (ثُمَّ), r27 nidāʾ (يَا).
    - Rules 5–11, 13, 15–21, 24, 26, 27 for L2, then 28–110 with lessons for L3–L6.
    - More books.
 2. **Phase F:**
