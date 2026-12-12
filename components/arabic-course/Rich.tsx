@@ -20,8 +20,8 @@ export function parse(text: string, onWord?: (ar: string) => void): ReactNode[] 
     if (m[1] !== undefined) {
       const ar = m[1], gloss = m[2];
       out.push(onWord
-        ? <button key={k++} type="button" className="ar-inline" lang="ar" dir="rtl" title={gloss} onClick={() => onWord(ar)}>{ar}</button>
-        : <span key={k++} className="ar-inline" lang="ar" dir="rtl" title={gloss}>{ar}</span>);
+        ? <button key={k++} type="button" className="ac-inline" lang="ar" dir="rtl" title={gloss} onClick={() => onWord(ar)}>{ar}</button>
+        : <span key={k++} className="ac-inline" lang="ar" dir="rtl" title={gloss}>{ar}</span>);
     } else if (m[3] !== undefined) out.push(<strong key={k++}>{m[3]}</strong>);
     else if (m[4] !== undefined) out.push(<em key={k++}>{m[4]}</em>);
     last = re.lastIndex;

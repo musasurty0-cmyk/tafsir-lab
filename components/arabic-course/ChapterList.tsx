@@ -11,9 +11,9 @@ export default function ChapterList({ levels, current, chapters }: { levels: Lv[
   const router = useRouter();
   const lv = levels.find((l) => l.id === current)!;
   return (
-    <div className="ar-page">
-      <div className="ar-row" style={{ justifyContent: "flex-end" }}>
-        <label className="ar-select">
+    <div className="ac-page">
+      <div className="ac-row" style={{ justifyContent: "flex-end" }}>
+        <label className="ac-select">
           <ChevronDown size={18} aria-hidden="true" />
           <span className="sr-only">Level</span>
           <select value={current} onChange={(e) => router.push(`/arabic/chapters?level=${e.target.value}`)}
@@ -22,25 +22,25 @@ export default function ChapterList({ levels, current, chapters }: { levels: Lv[
           </select>
         </label>
       </div>
-      <h1 className="ar-h1" style={{ marginTop: 8 }}>Chapters</h1>
-      <p className="ar-sub">Level {lv.id.slice(1)} · {lv.titleEn}{lv.cefr ? ` (${lv.cefr})` : ""}</p>
+      <h1 className="ac-h1" style={{ marginTop: 8 }}>Chapters</h1>
+      <p className="ac-sub">Level {lv.id.slice(1)} · {lv.titleEn}{lv.cefr ? ` (${lv.cefr})` : ""}</p>
       <div style={{ marginTop: 20 }}>
-        {chapters.length === 0 && <div className="ar-empty"><h2>No chapters published in this level yet.</h2><p>They will appear here as they are written. Earlier levels are open now.</p></div>}
+        {chapters.length === 0 && <div className="ac-empty"><h2>No chapters published in this level yet.</h2><p>They will appear here as they are written. Earlier levels are open now.</p></div>}
         {chapters.map((c) => {
           const body = (
             <>
               <ChapterIcon k={c.icon} />
               <div style={{ minWidth: 0 }}>
                 <h3>{c.titleEn}</h3>
-                <div className="ar-muted" style={{ fontSize: 14 }}>{c.lessons} lessons</div>
-                {!c.locked && <div className="ar-bar" style={{ marginTop: 8 }}><i style={{ width: `${c.lessons ? (100 * c.passed) / c.lessons : 0}%`, background: "var(--a-ink)" }} /></div>}
+                <div className="ac-muted" style={{ fontSize: 14 }}>{c.lessons} lessons</div>
+                {!c.locked && <div className="ac-bar" style={{ marginTop: 8 }}><i style={{ width: `${c.lessons ? (100 * c.passed) / c.lessons : 0}%`, background: "var(--a-ink)" }} /></div>}
               </div>
-              {c.locked ? <Lock className="ar-lock" aria-label="Locked" /> : <ChevronRight className="ar-muted" aria-hidden="true" />}
+              {c.locked ? <Lock className="ac-lock" aria-label="Locked" /> : <ChevronRight className="ac-muted" aria-hidden="true" />}
             </>
           );
           return c.locked
-            ? <div key={c.id} className="ar-chrow" data-locked="true" aria-label={`${c.titleEn}, locked until the chapter before it is finished`}>{body}</div>
-            : <Link key={c.id} href={`/arabic/chapters/${c.id}`} className="ar-chrow ar-card--link">{body}</Link>;
+            ? <div key={c.id} className="ac-chrow" data-locked="true" aria-label={`${c.titleEn}, locked until the chapter before it is finished`}>{body}</div>
+            : <Link key={c.id} href={`/arabic/chapters/${c.id}`} className="ac-chrow ac-card--link">{body}</Link>;
         })}
       </div>
     </div>

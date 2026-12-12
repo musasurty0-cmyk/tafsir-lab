@@ -16,12 +16,12 @@ export default function WordActions({ itemId, inVocab, origin, bookmarked }: { i
     setBusy(false);
   };
   return (
-    <div className="ar-row" style={{ flexWrap: "wrap", marginTop: 14 }}>
-      {!inVocab && <button className="ar-btn ar-btn--sm" disabled={busy} onClick={() => run("add")}><Plus size={16} /> Add to my vocabulary</button>}
-      {inVocab && <span className="ar-row" style={{ gap: 6, color: "var(--a-green)", fontWeight: 600 }}><Check size={18} /> In your vocabulary{origin === "lesson" ? " (from a lesson)" : ""}</span>}
-      {inVocab && <button className="ar-btn ar-btn--quiet ar-btn--sm" disabled={busy} onClick={() => run(bookmarked ? "unbookmark" : "bookmark")} aria-pressed={bookmarked}>{bookmarked ? <BookmarkCheck size={16} /> : <Bookmark size={16} />} {bookmarked ? "Bookmarked" : "Bookmark"}</button>}
-      {inVocab && origin === "manual" && <button className="ar-link" disabled={busy} onClick={() => run("remove")}>Remove</button>}
-      {err && <p className="ar-error" role="alert" style={{ width: "100%" }}>{err}</p>}
+    <div className="ac-row" style={{ flexWrap: "wrap", marginTop: 14 }}>
+      {!inVocab && <button className="ac-btn ac-btn--sm" disabled={busy} onClick={() => run("add")}><Plus size={16} /> Add to my vocabulary</button>}
+      {inVocab && <span className="ac-row" style={{ gap: 6, color: "var(--a-green)", fontWeight: 600 }}><Check size={18} /> In your vocabulary{origin === "lesson" ? " (from a lesson)" : ""}</span>}
+      {inVocab && <button className="ac-btn ac-btn--quiet ac-btn--sm" disabled={busy} onClick={() => run(bookmarked ? "unbookmark" : "bookmark")} aria-pressed={bookmarked}>{bookmarked ? <BookmarkCheck size={16} /> : <Bookmark size={16} />} {bookmarked ? "Bookmarked" : "Bookmark"}</button>}
+      {inVocab && origin === "manual" && <button className="ac-link" disabled={busy} onClick={() => run("remove")}>Remove</button>}
+      {err && <p className="ac-error" role="alert" style={{ width: "100%" }}>{err}</p>}
     </div>
   );
 }

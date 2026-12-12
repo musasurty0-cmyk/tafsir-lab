@@ -26,16 +26,16 @@ export default function Reader({ sentences, status, selected, onPick, showEnglis
   const [en, setEn] = useState(!!showEnglish);
   return (
     <>
-    <div className="ar-reading-tools">
-      <span className="ar-muted" style={{ fontSize: 13 }}>{voice.available ? "▸ plays a device voice (synthesised)" : "Audio needs an Arabic voice on this device"}</span>
-      <button type="button" role="switch" aria-checked={en} className="ar-switch" onClick={() => setEn((v) => !v)}><i aria-hidden="true" />English</button>
+    <div className="ac-reading-tools">
+      <span />
+      <button type="button" role="switch" aria-checked={en} className="ac-switch" onClick={() => setEn((v) => !v)}><i aria-hidden="true" />English</button>
     </div>
-    <div className="ar-reading" role="list">
+    <div className="ac-reading" role="list">
       {sentences.map((s) => (
-        <div key={s.id} className="ar-line" role="listitem">
+        <div key={s.id} className="ac-line" role="listitem">
           <button
             type="button"
-            className="ar-line__play"
+            className="ac-line__play"
             onClick={() => voice.speak(s.ar, s.id)}
             disabled={!voice.available}
             aria-label={voice.available ? `Play this sentence (${voice.label})` : "Audio unavailable: no Arabic voice on this device"}
@@ -44,15 +44,15 @@ export default function Reader({ sentences, status, selected, onPick, showEnglis
             {voice.speaking === s.id ? <Pause /> : <Play />}
           </button>
           <div>
-            {s.speaker && <span className="ar-line__speaker">{s.speaker}</span>}
-            <p className="ar-line__text" lang="ar" dir="rtl" style={{ margin: 0 }}>
+            {s.speaker && <span className="ac-line__speaker">{s.speaker}</span>}
+            <p className="ac-line__text" lang="ar" dir="rtl" style={{ margin: 0 }}>
               {s.tokens.map((t) => (
                 <Fragment key={t.i}>
                   {t.p ? t.t : (
                     <span
                       role="button"
                       tabIndex={0}
-                      className="ar-tok"
+                      className="ac-tok"
                       data-st={t.lex ? status[t.lex] : undefined}
                       aria-pressed={selected?.s === s.id && selected.i === t.i}
                       aria-label={`${t.t}${t.gloss ? `: ${t.gloss}` : ""}`}
@@ -64,7 +64,7 @@ export default function Reader({ sentences, status, selected, onPick, showEnglis
                 </Fragment>
               ))}
             </p>
-            {en && <p className="ar-line__en" style={{ margin: "4px 0 0" }}>{s.en}</p>}
+            {en && <p className="ac-line__en" style={{ margin: "4px 0 0" }}>{s.en}</p>}
           </div>
         </div>
       ))}
@@ -75,10 +75,10 @@ export default function Reader({ sentences, status, selected, onPick, showEnglis
 
 export function StatusLegend() {
   return (
-    <div className="ar-legend" aria-label="Underline colours">
-      <span className="ar-status-needs_practice"><i />Needs practice</span>
-      <span className="ar-status-learning"><i />Learning</span>
-      <span className="ar-status-mastered"><i />Mastered</span>
+    <div className="ac-legend" aria-label="Underline colours">
+      <span className="ac-status-needs_practice"><i />Needs practice</span>
+      <span className="ac-status-learning"><i />Learning</span>
+      <span className="ac-status-mastered"><i />Mastered</span>
     </div>
   );
 }

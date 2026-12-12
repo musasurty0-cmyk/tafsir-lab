@@ -87,7 +87,7 @@ export default function ReviewSession({ data, bookmarked: bm0 }: { data: Session
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest("input,textarea,[contenteditable]")) return;
-      if (e.key === " " || e.key === "Enter") { if ((e.target as HTMLElement)?.closest("button,a") && !(e.target as HTMLElement).classList.contains("ar-rcard")) return; e.preventDefault(); setRevealed((r) => !r); }
+      if (e.key === " " || e.key === "Enter") { if ((e.target as HTMLElement)?.closest("button,a") && !(e.target as HTMLElement).classList.contains("ac-rcard")) return; e.preventDefault(); setRevealed((r) => !r); }
       else if (revealed && ["1", "2", "3"].includes(e.key)) grade(Number(e.key) as 1 | 2 | 3);
       else if (e.key === "ArrowRight") move(cur + 1);
       else if (e.key === "ArrowLeft") move(cur - 1);
@@ -124,24 +124,24 @@ export default function ReviewSession({ data, bookmarked: bm0 }: { data: Session
   const isBookmarked = bookmarked.has(it.itemId);
 
   return (
-    <div className="ar-review">
-      <div className="ar-review__glow ar-review__glow--bad" style={{ opacity: Math.max(0, Math.min(1, -lean)) }} />
-      <div className="ar-review__glow ar-review__glow--good" style={{ opacity: Math.max(0, Math.min(1, lean)) }} />
-      <div className="ar-rtop">
-        <Link href="/arabic/bank" className="ar-circle" aria-label="Leave review (your grades are saved)"><ArrowLeft /></Link>
-        <div className="ar-dots" aria-label={`Card ${cur + 1} of ${items.length}`}>
+    <div className="ac-review">
+      <div className="ac-review__glow ac-review__glow--bad" style={{ opacity: Math.max(0, Math.min(1, -lean)) }} />
+      <div className="ac-review__glow ac-review__glow--good" style={{ opacity: Math.max(0, Math.min(1, lean)) }} />
+      <div className="ac-rtop">
+        <Link href="/arabic/bank" className="ac-circle" aria-label="Leave review (your grades are saved)"><ArrowLeft /></Link>
+        <div className="ac-dots" aria-label={`Card ${cur + 1} of ${items.length}`}>
           {items.map((x, k) => <i key={x.itemId} data-cur={k === cur} data-done={!!x.graded} />)}
         </div>
-        <div className="ar-row" style={{ gap: 8 }}>
-          <span className="ar-pill" title="Cards left to grade" aria-label={`${remaining} left`}>{remaining}</span>
-          <button type="button" className="ar-pill ar-pill--outline" onClick={switchDir} aria-label={dir === "ar-en" ? "Arabic to English. Switch to English to Arabic" : "English to Arabic. Switch to Arabic to English"}>
-            {dir === "ar-en" ? <><span className="ar-ar">ع</span>→A</> : <>A→<span className="ar-ar">ع</span></>}
+        <div className="ac-row" style={{ gap: 8 }}>
+          <span className="ac-pill" title="Cards left to grade" aria-label={`${remaining} left`}>{remaining}</span>
+          <button type="button" className="ac-pill ac-pill--outline" onClick={switchDir} aria-label={dir === "ar-en" ? "Arabic to English. Switch to English to Arabic" : "English to Arabic. Switch to Arabic to English"}>
+            <span dir="ltr" style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>{dir === "ar-en" ? <><span lang="ar" style={{ fontFamily: "var(--font-arabic)", direction: "rtl" }}>ع</span><span>→</span><span>A</span></> : <><span>A</span><span>→</span><span lang="ar" style={{ fontFamily: "var(--font-arabic)", direction: "rtl" }}>ع</span></>}</span>
           </button>
         </div>
       </div>
 
-      <div className="ar-rtools">
-        <div className="ar-rtools__group">
+      <div className="ac-rtools">
+        <div className="ac-rtools__group">
           <button type="button" aria-label="Share this word" onClick={() => { const t = `${it.ar}: ${it.gloss}`; if (navigator.share) navigator.share({ text: t }).catch(() => {}); else navigator.clipboard?.writeText(t); }}><Share /></button>
           <button type="button" aria-pressed={isBookmarked} aria-label={isBookmarked ? "Remove bookmark" : "Bookmark this word"}
             onClick={async () => { const on = !isBookmarked; setBookmarked((b) => { const n = new Set(b); if (on) n.add(it.itemId); else n.delete(it.itemId); return n; }); await api("words", { action: on ? "bookmark" : "unbookmark", itemId: it.itemId }).catch(() => {}); }}>
@@ -151,10 +151,10 @@ export default function ReviewSession({ data, bookmarked: bm0 }: { data: Session
         <button type="button" aria-label="Report a problem with this card" onClick={() => setReport(true)}><MessageSquareWarning /></button>
       </div>
 
-      <div className="ar-rcard-wrap">
+      <div className="ac-rcard-wrap">
         <div
           ref={cardRef}
-          className="ar-rcard"
+          className="ac-rcard"
           role="button"
           tabIndex={0}
           aria-label={revealed ? "Card back. Grade with 1, 2 or 3" : "Card front. Press Enter to reveal"}
@@ -164,28 +164,28 @@ export default function ReviewSession({ data, bookmarked: bm0 }: { data: Session
           <Chips ids={it.chips} stagesDone={stagesDone} ctx={{ advanced: data.prefs.advancedChips }} />
           {showAr ? (
             <>
-              <div className="ar-flash__ar" lang="ar">{it.ar}</div>
-              {it.forms.length > 0 && <div className="ar-flash__forms" lang="ar">{it.forms.map((f) => f.ar).join("، ")}</div>}
-              <button type="button" className="ar-speak" disabled={!voice.available} title={voice.label}
+              <div className="ac-flash__ar" lang="ar">{it.ar}</div>
+              {it.forms.length > 0 && <div className="ac-flash__forms" lang="ar">{it.forms.map((f) => f.ar).join("، ")}</div>}
+              <button type="button" className="ac-speak" disabled={!voice.available} title={voice.label}
                 aria-label={voice.available ? `Hear it (${voice.label})` : "Audio unavailable on this device"}
                 onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}
                 onClick={(e) => { e.stopPropagation(); voice.speak(it.ar, it.itemId); }}><Volume2 /></button>
-              {revealed && <div className="ar-rcard__divider" />}
+              {revealed && <div className="ac-rcard__divider" />}
               {revealed && <div style={{ fontWeight: 650, fontSize: 20 }}>{it.gloss}</div>}
             </>
           ) : (
             <>
-              <div className="ar-flash__en">{it.gloss}</div>
+              <div className="ac-flash__en">{it.gloss}</div>
               {revealed && (
                 <>
-                  <div className="ar-rcard__divider" />
-                  {data.prefs.translit && it.tr && <div className="ar-tr">{it.tr}</div>}
-                  {it.senses.length > 0 && <><div className="ar-rcard__label">Also means</div><div>{it.senses.join(", ")}</div></>}
+                  <div className="ac-rcard__divider" />
+                  {data.prefs.translit && it.tr && <div className="ac-tr">{it.tr}</div>}
+                  {it.senses.length > 0 && <><div className="ac-rcard__label">Also means</div><div>{it.senses.join(", ")}</div></>}
                   {it.root && (
                     <>
-                      <div className="ar-rcard__label">Word family</div>
-                      <Link className="ar-link" href={`/arabic/dictionary/roots/${encodeURIComponent(it.root)}`} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
-                        <span className="ar-ar ar-ar--md" style={{ letterSpacing: ".25em" }}>{[...it.root].join(" ")}</span><ChevronRight size={16} />
+                      <div className="ac-rcard__label">Word family</div>
+                      <Link className="ac-link" href={`/arabic/dictionary/roots/${encodeURIComponent(it.root)}`} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
+                        <span className="ac-ar ac-ar--md" style={{ letterSpacing: ".25em" }}>{[...it.root].join(" ")}</span><ChevronRight size={16} />
                       </Link>
                     </>
                   )}
@@ -193,29 +193,29 @@ export default function ReviewSession({ data, bookmarked: bm0 }: { data: Session
               )}
             </>
           )}
-          {!revealed && !it.graded && <div className="ar-flash__hint">tap to reveal · swipe to grade<br /><Hand size={18} aria-hidden="true" /></div>}
-          {it.graded && <div className="ar-graded-tag">Graded {it.graded.rating === 1 ? "Again" : it.graded.rating === 2 ? "Hard" : "Good"}</div>}
+          {!revealed && !it.graded && <div className="ac-flash__hint">tap to reveal · swipe to grade<br /><Hand size={18} aria-hidden="true" /></div>}
+          {it.graded && <div className="ac-graded-tag">Graded {it.graded.rating === 1 ? "Again" : it.graded.rating === 2 ? "Hard" : "Good"}</div>}
         </div>
       </div>
 
       {revealed && !it.graded && (
-        <div className="ar-grades" role="group" aria-label="How well did you recall it?">
-          <button type="button" className="ar-grade ar-grade--again" onClick={() => grade(1)} disabled={busy} aria-label={`Again (1): see it again in ${wait(it.next?.["1"], now)}`} title="Again (1)"><span><X /><small>{wait(it.next?.["1"], now)}</small></span></button>
-          <button type="button" className="ar-grade ar-grade--hard" onClick={() => grade(2)} disabled={busy} aria-label={`Hard (2): next in ${wait(it.next?.["2"], now)}`} title="Hard (2)"><span><Minus /><small>{wait(it.next?.["2"], now)}</small></span></button>
-          <button type="button" className="ar-grade ar-grade--good" onClick={() => grade(3)} disabled={busy} aria-label={`Good (3): next in ${wait(it.next?.["3"], now)}`} title="Good (3)"><span><Check /><small>{wait(it.next?.["3"], now)}</small></span></button>
+        <div className="ac-grades" role="group" aria-label="How well did you recall it?">
+          <button type="button" className="ac-grade ac-grade--again" onClick={() => grade(1)} disabled={busy} aria-label={`Again (1): see it again in ${wait(it.next?.["1"], now)}`} title="Again (1)"><span><X /><small>{wait(it.next?.["1"], now)}</small></span></button>
+          <button type="button" className="ac-grade ac-grade--hard" onClick={() => grade(2)} disabled={busy} aria-label={`Hard (2): next in ${wait(it.next?.["2"], now)}`} title="Hard (2)"><span><Minus /><small>{wait(it.next?.["2"], now)}</small></span></button>
+          <button type="button" className="ac-grade ac-grade--good" onClick={() => grade(3)} disabled={busy} aria-label={`Good (3): next in ${wait(it.next?.["3"], now)}`} title="Good (3)"><span><Check /><small>{wait(it.next?.["3"], now)}</small></span></button>
         </div>
       )}
-      {data.mode === "practice" && <p className="ar-center-note" style={{ fontSize: 13 }}>Practice: grades here do not change your review schedule.</p>}
-      {err && <p className="ar-error" role="alert" style={{ margin: "12px 24px 0" }}>{err}</p>}
+      {data.mode === "practice" && <p className="ac-center-note" style={{ fontSize: 13 }}>Practice: grades here do not change your review schedule.</p>}
+      {err && <p className="ac-error" role="alert" style={{ margin: "12px 24px 0" }}>{err}</p>}
 
-      <div className="ar-rnav">
+      <div className="ac-rnav">
         <button type="button" onClick={() => move(cur - 1)} disabled={cur === 0} aria-label="Previous card"><ChevronLeft /></button>
         <span>{cur + 1} / {items.length}</span>
         <button type="button" onClick={() => move(cur + 1)} disabled={cur === items.length - 1} aria-label="Next card"><ChevronRight /></button>
       </div>
-      {remaining === 0 && <div style={{ padding: "0 24px 30px" }}><button className="ar-btn ar-btn--block" onClick={finish}>See summary</button></div>}
+      {remaining === 0 && <div style={{ padding: "0 24px 30px" }}><button className="ac-btn ac-btn--block" onClick={finish}>See summary</button></div>}
 
-      {undo && <div className="ar-toast" role="status">Graded {undo.label}<button onClick={doUndo}>Undo</button></div>}
+      {undo && <div className="ac-toast" role="status">Graded {undo.label}<button onClick={doUndo}>Undo</button></div>}
       {report && <ReportCard itemId={it.itemId} onClose={() => setReport(false)} />}
     </div>
   );
@@ -226,17 +226,17 @@ function ReportCard({ itemId, onClose }: { itemId: string; onClose: () => void }
   const [sent, setSent] = useState(false);
   return (
     <>
-      <div className="ar-scrim" onClick={onClose} aria-hidden="true" />
-      <div className="ar-sheet" role="dialog" aria-modal="true" aria-label="Report a problem" style={{ textAlign: "left" }}>
-        <div className="ar-sheet__handle" />
+      <div className="ac-scrim" onClick={onClose} aria-hidden="true" />
+      <div className="ac-sheet" role="dialog" aria-modal="true" aria-label="Report a problem" style={{ textAlign: "left" }}>
+        <div className="ac-sheet__handle" />
         {sent ? <p>Thank you. It has been sent to the team.</p> : (
           <>
-            <h2 className="ar-h2">Report a problem?</h2>
-            <p className="ar-muted">Tell us what is wrong with this card. Only your words and the card are sent: no screenshot.</p>
-            <textarea className="ar-type" style={{ fontFamily: "var(--font-sans)", direction: "ltr", textAlign: "left", fontSize: 16 }} rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="What is wrong?" />
-            <div className="ar-row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
-              <button className="ar-btn ar-btn--quiet ar-btn--sm" onClick={onClose}>Not now</button>
-              <button className="ar-btn ar-btn--sm" disabled={!text.trim()} onClick={async () => { await api("feedback", { route: "/arabic/review", ref: itemId, text }).catch(() => {}); setSent(true); }}>Send</button>
+            <h2 className="ac-h2">Report a problem?</h2>
+            <p className="ac-muted">Tell us what is wrong with this card. Only your words and the card are sent: no screenshot.</p>
+            <textarea className="ac-type" style={{ fontFamily: "var(--font-sans)", direction: "ltr", textAlign: "left", fontSize: 16 }} rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="What is wrong?" />
+            <div className="ac-row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+              <button className="ac-btn ac-btn--quiet ac-btn--sm" onClick={onClose}>Not now</button>
+              <button className="ac-btn ac-btn--sm" disabled={!text.trim()} onClick={async () => { await api("feedback", { route: "/arabic/review", ref: itemId, text }).catch(() => {}); setSent(true); }}>Send</button>
             </div>
           </>
         )}

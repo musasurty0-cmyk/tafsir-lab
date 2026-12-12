@@ -1,6 +1,6 @@
 "use client";
 /**
- * The Arabic module's frame: its own visual system (.ar-app), the reader's
+ * The Arabic module's frame: its own visual system (.ac-app), the reader's
  * text size, and the floating dock on the four main places.
  */
 import Link from "next/link";
@@ -20,16 +20,16 @@ const DOCKED = (p: string) => p === "/arabic" || p.startsWith("/arabic/chapters"
 export default function Shell({ children, fontScale, lineHeight }: { children: ReactNode; fontScale: number; lineHeight: number }) {
   const path = usePathname() ?? "/arabic";
   return (
-    <div className="ar-app" style={{ "--ar-scale": fontScale, "--ar-lh": lineHeight } as CSSProperties}>
+    <div className="ac-app" style={{ "--ar-scale": fontScale, "--ar-lh": lineHeight } as CSSProperties}>
       {children}
       {DOCKED(path) && (
-        <nav className="ar-dock" aria-label="Arabic">
-          <div className="ar-dock__bar">
+        <nav className="ac-dock" aria-label="Arabic">
+          <div className="ac-dock__bar">
             {TABS.map(({ href, label, Icon, match }) => (
-              <Link key={href} href={href} className="ar-dock__item" aria-label={label} title={label} aria-current={match(path) ? "page" : undefined}><Icon /></Link>
+              <Link key={href} href={href} className="ac-dock__item" aria-label={label} title={label} aria-current={match(path) ? "page" : undefined}><Icon /></Link>
             ))}
           </div>
-          <Link href="/arabic/dictionary" className="ar-dock__search" aria-label="Dictionary search" title="Dictionary"><Search /></Link>
+          <Link href="/arabic/dictionary" className="ac-dock__search" aria-label="Dictionary search" title="Dictionary"><Search /></Link>
         </nav>
       )}
     </div>

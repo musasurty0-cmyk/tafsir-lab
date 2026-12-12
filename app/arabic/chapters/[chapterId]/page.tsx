@@ -12,10 +12,10 @@ export default async function ChapterPage({ params }: { params: Promise<{ chapte
   if (!ch) notFound();
   const lessons = ch.lessons.map((id) => c.cat.lessons.find((l) => l.id === id)!).filter(Boolean);
   return (
-    <div className="ar-page">
-      <header className="ar-top">
-        <Link href={`/arabic/chapters?level=${ch.levelId}`} className="ar-circle" aria-label="Back to chapters"><ArrowLeft /></Link>
-        <div className="ar-top__title"><b>{ch.titleEn}</b><small className="ar-ar" lang="ar">{ch.titleAr}</small></div>
+    <div className="ac-page">
+      <header className="ac-top">
+        <Link href={`/arabic/chapters?level=${ch.levelId}`} className="ac-circle" aria-label="Back to chapters"><ArrowLeft /></Link>
+        <div className="ac-top__title"><b>{ch.titleEn}</b><small className="ac-ar" lang="ar">{ch.titleAr}</small></div>
         <span />
       </header>
       <div style={{ marginTop: 8 }}>
@@ -24,19 +24,19 @@ export default async function ChapterPage({ params }: { params: Promise<{ chapte
           const locked = st === "locked";
           const body = (
             <>
-              {st === "passed" ? <span className="ar-lrow__n" data-done="true" aria-label="Passed"><Check size={18} /></span>
-                : locked ? <Lock className="ar-lock" style={{ justifySelf: "center" }} aria-label="Locked" />
-                : <span className="ar-lrow__n" aria-hidden="true">{l.order}</span>}
+              {st === "passed" ? <span className="ac-lrow__n" data-done="true" aria-label="Passed"><Check size={18} /></span>
+                : locked ? <Lock className="ac-lock" style={{ justifySelf: "center" }} aria-label="Locked" />
+                : <span className="ac-lrow__n" aria-hidden="true">{l.order}</span>}
               <div style={{ minWidth: 0 }}>
-                <h3>{l.titleEn}: <span className="ar-ar" lang="ar">{l.titleAr}</span></h3>
-                <div className="ar-muted" style={{ fontSize: 14 }}>{l.words.length} {l.words.length === 1 ? "word" : "words"} · {l.minutes} min{st === "started" ? " · in progress" : ""}</div>
+                <h3>{l.titleEn}: <span className="ac-ar" lang="ar">{l.titleAr}</span></h3>
+                <div className="ac-muted" style={{ fontSize: 14 }}>{l.words.length} {l.words.length === 1 ? "word" : "words"} · {l.minutes} min{st === "started" ? " · in progress" : ""}</div>
               </div>
-              {!locked && <ChevronRight className="ar-muted" aria-hidden="true" />}
+              {!locked && <ChevronRight className="ac-muted" aria-hidden="true" />}
             </>
           );
           return locked
-            ? <Link key={l.id} href={`/arabic/lessons/${l.id}`} className="ar-lrow" data-locked="true" aria-label={`${l.titleEn}, locked: preview`}>{body}</Link>
-            : <Link key={l.id} href={`/arabic/lessons/${l.id}`} className="ar-lrow ar-card--link">{body}</Link>;
+            ? <Link key={l.id} href={`/arabic/lessons/${l.id}`} className="ac-lrow" data-locked="true" aria-label={`${l.titleEn}, locked: preview`}>{body}</Link>
+            : <Link key={l.id} href={`/arabic/lessons/${l.id}`} className="ac-lrow ac-card--link">{body}</Link>;
         })}
       </div>
     </div>

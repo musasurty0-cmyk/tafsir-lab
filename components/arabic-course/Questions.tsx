@@ -29,9 +29,9 @@ export default function QuestionView(p: Props) {
   };
   const prompt = "prompt" in p.q && p.q.prompt ? p.q.prompt : title[p.q.type];
   return (
-    <section className="ar-q" id={`q-${p.q.id}`} data-missing={p.missing ? "true" : undefined} aria-labelledby={`qt-${p.q.id}`}>
-      <h3 className="ar-q__title" id={`qt-${p.q.id}`}>{p.n}. <Rich text={prompt} /></h3>
-      {"en" in p.q && p.q.en && <p className="ar-q__en">{p.q.en}</p>}
+    <section className="ac-q" id={`q-${p.q.id}`} data-missing={p.missing ? "true" : undefined} aria-labelledby={`qt-${p.q.id}`}>
+      <h3 className="ac-q__title" id={`qt-${p.q.id}`}>{p.n}. <Rich text={prompt} /></h3>
+      {"en" in p.q && p.q.en && <p className="ac-q__en">{p.q.en}</p>}
       {p.q.type === "choice" && <Choice {...p} q={p.q} />}
       {p.q.type === "blanks" && <Blanks {...p} q={p.q} />}
       {p.q.type === "build" && <Build {...p} q={p.q} />}
@@ -45,7 +45,7 @@ export default function QuestionView(p: Props) {
 
 function Feedback({ r }: { r: QuestionResult }) {
   return (
-    <div className={`ar-feedback ${r.correct ? "ar-feedback--right" : "ar-feedback--wrong"}`} role="status">
+    <div className={`ac-feedback ${r.correct ? "ac-feedback--right" : "ac-feedback--wrong"}`} role="status">
       <b>{r.correct ? "Correct" : r.earned > 0 ? `Partly right (${Math.round((100 * r.earned) / r.possible)}%)` : "Not quite"}</b>
       {!r.correct && <div>You gave: <span lang="ar" dir="auto">{r.given || "nothing"}</span></div>}
       {!r.correct && <div>Expected: <span lang="ar" dir="auto">{r.expected}</span></div>}
@@ -62,7 +62,7 @@ function Choice({ q, seed, answer, onChange, result, locked }: Props & { q: Extr
         const checked = answer === i;
         const res = result ? (i === q.answer ? "right" : checked ? "wrong" : undefined) : undefined;
         return (
-          <button key={i} type="button" role="radio" aria-checked={checked} className="ar-opt" data-result={res} disabled={locked}
+          <button key={i} type="button" role="radio" aria-checked={checked} className="ac-opt" data-result={res} disabled={locked}
             onClick={() => onChange(i)}>
             <span style={{ flex: 1 }}><Rich text={q.options[i]} /></span>
           </button>
@@ -88,22 +88,22 @@ function Blanks({ q, seed, answer, onChange, locked }: Props & { q: Extract<Ques
   const clear = (k: number) => { const next = [...filled]; next[k] = ""; onChange(next); };
   return (
     <>
-      <div className="ar-sentence" lang="ar">
+      <div className="ac-sentence" lang="ar">
         {parts.map((t, k) => (
           <span key={k} style={{ display: "contents" }}>
             {t.trim() && <span>{t.trim()}</span>}
             {k < parts.length - 1 && (
-              <button type="button" className="ar-slot" data-filled={!!filled[k]} disabled={locked}
+              <button type="button" className="ac-slot" data-filled={!!filled[k]} disabled={locked}
                 aria-label={filled[k] ? `Blank ${k + 1}: ${filled[k]}. Tap to clear` : `Blank ${k + 1}, empty`}
                 onClick={() => filled[k] && clear(k)}>{filled[k] || ""}</button>
             )}
           </span>
         ))}
       </div>
-      <div className="ar-wordbank" aria-label="Words to choose from">
+      <div className="ac-wordbank" aria-label="Words to choose from">
         {chipOrder.map((i) => {
           const c = q.chips[i];
-          return <button key={i} type="button" className="ar-wchip" lang="ar" disabled={locked || !avail(c)} onClick={() => put(c)}>{c}</button>;
+          return <button key={i} type="button" className="ac-wchip" lang="ar" disabled={locked || !avail(c)} onClick={() => put(c)}>{c}</button>;
         })}
       </div>
     </>
@@ -122,16 +122,16 @@ function Build({ q, seed, answer, onChange, locked }: Props & { q: Extract<Quest
   const set = (b: number[]) => { setBuilt(b); onChange(b.map((i) => all[i])); };
   return (
     <>
-      <div className="ar-buildbox" aria-label="Your sentence">
-        {built.length === 0 && <span className="ar-buildbox__ph">Tap the words in order</span>}
+      <div className="ac-buildbox" aria-label="Your sentence">
+        {built.length === 0 && <span className="ac-buildbox__ph">Tap the words in order</span>}
         {built.map((i, k) => (
-          <button key={`${i}-${k}`} type="button" className="ar-wchip" lang="ar" disabled={locked} aria-label={`${all[i]}, word ${k + 1}. Tap to remove`}
+          <button key={`${i}-${k}`} type="button" className="ac-wchip" lang="ar" disabled={locked} aria-label={`${all[i]}, word ${k + 1}. Tap to remove`}
             onClick={() => set(built.filter((_, j) => j !== k))}>{all[i]}</button>
         ))}
       </div>
-      <div className="ar-wordbank">
-        {order.map((i) => <button key={i} type="button" className="ar-wchip" lang="ar" disabled={locked || built.includes(i)} onClick={() => set([...built, i])}>{all[i]}</button>)}
-        {built.length > 0 && !locked && <button type="button" className="ar-btn ar-btn--quiet ar-btn--sm" onClick={() => set([])}><RotateCcw size={16} /> Reset</button>}
+      <div className="ac-wordbank">
+        {order.map((i) => <button key={i} type="button" className="ac-wchip" lang="ar" disabled={locked || built.includes(i)} onClick={() => set([...built, i])}>{all[i]}</button>)}
+        {built.length > 0 && !locked && <button type="button" className="ac-btn ac-btn--quiet ac-btn--sm" onClick={() => set([])}><RotateCcw size={16} /> Reset</button>}
       </div>
     </>
   );
@@ -165,19 +165,19 @@ function Match({ q, seed, answer, onChange, locked }: Props & { q: Extract<Quest
     if (sel?.side === "l") link(sel.i, r); else setSel(sel?.side === "r" && sel.i === r ? null : { side: "r", i: r });
   };
   return (
-    <div className="ar-match">
-      <div className="ar-match__col" role="group" aria-label="Arabic">
+    <div className="ac-match">
+      <div className="ac-match__col" role="group" aria-label="Arabic">
         {left.map((l) => (
-          <button key={l} type="button" className="ar-mitem ar-mitem--ar" lang="ar" data-pair={pairs[l] >= 0 ? colour(l) : undefined}
+          <button key={l} type="button" className="ac-mitem ac-mitem--ar" lang="ar" data-pair={pairs[l] >= 0 ? colour(l) : undefined}
             aria-pressed={sel?.side === "l" && sel.i === l} aria-label={`${q.pairs[l][0]}${pairs[l] >= 0 ? `, matched with ${q.pairs[pairs[l]][1]}` : ""}`}
             onClick={() => tapL(l)}>{q.pairs[l][0]}</button>
         ))}
       </div>
-      <div className="ar-match__col" role="group" aria-label="English">
+      <div className="ac-match__col" role="group" aria-label="English">
         {right.map((r) => {
           const owner = pairs.indexOf(r);
           return (
-            <button key={r} type="button" className="ar-mitem" data-pair={owner >= 0 ? colour(owner) : undefined}
+            <button key={r} type="button" className="ac-mitem" data-pair={owner >= 0 ? colour(owner) : undefined}
               aria-pressed={sel?.side === "r" && sel.i === r} aria-label={`${q.pairs[r][1]}${owner >= 0 ? `, matched with ${q.pairs[owner][0]}` : ""}`}
               onClick={() => tapR(r)}>{q.pairs[r][1]}</button>
           );
@@ -197,12 +197,12 @@ const MARKS = ["َ", "ُ", "ِ", "ْ", "ّ", "ً", "ٌ", "ٍ"];
 
 export function ArabicKeyboard({ onKey }: { onKey: (k: string | "back") => void }) {
   return (
-    <div className="ar-kbd" role="group" aria-label="Arabic keyboard">
-      <div className="ar-kbd__row">{MARKS.map((m) => <button key={m} type="button" aria-label={`mark ${m}`} onClick={() => onKey(m)}>{"◌" + m}</button>)}</div>
-      {KBD_ROWS.map((r, i) => <div key={i} className="ar-kbd__row">{r.map((k) => <button key={k} type="button" onClick={() => onKey(k)}>{k}</button>)}</div>)}
-      <div className="ar-kbd__row">
-        <button type="button" className="ar-kbd__wide" onClick={() => onKey(" ")}>space</button>
-        <button type="button" className="ar-kbd__wide" style={{ maxWidth: 90 }} aria-label="Delete" onClick={() => onKey("back")}>⌫</button>
+    <div className="ac-kbd" role="group" aria-label="Arabic keyboard">
+      <div className="ac-kbd__row">{MARKS.map((m) => <button key={m} type="button" aria-label={`mark ${m}`} onClick={() => onKey(m)}>{"◌" + m}</button>)}</div>
+      {KBD_ROWS.map((r, i) => <div key={i} className="ac-kbd__row">{r.map((k) => <button key={k} type="button" onClick={() => onKey(k)}>{k}</button>)}</div>)}
+      <div className="ac-kbd__row">
+        <button type="button" className="ac-kbd__wide" onClick={() => onKey(" ")}>space</button>
+        <button type="button" className="ac-kbd__wide" style={{ maxWidth: 90 }} aria-label="Delete" onClick={() => onKey("back")}>⌫</button>
       </div>
     </div>
   );
@@ -223,12 +223,12 @@ function Typed({ q, answer, onChange, locked }: Props & { q: Extract<Question, {
   };
   return (
     <>
-      <textarea ref={ta} className="ar-type" dir="rtl" lang="ar" rows={2} value={val} disabled={locked} placeholder="Type the sentence in Arabic"
+      <textarea ref={ta} className="ac-type" dir="rtl" lang="ar" rows={2} value={val} disabled={locked} placeholder="Type the sentence in Arabic"
         autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label={`Type in Arabic: ${q.en}`}
         onChange={(e) => onChange(e.target.value)} />
-      <div className="ar-row" style={{ justifyContent: "space-between", marginTop: 6 }}>
-        <span className="ar-muted" style={{ fontSize: 13 }}>{q.marks ? "Vowel marks count in this one." : "Vowel marks are optional here."}</span>
-        {!locked && <button type="button" className="ar-link" aria-expanded={kbd} onClick={() => setKbd((k) => !k)}><Keyboard size={16} /> {kbd ? "Hide keyboard" : "Arabic keyboard"}</button>}
+      <div className="ac-row" style={{ justifyContent: "space-between", marginTop: 6 }}>
+        <span className="ac-muted" style={{ fontSize: 13 }}>{q.marks ? "Vowel marks count in this one." : "Vowel marks are optional here."}</span>
+        {!locked && <button type="button" className="ac-link" aria-expanded={kbd} onClick={() => setKbd((k) => !k)}><Keyboard size={16} /> {kbd ? "Hide keyboard" : "Arabic keyboard"}</button>}
       </div>
       {kbd && !locked && <ArabicKeyboard onKey={key} />}
     </>
@@ -239,7 +239,7 @@ function Tokens({ q, answer, onChange, locked }: Props & { q: Extract<Question, 
   const words = tokenize(q.sentence).filter((t) => !t.p);
   const sel: number[] = Array.isArray(answer) ? (answer as number[]) : [];
   return (
-    <div className="ar-toktap" lang="ar">
+    <div className="ac-toktap" lang="ar">
       {words.map((w, i) => (
         <button key={i} type="button" aria-pressed={sel.includes(i)} disabled={locked}
           onClick={() => onChange(sel.includes(i) ? sel.filter((x) => x !== i) : [...sel, i])}>{w.t}</button>

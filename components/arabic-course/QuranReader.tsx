@@ -62,18 +62,33 @@ export default function QuranReader({ chapter, firstPage, lastPage, startPage, j
     fetch(`/data/morph/${chapter.id}.json`).then((r) => r.json()).then((d) => setMorph(d.a)).catch(() => setMorph({}));
   }, [chapter.id]);
 
+  // fit the Mushaf's widest line (not its whole paper card) to the screen, as a phone Mushaf does
+  const [left, setLeft] = useState(0);
   useLayoutEffect(() => {
     const fit = () => {
       const w = wrap.current?.clientWidth ?? CARD_W;
-      const s = Math.min(1, w / CARD_W);
+      // the glyphs' real extent on each line (lines themselves are full-width flex rows)
+      const cur = inner.current ? inner.current.getBoundingClientRect().width / CARD_W || 1 : 1;
+      let widest = 0;
+      inner.current?.querySelectorAll<HTMLElement>(".qcf-line").forEach((line) => {
+        const kids = [...line.children] as HTMLElement[];
+        if (!kids.length) return;
+        const rs = kids.map((k) => k.getBoundingClientRect()).filter((r) => r.width > 0);
+        if (!rs.length) return;
+        widest = Math.max(widest, (Math.max(...rs.map((r) => r.right)) - Math.min(...rs.map((r) => r.left))) / cur);
+      });
+      const content = widest > 200 && widest < CARD_W ? widest + 16 : CARD_W;
+      const s = Math.min(1.25, w / content);
       setScale(s);
+      setLeft((w - CARD_W * s) / 2);
       setHeight((inner.current?.offsetHeight ?? 900) * s);
     };
     fit();
+    const t = setTimeout(fit, 400);
     const ro = new ResizeObserver(fit);
     if (wrap.current) ro.observe(wrap.current);
     if (inner.current) ro.observe(inner.current);
-    return () => ro.disconnect();
+    return () => { ro.disconnect(); clearTimeout(t); };
   }, [verses]);
 
   const unitAt = (key: string) => { const [, a, w] = key.split(":"); const s = seg?.[a]?.[Number(w) - 1]; return s ? unitOf(s) : null; };
@@ -115,31 +130,31 @@ export default function QuranReader({ chapter, firstPage, lastPage, startPage, j
   const translations = verses.map((v) => ({ key: v.verse_key, text: plainTranslation((v as QCFVerse & { translations?: { text: string }[] }).translations?.[0]?.text ?? "") }));
 
   return (
-    <div className="ar-page ar-page--wide" style={{ maxWidth: 820, paddingBottom: 120 }}>
-      <header className="ar-top">
-        <Link href="/arabic/quran" className="ar-circle" aria-label="All sūrahs"><ArrowLeft /></Link>
-        <div className="ar-top__title">
-          <b>{chapter.name_simple} <span className="ar-ar" lang="ar" style={{ fontWeight: 400 }}>{chapter.name_arabic}</span></b>
+    <div className="ac-page ac-page--wide" style={{ maxWidth: 820, paddingBottom: 120 }}>
+      <header className="ac-top">
+        <Link href="/arabic/quran" className="ac-circle" aria-label="All sūrahs"><ArrowLeft /></Link>
+        <div className="ac-top__title">
+          <b>{chapter.name_simple} <span className="ac-ar" lang="ar" style={{ fontWeight: 400 }}>{chapter.name_arabic}</span></b>
           <small>Page {page}{juz ? `, Juzʾ ${juz}` : ""}</small>
         </div>
         <div style={{ position: "relative" }}>
-          <button type="button" className="ar-circle" aria-label="Reading options" aria-expanded={menu} onClick={() => setMenu((x) => !x)}><Ellipsis /></button>
+          <button type="button" className="ac-circle" aria-label="Reading options" aria-expanded={menu} onClick={() => setMenu((x) => !x)}><Ellipsis /></button>
           {menu && (
-            <div className="ar-card" style={{ position: "absolute", right: 0, top: 56, zIndex: 30, width: 250, display: "grid", gap: 4 }}>
-              <button role="switch" aria-checked={showTr} className="ar-switch" style={{ justifyContent: "space-between", padding: "6px 0" }} onClick={() => setShowTr((x) => !x)}>Translation<i /></button>
-              <button role="switch" aria-checked={underline} className="ar-switch" style={{ justifyContent: "space-between", padding: "6px 0" }} onClick={() => setUnderline((x) => !x)}>Colour my words<i /></button>
-              <label className="ar-row" style={{ justifyContent: "space-between", fontSize: 14 }}>Go to page
-                <input type="number" min={firstPage} max={lastPage} defaultValue={page} style={{ width: 70 }} className="ar-select"
+            <div className="ac-card" style={{ position: "absolute", right: 0, top: 56, zIndex: 30, width: 250, display: "grid", gap: 4 }}>
+              <button role="switch" aria-checked={showTr} className="ac-switch" style={{ justifyContent: "space-between", padding: "6px 0" }} onClick={() => setShowTr((x) => !x)}>Translation<i /></button>
+              <button role="switch" aria-checked={underline} className="ac-switch" style={{ justifyContent: "space-between", padding: "6px 0" }} onClick={() => setUnderline((x) => !x)}>Colour my words<i /></button>
+              <label className="ac-row" style={{ justifyContent: "space-between", fontSize: 14 }}>Go to page
+                <input type="number" min={firstPage} max={lastPage} defaultValue={page} style={{ width: 70 }} className="ac-select"
                   onKeyDown={(e) => { if (e.key === "Enter") { go(Number((e.target as HTMLInputElement).value)); setMenu(false); } }} />
               </label>
-              <Link href="/arabic/quran" className="ar-link" style={{ padding: "6px 0" }}>Another sūrah ›</Link>
+              <Link href="/arabic/quran" className="ac-link" style={{ padding: "6px 0" }}>Another sūrah ›</Link>
             </div>
           )}
         </div>
       </header>
-      <div ref={wrap} style={{ height, position: "relative" }}>
-        <div ref={inner} style={{ width: CARD_W, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left: 0, top: 0 }}>
-          {error ? <div className="ar-empty"><h2>This page could not load.</h2><button className="ar-btn" onClick={() => go(page)}>Try again</button></div> : (
+      <div ref={wrap} className="ac-quran" style={{ height, position: "relative", overflow: "hidden", margin: "0 -20px" }}>
+        <div ref={inner} style={{ width: CARD_W, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left, top: 0 }}>
+          {error ? <div className="ac-empty"><h2>This page could not load.</h2><button className="ac-btn" onClick={() => go(page)}>Try again</button></div> : (
             <QCFMushafPage
               verses={verses} pageNumber={page} chapter={chapter} loading={loading} cardRef={cardRef}
               onRegisterAyahRef={() => {}} onRegisterWordRef={() => {}} onOpenFocus={open}
@@ -149,17 +164,17 @@ export default function QuranReader({ chapter, firstPage, lastPage, startPage, j
         </div>
       </div>
       {showTr && !loading && (
-        <div className="ar-card ar-stack" style={{ marginTop: 16 }}>
-          <div className="ar-tile__label">Translation · Saheeh International</div>
-          {translations.map((t) => <p key={t.key} style={{ margin: 0, lineHeight: 1.6 }}><span className="ar-badge" style={{ marginRight: 8 }}>{t.key}</span>{t.text}</p>)}
+        <div className="ac-card ac-stack" style={{ marginTop: 16 }}>
+          <div className="ac-tile__label">Translation · Saheeh International</div>
+          {translations.map((t) => <p key={t.key} style={{ margin: 0, lineHeight: 1.6 }}><span className="ac-badge" style={{ marginRight: 8 }}>{t.key}</span>{t.text}</p>)}
         </div>
       )}
-      <div className="ar-rnav">
+      <div className="ac-rnav">
         <button type="button" onClick={() => go(page + 1)} disabled={page >= lastPage} aria-label="Next page"><ChevronLeft /></button>
         <span>Page {page}</span>
         <button type="button" onClick={() => go(page - 1)} disabled={page <= firstPage} aria-label="Previous page"><ChevronRight /></button>
       </div>
-      <p className="ar-muted" style={{ fontSize: 12.5, textAlign: "center" }}>Tap any word for its meaning, parts and grammar. Word data: Quranic Arabic Corpus (GPL) and quran.com.</p>
+      <p className="ac-muted" style={{ fontSize: 12.5, textAlign: "center" }}>Tap any word for its meaning, parts and grammar. Word data: Quranic Arabic Corpus (GPL) and quran.com.</p>
       {pick && (
         <Inspector word={pick.word} stagesDone={stages} advanced={prefs.advancedChips} showTranslit={prefs.translit}
           inVocab={!!pick.word.itemId && (!!unitStatus[pick.word.itemId.slice(2)] || !!added[pick.word.itemId])}

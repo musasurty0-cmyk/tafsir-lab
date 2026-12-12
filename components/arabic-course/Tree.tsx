@@ -9,12 +9,12 @@ import { useEffect, useRef } from "react";
 import type { TreeNode } from "@/lib/arabic-course/types";
 
 function Node({ n, root }: { n: TreeNode; root?: boolean }) {
-  const cls = "ar-node" + (root ? " ar-node--root" : "") + (n.active && !root ? " ar-node--active" : "") + (n.muted ? " ar-node--muted" : "");
+  const cls = "ac-node" + (root ? " ac-node--root" : "") + (n.active && !root ? " ac-node--active" : "") + (n.muted ? " ac-node--muted" : "");
   return (
     <div className={cls} data-active={n.active ? "true" : undefined}>
-      {n.ar && <div className="ar-node__ar" lang="ar">{n.ar}</div>}
-      <div className="ar-node__en">{n.en}</div>
-      {n.tr && <div className="ar-node__tr">{n.tr}</div>}
+      {n.ar && <div className="ac-node__ar" lang="ar">{n.ar}</div>}
+      <div className="ac-node__en">{n.en}</div>
+      {n.tr && <div className="ac-node__tr">{n.tr}</div>}
     </div>
   );
 }
@@ -45,7 +45,7 @@ export default function Tree({ tree }: { tree: TreeNode }) {
     <>
       <div
         ref={wrap}
-        className="ar-tree-wrap"
+        className="ac-tree-wrap"
         tabIndex={0}
         role="group"
         aria-label="Diagram, scrolls sideways"
@@ -54,7 +54,7 @@ export default function Tree({ tree }: { tree: TreeNode }) {
           if (e.key === "ArrowLeft") { wrap.current?.scrollBy({ left: -120, behavior: "smooth" }); e.preventDefault(); }
         }}
       >
-        <div className="ar-tree" aria-hidden="true">
+        <div className="ac-tree" aria-hidden="true">
           <Node n={tree} root />
           {tree.children?.length ? <ul>{tree.children.map((c, i) => <Branch key={i} n={c} />)}</ul> : null}
         </div>

@@ -16,10 +16,10 @@ export default function Chips({ ids, stagesDone, ctx, onOpen }: {
   const vis = getVisibleChips(ids, { stagesDone }, ctx);
   if (!vis.length) return null;
   return (
-    <div className="ar-chips">
+    <div className="ac-chips">
       {vis.map(({ def, mode }) => {
         const label = `${def.label}: ${def.en}${mode === "preview" ? " (being taught in this lesson)" : mode === "advanced" ? " (advanced, not yet learnt)" : ""}`;
-        const common = { className: "ar-chip", "data-tone": chipTone(def), "data-mode": mode, title: label, "aria-label": label };
+        const common = { className: "ac-chip", "data-tone": chipTone(def), "data-mode": mode, title: label, "aria-label": label };
         return onOpen && def.rule > 0 && mode === "known"
           ? <button key={def.id} type="button" {...common} onClick={() => onOpen(def.rule)}>{def.label}</button>
           : <span key={def.id} {...common}>{def.label}</span>;

@@ -69,10 +69,10 @@ export default function Inspector({ word, stagesDone, teaching, advanced, inVoca
 
   return (
     <>
-      <div className="ar-scrim" onClick={onClose} aria-hidden="true" />
+      <div className="ac-scrim" onClick={onClose} aria-hidden="true" />
       <div
         ref={sheet}
-        className="ar-sheet"
+        className="ac-sheet"
         role="dialog"
         aria-modal="true"
         aria-label={`Word: ${word.surface}`}
@@ -83,51 +83,51 @@ export default function Inspector({ word, stagesDone, teaching, advanced, inVoca
         onPointerUp={() => { if (dragY > 90) onClose(); setDragY(0); start.current = null; }}
         onPointerCancel={() => { setDragY(0); start.current = null; }}
       >
-        <div className="ar-sheet__handle" aria-hidden="true" />
-        <button type="button" className="ar-sheet__close" onClick={onClose} aria-label="Close"><X /></button>
+        <div className="ac-sheet__handle" aria-hidden="true" />
+        <button type="button" className="ac-sheet__close" onClick={onClose} aria-label="Close"><X /></button>
         {word.itemId && (
-          <button type="button" className="ar-sheet__action" data-on={inVocab} onClick={toggle} disabled={busy}
+          <button type="button" className="ac-sheet__action" data-on={inVocab} onClick={toggle} disabled={busy}
             aria-label={inVocab ? "In your vocabulary. Remove the word you saved" : "Add to your vocabulary"} title={inVocab ? "In vocabulary" : "Add to vocabulary"}>
             {inVocab ? <Check /> : <Plus />}
           </button>
         )}
         <Chips ids={word.chips} stagesDone={stagesDone} ctx={{ teaching, advanced }} onOpen={openRule} />
-        <div className="ar-sheet__word" lang="ar">{word.surface}</div>
-        {showTranslit && word.tr && <div className="ar-tr">{word.tr}</div>}
-        {word.gloss ? <div className="ar-sheet__gloss">{word.gloss}</div> : <div className="ar-muted">{word.unknown ? "No analysis for this word yet." : "No meaning recorded for this word here."}</div>}
-        {word.unknown && !word.gloss && <Link className="ar-link" style={{ marginTop: 8 }} href={`/arabic/dictionary?q=${encodeURIComponent(word.surface.replace(/[\u064B-\u0652\u0670]/g, ""))}`}>Look it up in the dictionary ›</Link>}
+        <div className="ac-sheet__word" lang="ar">{word.surface}</div>
+        {showTranslit && word.tr && <div className="ac-tr">{word.tr}</div>}
+        {word.gloss ? <div className="ac-sheet__gloss">{word.gloss}</div> : <div className="ac-muted">{word.unknown ? "No analysis for this word yet." : "No meaning recorded for this word here."}</div>}
+        {word.unknown && !word.gloss && <Link className="ac-link" style={{ marginTop: 8 }} href={`/arabic/dictionary?q=${encodeURIComponent(word.surface.replace(/[\u064B-\u0652\u0670]/g, ""))}`}>Look it up in the dictionary ›</Link>}
         {word.seg && word.seg.length > 1 && (
-          <div className="ar-segs" aria-label="Parts of the word">
+          <div className="ac-segs" aria-label="Parts of the word">
             {word.seg.map((s, i) => (
               <div key={i} style={{ display: "contents" }}>
-                {i > 0 && <span className="ar-seg__plus" aria-hidden="true">+</span>}
-                <div className="ar-seg">
-                  <div className="ar-seg__ar" lang="ar">{s.t}</div>
-                  {s.gloss && <div className="ar-muted" style={{ fontSize: 13 }}>{s.gloss}</div>}
+                {i > 0 && <span className="ac-seg__plus" aria-hidden="true">+</span>}
+                <div className="ac-seg">
+                  <div className="ac-seg__ar" lang="ar">{s.t}</div>
+                  {s.gloss && <div className="ac-muted" style={{ fontSize: 13 }}>{s.gloss}</div>}
                   <Chips ids={s.chips} stagesDone={stagesDone} ctx={{ teaching, advanced }} />
                 </div>
               </div>
             ))}
           </div>
         )}
-        <div className="ar-sheet__meta">
-          {word.ref && <span className="ar-sheet__ref" title="Lesson">{word.ref}</span>}
-          {inVocab && word.itemId && <span className="ar-muted" style={{ fontSize: 13 }}>In your vocabulary</span>}
+        <div className="ac-sheet__meta">
+          {word.ref && <span className="ac-sheet__ref" title="Lesson">{word.ref}</span>}
+          {inVocab && word.itemId && <span className="ac-muted" style={{ fontSize: 13 }}>In your vocabulary</span>}
         </div>
-        {err && <p className="ar-error" role="alert" style={{ marginTop: 10 }}>{err}</p>}
+        {err && <p className="ac-error" role="alert" style={{ marginTop: 10 }}>{err}</p>}
         {(word.lemma || word.root || word.senses?.length || word.quranCount) && (
           <>
-            <button type="button" className="ar-link" style={{ marginTop: 10 }} onClick={() => setMore((m) => !m)} aria-expanded={more}>
+            <button type="button" className="ac-link" style={{ marginTop: 10 }} onClick={() => setMore((m) => !m)} aria-expanded={more}>
               More <ChevronDown size={16} style={{ transform: more ? "rotate(180deg)" : undefined }} />
             </button>
             {more && (
-              <dl className="ar-sheet__more">
-                {word.lemma && word.lemma !== word.surface && (<><dt>Dictionary form</dt><dd className="ar-ar ar-ar--md" style={{ textAlign: "left" }}>{word.lemma}</dd></>)}
+              <dl className="ac-sheet__more">
+                {word.lemma && word.lemma !== word.surface && (<><dt>Dictionary form</dt><dd className="ac-ar ac-ar--md" style={{ textAlign: "left" }}>{word.lemma}</dd></>)}
                 {word.senses?.length ? (<><dt>Also means</dt><dd>{word.senses.join("; ")}</dd></>) : null}
-                {word.root && (<><dt>Root</dt><dd><Link className="ar-link" href={`/arabic/dictionary/roots/${encodeURIComponent(word.root)}`}><span className="ar-ar ar-ar--md" style={{ letterSpacing: ".3em" }}>{[...word.root].join(" ")}</span> Word family ›</Link></dd></>)}
-                {word.pattern && (<><dt>Pattern</dt><dd className="ar-ar ar-ar--md" style={{ textAlign: "left" }}>{word.pattern}</dd></>)}
+                {word.root && (<><dt>Root</dt><dd><Link className="ac-link" href={`/arabic/dictionary/roots/${encodeURIComponent(word.root)}`}><span className="ac-ar ac-ar--md" style={{ letterSpacing: ".3em" }}>{[...word.root].join(" ")}</span> Word family ›</Link></dd></>)}
+                {word.pattern && (<><dt>Pattern</dt><dd className="ac-ar ac-ar--md" style={{ textAlign: "left" }}>{word.pattern}</dd></>)}
                 {word.quranCount ? (<><dt>In the Qurʾān</dt><dd>{word.quranCount.toLocaleString()} times (this dictionary form)</dd></>) : null}
-                {word.source && (<><dt>Source</dt><dd className="ar-muted">{word.source}</dd></>)}
+                {word.source && (<><dt>Source</dt><dd className="ac-muted">{word.source}</dd></>)}
               </dl>
             )}
           </>

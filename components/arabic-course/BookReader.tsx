@@ -36,23 +36,23 @@ export default function BookReader({ book, chapter, next, words, status, stagesD
   const st = { ...status };
   for (const [id, on] of Object.entries(added)) if (on && !st[id]) st[id] = "new";
   return (
-    <div className="ar-page" style={{ paddingBottom: 170 }}>
-      <header className="ar-top">
-        <Link href={`/arabic/books/${book.id}`} className="ar-circle" aria-label="Back to the book"><ArrowLeft /></Link>
-        <div className="ar-top__title"><b>{book.titleEn}</b><small>{chapter.titleEn}</small></div><span />
+    <div className="ac-page" style={{ paddingBottom: 170 }}>
+      <header className="ac-top">
+        <Link href={`/arabic/books/${book.id}`} className="ac-circle" aria-label="Back to the book"><ArrowLeft /></Link>
+        <div className="ac-top__title"><b>{book.titleEn}</b><small>{chapter.titleEn}</small></div><span />
       </header>
       <div style={{ textAlign: "center", margin: "4px 0 14px" }}>
-        <div className="ar-ar ar-ar--lg">{chapter.titleAr}</div>
+        <div className="ac-ar ac-ar--lg">{chapter.titleAr}</div>
         <div style={{ fontWeight: 600, color: "var(--a-ink-2)" }}>{chapter.titleEn}</div>
-        <div className="ar-muted" style={{ fontSize: 14, marginTop: 6 }}>Tap any word to see its meaning.</div>
+        <div className="ac-muted" style={{ fontSize: 14, marginTop: 6 }}>Tap any word to see its meaning.</div>
       </div>
       <Reader sentences={chapter.sentences} status={st} selected={pick ? { s: pick.s, i: pick.i } : null} onPick={open} showEnglish={prefs.translation} audioRate={prefs.audioRate} />
       <div style={{ marginTop: 12, display: "flex", justifyContent: "center" }}><StatusLegend /></div>
-      {(chapter.ref || chapter.note) && <p className="ar-muted" style={{ fontSize: 12.5, textAlign: "center" }}>{[chapter.ref, chapter.note].filter(Boolean).join(" · ")}</p>}
-      <div className="ar-actionbar"><div className="ar-stack" style={{ gap: 10 }}>
-        {next ? <button className="ar-btn ar-btn--go" disabled={busy} onClick={() => finish(`/arabic/books/${book.id}/${next.id}`)}>Next chapter <ArrowRight size={20} /></button>
-          : <button className="ar-btn ar-btn--go" disabled={busy} onClick={() => finish(`/arabic/books/${book.id}`)}>End of book <Check size={20} /></button>}
-        <button className="ar-btn" disabled={busy} onClick={() => finish(`/arabic/books/${book.id}`)}>{done ? "Read again: done" : "Done"} <Check size={18} /></button>
+      {(chapter.ref || chapter.note) && <p className="ac-muted" style={{ fontSize: 12.5, textAlign: "center" }}>{[chapter.ref, chapter.note].filter(Boolean).join(" · ")}</p>}
+      <div className="ac-actionbar"><div className="ac-stack" style={{ gap: 10 }}>
+        {next ? <button className="ac-btn ac-btn--go" disabled={busy} onClick={() => finish(`/arabic/books/${book.id}/${next.id}`)}>Next chapter <ArrowRight size={20} /></button>
+          : <button className="ac-btn ac-btn--go" disabled={busy} onClick={() => finish(`/arabic/books/${book.id}`)}>End of book <Check size={20} /></button>}
+        <button className="ac-btn" disabled={busy} onClick={() => finish(`/arabic/books/${book.id}`)}>{done ? "Read again: done" : "Done"} <Check size={18} /></button>
       </div></div>
       {pick && (
         <Inspector word={pick.word} stagesDone={stages} advanced={prefs.advancedChips} showTranslit={prefs.translit}
