@@ -13,6 +13,7 @@ const lex: AuthoredLexeme[] = [
   { id: "bi", lemma: "بِ", gloss: "with, by", pos: "particle", root: null },
   { id: "li", lemma: "لِ", gloss: "for", pos: "particle", root: null },
   { id: "huwa", lemma: "هُوَ", gloss: "he, it", pos: "noun", chips: ["damir"], root: null },
+  { id: "dhahaba", lemma: "ذَهَبَ", gloss: "he went", pos: "verb", chips: ["past"], root: "ذهب", forms: [{ ar: "يَذْهَبُ", kind: "present" }, { ar: "اِذْهَبْ", kind: "imperative" }] },
   { id: "suf_hu", lemma: "ـهُ", gloss: "his, him", pos: "noun", chips: ["damir", "attached"], root: null },
 ];
 const quiz: Question[] = [{ id: "q1", type: "choice", prompt: "x", options: ["a", "b"], answer: 0, explain: "" }];
@@ -83,6 +84,16 @@ describe("buildCourse", () => {
     expect(t[2].chips).toContain("dual");
     expect(t[3]).toMatchObject({ lex: "madrasa" });
     expect(t[4].chips).toEqual(expect.arrayContaining(["pl", "fem", "marifa"]));
+  });
+
+  it("recognises regular verb conjugations of known verbs", () => {
+    const out = buildCourse(src([{ ar: "هٰذَا قَلَمٌ ذَهَبَتْ ذَهَبُوا يَذْهَبُونَ تَذْهَبُ سَيَذْهَبُ", en: "" }]), null);
+    expect(out.report.errors).toEqual([]);
+    const t = out.lessons[0].reading.sentences[0].tokens.filter((x) => !x.p);
+    expect(t.slice(2).map((x) => x.lex)).toEqual(["dhahaba", "dhahaba", "dhahaba", "dhahaba", "dhahaba"]);
+    expect(t[2].chips).toContain("past");
+    expect(t[4].chips).toContain("present");
+    expect(t[6].chips).toEqual(expect.arrayContaining(["present", "future"]));
   });
 
   it("splitLetters keeps marks with their letters", () => {

@@ -104,6 +104,12 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
   }
   const lexicon = [...lexById.values()];
   const idx = indexLexicon(lexicon);
+  // present-tense forms keyed without their first (person) letter: يَذْهَبُ → "ذهب"
+  const presentTail = new Map<string, Hit[]>();
+  for (const l of lexicon) for (const f of l.forms) if (f.kind === "present") {
+    const k = skeleton(f.ar).slice(1);
+    presentTail.set(k, [...(presentTail.get(k) ?? []), { lex: l, form: f }]);
+  }
 
   // Qur'an unit mapping (D4): explicit, or automatic only when unambiguous
   const quranMap = { manual: 0, auto: 0, none: 0, checkedAbsent: 0 };
@@ -178,6 +184,7 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
   const resolveToken = (tok: Token, forced: string | undefined, occChips: string[], glossOverride: string | undefined, where: string) => {
     for (const p of chipProblems(occChips)) err(`${where}: ${p}`);
     const sk = skeleton(tok.t);
+    let futureTok = false;
     type Found = { hit: Hit; article: boolean; pre: { lex: string; chips: string[] }[]; suf: (typeof SUFFIXES)[number] | null };
     let found: Found[] = [];
     const tryStem = (s: string, pre: Found["pre"], suf: Found["suf"]) => {
@@ -204,6 +211,27 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
         for (const h of close.length ? close : hits) found.push({ hit: { lex: h.lex, form: { ar: tok.t, kind } }, article: art, pre: [], suf: null });
         if (found.length) break;
       }
+    }
+    // regular verb conjugations of a known verb: past + person ending, present prefix (+ ending), future سَ
+    if (!found.length) {
+      const verbs = (k: string, kind: "past" | "present") => (kind === "past" ? (idx.get(k) ?? []).filter((h) => h.lex.pos === "verb" && !h.form) : (presentTail.get(k) ?? []));
+      let rest = sk, fut = false;
+      if (rest.startsWith("س") && /^س[أنتي]/.test(rest) && rest.length > 4) { rest = rest.slice(1); fut = true; }
+      const out: Hit[] = [];
+      if (!fut) for (const suf of ["تما", "تم", "تن", "نا", "وا", "ت", "ا", "ن"]) {
+        if (rest.endsWith(suf) && rest.length > suf.length + 1) out.push(...verbs(rest.slice(0, -suf.length), "past").map((h) => ({ lex: h.lex, form: { ar: tok.t, kind: "past" as FormKind } })));
+        if (out.length) break;
+      }
+      if (!out.length && /^[أنتي]/.test(rest)) {
+        const tail = rest.slice(1);
+        for (const suf of ["", "ون", "ين", "ان", "وا", "ن"]) {
+          if (suf && !(tail.endsWith(suf) && tail.length > suf.length + 1)) continue;
+          out.push(...verbs(suf ? tail.slice(0, -suf.length) : tail, "present").map((h) => ({ lex: h.lex, form: { ar: tok.t, kind: "present" as FormKind } })));
+          if (out.length) break;
+        }
+      }
+      for (const h of out) found.push({ hit: h, article: false, pre: [], suf: null });
+      if (fut && found.length) futureTok = true;
     }
     if (!found.length) {
       // clitics, a closed list: wa/fa, then bi/li/ka, then a pronoun suffix; each only if the rest is a known word
@@ -251,7 +279,7 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
     const best = found.find((f) => !f.pre.length && !f.suf) ?? found[0];
     const l = best.hit.lex;
     const formChips = formAdjust(l.chips, best.hit.form);
-    const def = best.article ? ["marifa"] : [];
+    const def = [...(best.article ? ["marifa"] : []), ...(futureTok ? ["future"] : [])];
     const chips = [...new Set([l.pos, ...formChips, ...def, ...occChips])];
     for (const p of chipProblems(chips)) err(`${where}: ${p}`);
     const gloss = glossOverride ?? formGloss(l, best.hit.form) ?? l.gloss;
