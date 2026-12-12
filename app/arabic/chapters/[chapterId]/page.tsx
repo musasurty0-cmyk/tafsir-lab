@@ -1,6 +1,7 @@
+import { LockFill } from "@/components/arabic-course/bits";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check, ChevronRight, Lock } from "lucide-react";
+import { Check, ChevronRight, ChevronLeft } from "lucide-react";
 import { getSession } from "@/lib/session";
 import * as Learner from "@/lib/services/arabic-course/learner";
 
@@ -14,8 +15,8 @@ export default async function ChapterPage({ params }: { params: Promise<{ chapte
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href={`/arabic/chapters?level=${ch.levelId}`} className="ac-circle" aria-label="Back to chapters"><ArrowLeft /></Link>
-        <div className="ac-top__title"><b>{ch.titleEn}</b><small className="ac-ar" lang="ar">{ch.titleAr}</small></div>
+        <Link href={`/arabic/chapters?level=${ch.levelId}`} className="ac-circle" aria-label="Back to chapters"><ChevronLeft /></Link>
+        <div className="ac-top__title"><b>{ch.titleEn}</b></div>
         <span />
       </header>
       <div style={{ marginTop: 8 }}>
@@ -25,11 +26,11 @@ export default async function ChapterPage({ params }: { params: Promise<{ chapte
           const body = (
             <>
               {st === "passed" ? <span className="ac-lrow__n" data-done="true" aria-label="Passed"><Check size={18} /></span>
-                : locked ? <Lock className="ac-lock" style={{ justifySelf: "center" }} aria-label="Locked" />
+                : locked ? <LockFill className="ac-lock" style={{ justifySelf: "center" }} aria-label="Locked" />
                 : <span className="ac-lrow__n" aria-hidden="true">{l.order}</span>}
               <div style={{ minWidth: 0 }}>
                 <h3>{l.titleEn}: <span className="ac-ar" lang="ar">{l.titleAr}</span></h3>
-                <div className="ac-muted" style={{ fontSize: 14 }}>{l.words.length} {l.words.length === 1 ? "word" : "words"} · {l.minutes} min{st === "started" ? " · in progress" : ""}</div>
+                <div className="ac-muted" style={{ fontSize: 13 }}>{l.words.length} {l.words.length === 1 ? "word" : "words"}{st === "started" ? " · in progress" : ""}</div>
               </div>
               {!locked && <ChevronRight className="ac-muted" aria-hidden="true" />}
             </>

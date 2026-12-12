@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ChevronRight, ChevronLeft } from "lucide-react";
 import { fetchChapters } from "@/lib/quran-api";
 
 export default async function QuranIndex() {
@@ -7,7 +7,7 @@ export default async function QuranIndex() {
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href="/arabic/books" className="ac-circle" aria-label="Back"><ArrowLeft /></Link>
+        <Link href="/arabic/books" className="ac-circle" aria-label="Back"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>The Quran</b><small>Tap any word for its iʿrāb and ṣarf</small></div><span />
       </header>
       <div className="ac-stack" style={{ gap: 8 }}>

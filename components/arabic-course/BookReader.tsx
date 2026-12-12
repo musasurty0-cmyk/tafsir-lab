@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft } from "lucide-react";
 import Reader, { StatusLegend } from "./Reader";
 import Inspector, { type InspectWord } from "./Inspector";
 import { api, useActiveTime } from "./hooks";
@@ -38,7 +38,7 @@ export default function BookReader({ book, chapter, next, words, status, stagesD
   return (
     <div className="ac-page" style={{ paddingBottom: 170 }}>
       <header className="ac-top">
-        <Link href={`/arabic/books/${book.id}`} className="ac-circle" aria-label="Back to the book"><ArrowLeft /></Link>
+        <Link href={`/arabic/books/${book.id}`} className="ac-circle" aria-label="Back to the book"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>{book.titleEn}</b><small>{chapter.titleEn}</small></div><span />
       </header>
       <div style={{ textAlign: "center", margin: "4px 0 14px" }}>

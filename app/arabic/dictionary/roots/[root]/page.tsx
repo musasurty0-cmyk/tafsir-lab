@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BookOpen } from "lucide-react";
+import { BookOpen, ChevronLeft } from "lucide-react";
 import { getSession } from "@/lib/session";
 import * as Dict from "@/lib/services/arabic-course/dictionary";
 import { rootLatin } from "@/lib/arabic-course/dict-search";
@@ -28,7 +28,7 @@ export default async function RootPage({ params }: { params: Promise<{ root: str
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href="/arabic/dictionary" className="ac-circle" aria-label="Back"><ArrowLeft /></Link>
+        <Link href="/arabic/dictionary" className="ac-circle" aria-label="Back"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>Word family</b></div><span />
       </header>
       <div style={{ textAlign: "center", margin: "10px 0 6px" }}>

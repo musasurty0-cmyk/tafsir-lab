@@ -1,6 +1,7 @@
+import { LockFill } from "@/components/arabic-course/bits";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ChevronRight, Lock } from "lucide-react";
+import { ChevronRight, ChevronLeft } from "lucide-react";
 import { getSession } from "@/lib/session";
 import * as Learner from "@/lib/services/arabic-course/learner";
 import Rich from "@/components/arabic-course/Rich";
@@ -21,7 +22,7 @@ export default async function GrammarLevel({ params }: { params: Promise<{ level
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href="/arabic/bank?tab=grammar" className="ac-circle" aria-label="Back to grammar"><ArrowLeft /></Link>
+        <Link href="/arabic/bank?tab=grammar" className="ac-circle" aria-label="Back to grammar"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>Level {lv.id.slice(1)} · {lv.titleEn}</b></div><span />
       </header>
       {rules.length === 0 && <div className="ac-empty"><h2>No rules published for this level yet.</h2><p>{lv.description}</p></div>}
@@ -42,7 +43,7 @@ export default async function GrammarLevel({ params }: { params: Promise<{ level
                         <b style={{ fontSize: 16.5 }}>{r.titleEn}</b>
                         <div className="ac-muted" style={{ fontSize: 14, marginTop: 2 }}>{intro ? <Rich text={r.short} /> : `${ch ? `Level ${lv.id.slice(1)} · Chapter ${ch.order}` : "Coming in a later lesson"}`}</div>
                       </div>
-                      {intro ? <ChevronRight className="ac-muted" /> : <Lock className="ac-lock" />}
+                      {intro ? <ChevronRight className="ac-muted" /> : <LockFill className="ac-lock" />}
                     </div>
                     {intro && r.stages.length > 1 && <div className="ac-stagebar" aria-label={`${p?.stagesDone.length ?? 0} of ${r.stages.length} stages`}>{r.stages.map((s) => <i key={s.k} data-done={p?.stagesDone.includes(String(s.k)) ?? false} />)}</div>}
                   </Link>

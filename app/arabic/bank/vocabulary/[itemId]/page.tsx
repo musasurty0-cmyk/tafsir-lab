@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BookOpen } from "lucide-react";
+import { BookOpen, ChevronLeft } from "lucide-react";
 import { getSession } from "@/lib/session";
 import * as Learner from "@/lib/services/arabic-course/learner";
 import * as Content from "@/lib/services/arabic-course/content";
@@ -26,7 +26,7 @@ export default async function WordPage({ params }: { params: Promise<{ itemId: s
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href="/arabic/bank" className="ac-circle" aria-label="Back to vocabulary"><ArrowLeft /></Link>
+        <Link href="/arabic/bank" className="ac-circle" aria-label="Back to vocabulary"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>Word</b></div><span />
       </header>
       <div className="ac-card" style={{ textAlign: "center" }}>

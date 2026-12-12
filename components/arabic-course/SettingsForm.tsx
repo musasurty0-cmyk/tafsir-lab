@@ -2,7 +2,7 @@
 /** Arabic course settings: every control saves at once, through the validated settings API. */
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download } from "lucide-react";
+import { Download, ChevronLeft } from "lucide-react";
 import { api } from "./hooks";
 import type { Settings } from "@/lib/services/arabic-course/learner";
 
@@ -34,7 +34,7 @@ export default function SettingsForm({ initial, bookmarks }: { initial: Settings
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href="/arabic" className="ac-circle" aria-label="Back"><ArrowLeft /></Link>
+        <Link href="/arabic" className="ac-circle" aria-label="Back"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>Settings</b><small aria-live="polite">{state === "saving" ? "Saving…" : state === "saved" ? "Saved" : state === "error" ? "Not saved: try again" : ""}</small></div><span />
       </header>
       <div className="ac-eyebrow">Course</div>

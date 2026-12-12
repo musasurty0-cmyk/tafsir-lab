@@ -44,13 +44,13 @@ export default function VocabBank({ words, counts, searching, onCloseSearch }: {
   const filtered = q || status !== "all" || topic || onlyQuran || onlyBm || onlyDue;
   return (
     <>
-      <div className="ac-row" style={{ gap: 18, marginTop: 14 }}>
+      <div className="ac-row" style={{ gap: 20, marginTop: 16 }}>
         <Donut counts={counts} />
         <StatusList counts={counts} />
       </div>
       <div className="ac-row" style={{ marginTop: 18 }}>
-        <Link href="/arabic/review" className="ac-btn ac-btn--quiet ac-grow" style={{ justifyContent: "flex-start", borderRadius: 18, height: 56 }}><Copy size={20} /> Review Flashcards</Link>
-        <Link href="/arabic/review?custom=1" className="ac-circle" style={{ width: 56, height: 56 }} aria-label="Custom review: choose words, size and direction"><Dices /></Link>
+        <Link href="/arabic/review" className="ac-btn ac-btn--quiet ac-grow" style={{ justifyContent: "flex-start", borderRadius: 14, height: 51, gap: 12, paddingLeft: 18 }}><Copy size={18} /> Review Flashcards</Link>
+        <Link href="/arabic/review?custom=1" className="ac-circle" style={{ width: 51, height: 51 }} aria-label="Custom review: choose words, size and direction"><Dices /></Link>
       </div>
       {searching && (
         <div className="ac-card" style={{ marginTop: 14, display: "grid", gap: 10 }}>
@@ -79,7 +79,7 @@ export default function VocabBank({ words, counts, searching, onCloseSearch }: {
       {words.length > 0 && list.length === 0 && <div className="ac-empty"><h2>No words match.</h2><p>{filtered ? "Clear a filter or search for something else. To look up any word, use the dictionary." : ""}</p><Link className="ac-link" href={`/arabic/dictionary${q ? `?q=${encodeURIComponent(q)}` : ""}`}>Search the dictionary ›</Link></div>}
       {groups.map((g) => (
         <section key={g.s ?? "all"}>
-          {g.s && <div className={`ac-row ac-status-${g.s}`} style={{ gap: 8, margin: "22px 0 10px", fontWeight: 600 }}><i className="ac-dot" />{STATUS_TEXT[g.s][0].toUpperCase() + STATUS_TEXT[g.s].slice(1)} <span className="ac-muted">({g.ws.length})</span></div>}
+          {g.s && <div className={`ac-row ac-status-${g.s}`} style={{ gap: 8, margin: "22px 0 10px", fontWeight: 600, fontSize: 15 }}><i className="ac-dot" style={{ width: 7, height: 7 }} />{STATUS_TEXT[g.s][0].toUpperCase() + STATUS_TEXT[g.s].slice(1)} <span className="ac-muted">({g.ws.length})</span></div>}
           {!g.s && <div style={{ height: 14 }} />}
           {g.ws.slice(0, 400).map((w) => <WordRow key={w.itemId} w={w} href={`/arabic/bank/vocabulary/${encodeURIComponent(w.itemId)}`} />)}
           {g.ws.length > 400 && <p className="ac-muted">Showing the first 400; search or filter to narrow down.</p>}

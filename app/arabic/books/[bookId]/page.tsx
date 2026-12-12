@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BookOpen, Check, ChevronRight } from "lucide-react";
+import { BookOpen, Check, ChevronRight, ChevronLeft } from "lucide-react";
 import { getSession } from "@/lib/session";
 import * as Learner from "@/lib/services/arabic-course/learner";
 import * as Content from "@/lib/services/arabic-course/content";
@@ -18,7 +18,7 @@ export default async function BookPage({ params }: { params: Promise<{ bookId: s
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href="/arabic/books" className="ac-circle" aria-label="Back to the bookshelf"><ArrowLeft /></Link><span /><span />
+        <Link href="/arabic/books" className="ac-circle" aria-label="Back to the bookshelf"><ChevronLeft /></Link><span /><span />
       </header>
       <div className="ac-cover ac-cover--lg" data-c={b.cover} data-off={b.availability === "unavailable"}>{b.titleAr}</div>
       <h1 className="ac-h1" style={{ textAlign: "center", marginTop: 18, fontSize: 28 }}>{b.titleEn}</h1>

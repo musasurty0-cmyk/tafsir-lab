@@ -61,6 +61,9 @@ export default function NavSplashCleaner() {
       if (a.target && a.target !== "_self") return;        // new tab etc.
       if (isFileLink(a, href)) return;                     // a download, not a page
       if (href.split("?")[0] === window.location.pathname) return; // same page
+      // The Arabic course switches like a native app: its own dock answers the
+      // tap at once and its tabs are prefetched, so a covering splash only gets in the way.
+      if (href.startsWith("/arabic") && window.location.pathname.startsWith("/arabic")) return;
       showNavSplash(href);
     }
     document.addEventListener("click", onClick, true);

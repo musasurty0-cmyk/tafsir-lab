@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight, RotateCcw } from "lucide-react";
 import { getSession } from "@/lib/session";
 import * as Lesson from "@/lib/services/arabic-course/lesson";
-import { Up, Week, WordRow, minutesLabel, type RowWord } from "@/components/arabic-course/bits";
+import { Up, Week, WordRow, minutesLabel, type RowWord, STATUS_ORDER, STATUS_TEXT } from "@/components/arabic-course/bits";
 import Rich from "@/components/arabic-course/Rich";
 import type { QuestionResult } from "@/lib/arabic-course/grade";
 
@@ -47,7 +47,7 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
           <div className="ac-tile__note">Total: {meta?.totalWords ?? r.words.length}</div>
         </div>
         <Link href="/arabic/progress/quran" className="ac-tile ac-card--link">
-          <div className="ac-tile__label">Qurʾānic words</div>
+          <div className="ac-tile__label">Quranic words</div>
           {meta?.coverageAfter.available ? (
             <>
               <div className="ac-tile__value">{meta.coverageAfter.weighted.toFixed(1)}%{delta > 0 && <Up />}</div>
@@ -63,7 +63,7 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
         <div className="ac-tile">
           <div className="ac-tile__label">Time</div>
           <div className="ac-tile__value">{minutesLabel(Math.max(attempt.activeSeconds > 0 ? 1 : 0, Math.round(attempt.activeSeconds / 60)))}</div>
-          <div className="ac-tile__note">Active time this lesson</div>
+          <div className="ac-tile__note">This lesson</div>
         </div>
       </div>
 
@@ -88,8 +88,16 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
 
       {r.words.length > 0 && (
         <>
-          <div className="ac-eyebrow">Words in this lesson</div>
-          {(r.words as RowWord[]).map((w) => <WordRow key={w.itemId} w={w} href={`/arabic/bank/vocabulary/${encodeURIComponent(w.itemId)}`} />)}
+          <div className="ac-eyebrow">New words</div>
+          {STATUS_ORDER.map((st) => {
+            const ws = (r.words as RowWord[]).filter((w) => w.status === st);
+            return ws.length ? (
+              <section key={st}>
+                <div className={`ac-row ac-status-${st}`} style={{ gap: 8, margin: "4px 0 10px", fontWeight: 600, fontSize: 15 }}><i className="ac-dot" style={{ width: 7, height: 7 }} />{STATUS_TEXT[st][0].toUpperCase() + STATUS_TEXT[st].slice(1)} <span className="ac-muted">({ws.length})</span></div>
+                {ws.map((w) => <WordRow key={w.itemId} w={w} href={`/arabic/bank/vocabulary/${encodeURIComponent(w.itemId)}`} />)}
+              </section>
+            ) : null;
+          })}
         </>
       )}
 

@@ -17,7 +17,7 @@ export default async function ProgressPage() {
       <div className="ac-row" style={{ justifyContent: "flex-end" }}>
         <ShareButton text={`Learning Arabic on TafsirLab: ${p.totalWords} words, a ${p.streak.current}-day streak${p.coverage.available ? `, ${p.coverage.weighted.toFixed(1)}% of the Qurʾān's words` : ""}.`} />
       </div>
-      <h1 className="ac-h1" style={{ marginTop: 10 }}>Progress</h1>
+      <h1 className="ac-h1" style={{ marginTop: 22 }}>Progress</h1>
       <p className="ac-sub">Your learning journey in detail</p>
 
       <div className="ac-card" style={{ marginTop: 18 }}>
@@ -25,7 +25,7 @@ export default async function ProgressPage() {
           <span className="ac-tile__label">Mastery</span>
           <span title="Lessons passed out of the published lessons in your current chapter, your current level and the whole course from your starting level. Word mastery is shown in the vocabulary bank." aria-label="About these rings"><Info size={18} className="ac-muted" /></span>
         </div>
-        <div className="ac-grid3" style={{ marginTop: 14 }}>
+        <div className="ac-grid3" style={{ marginTop: 10 }}>
           <Ring pct={p.rings.chapter.pct} label="Chapter" />
           <Ring pct={p.rings.level.pct} label="Level" />
           <Ring pct={p.rings.total.pct} label="Total" />
@@ -58,7 +58,7 @@ export default async function ProgressPage() {
       </div>
 
       <Link href="/arabic/progress/quran" className="ac-tile ac-card--link" style={{ display: "block", marginTop: 12 }}>
-        <div className="ac-tile__label">Qurʾānic words</div>
+        <div className="ac-tile__label">Quranic words</div>
         <div className="ac-tile__value">{p.coverage.available ? `${p.coverage.weighted.toFixed(1)}%` : "Unavailable"}{p.coverage.weighted > 0 && <Up />}<ChevronRight size={20} className="ac-muted" /></div>
         <div className="ac-bar" style={{ marginTop: 10, height: 6 }}><i style={{ width: `${p.coverage.weighted}%`, background: "var(--a-ink)" }} /></div>
       </Link>

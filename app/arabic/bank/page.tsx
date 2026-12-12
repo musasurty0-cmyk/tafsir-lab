@@ -1,5 +1,6 @@
+import { LockFill } from "@/components/arabic-course/bits";
 import Link from "next/link";
-import { ListFilter, Lock } from "lucide-react";
+import { ListFilter } from "lucide-react";
 import { getSession } from "@/lib/session";
 import * as Learner from "@/lib/services/arabic-course/learner";
 import VocabTab, { BankTabs } from "@/components/arabic-course/VocabTab";
@@ -45,10 +46,10 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
           const done = c.cat.rules.filter((r) => r.levelId === lv.id && introduced(r.id)).length;
           const locked = done === 0 && levelOrder(lv.id) > levelOrder(next?.levelId ?? "L2");
           return (
-            <Link key={lv.id} href={`/arabic/bank/grammar/${lv.id}${filt !== "all" ? `?filter=${filt}` : ""}`} className="ac-card ac-card--link" style={locked ? { opacity: .5 } : undefined}>
-              <div className="ac-row" style={{ justifyContent: "space-between" }}><b style={{ fontSize: 17 }}>Level {lv.id.slice(1)} · {lv.titleEn}</b>{locked && <Lock className="ac-lock" aria-label="Not started: preview only" />}</div>
-              <div className="ac-bar" style={{ marginTop: 12 }}><i style={{ width: `${total ? (100 * done) / total : 0}%`, background: "var(--a-ink)" }} /></div>
-              <div className="ac-muted" style={{ fontSize: 13.5, marginTop: 8 }}>{total ? `${done} of ${total} learned` : "No rules published for this level yet"}{filt !== "all" ? ` · ${rs.length} shown` : ""}</div>
+            <Link key={lv.id} href={`/arabic/bank/grammar/${lv.id}${filt !== "all" ? `?filter=${filt}` : ""}`} className="ac-card ac-card--link" style={{ padding: "16px 18px 14px", ...(locked ? { opacity: .5 } : {}) }}>
+              <div className="ac-row" style={{ justifyContent: "space-between" }}><b style={{ fontSize: 17, fontWeight: 500 }}>Level {lv.id.slice(1)} · {lv.titleEn}</b>{locked && <LockFill className="ac-lock" aria-label="Not started: preview only" />}</div>
+              <div className="ac-bar" style={{ marginTop: 14, height: 3 }}><i style={{ width: `${total ? (100 * done) / total : 0}%`, background: "var(--a-ink)" }} /></div>
+              <div className="ac-muted" style={{ fontSize: 13, marginTop: 8 }}>{total ? `${done} of ${total} learned` : "No rules published for this level yet"}{filt !== "all" ? ` · ${rs.length} shown` : ""}</div>
             </Link>
           );
         })}

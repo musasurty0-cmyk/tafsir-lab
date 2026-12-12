@@ -1,7 +1,8 @@
 "use client";
+import { LockFill } from "@/components/arabic-course/bits";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, Lock } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { ChapterIcon } from "./bits";
 
 interface Lv { id: string; titleEn: string; cefr: string | null; chapters: number }
@@ -15,15 +16,13 @@ export default function ChapterList({ levels, current, chapters }: { levels: Lv[
       <div className="ac-row" style={{ justifyContent: "flex-end" }}>
         <label className="ac-select">
           <ChevronDown size={18} aria-hidden="true" />
-          <span className="sr-only">Level</span>
-          <select value={current} onChange={(e) => router.push(`/arabic/chapters?level=${e.target.value}`)}
-            style={{ background: "transparent", border: 0, color: "inherit", font: "inherit", appearance: "none", cursor: "pointer" }}>
+          <span aria-hidden="true">Level {lv.id.slice(1)}</span>
+          <select value={current} aria-label="Level" onChange={(e) => router.push(`/arabic/chapters?level=${e.target.value}`)}>
             {levels.map((l) => <option key={l.id} value={l.id}>Level {l.id.slice(1)}{l.chapters ? "" : " (coming)"}</option>)}
           </select>
         </label>
       </div>
-      <h1 className="ac-h1" style={{ marginTop: 8 }}>Chapters</h1>
-      <p className="ac-sub">Level {lv.id.slice(1)} · {lv.titleEn}{lv.cefr ? ` (${lv.cefr})` : ""}</p>
+      <h1 className="ac-h1" style={{ marginTop: 22, marginBottom: 14 }}>Chapters</h1>
       <div style={{ marginTop: 20 }}>
         {chapters.length === 0 && <div className="ac-empty"><h2>No chapters published in this level yet.</h2><p>They will appear here as they are written. Earlier levels are open now.</p></div>}
         {chapters.map((c) => {
@@ -32,10 +31,10 @@ export default function ChapterList({ levels, current, chapters }: { levels: Lv[
               <ChapterIcon k={c.icon} />
               <div style={{ minWidth: 0 }}>
                 <h3>{c.titleEn}</h3>
-                <div className="ac-muted" style={{ fontSize: 14 }}>{c.lessons} lessons</div>
-                {!c.locked && <div className="ac-bar" style={{ marginTop: 8 }}><i style={{ width: `${c.lessons ? (100 * c.passed) / c.lessons : 0}%`, background: "var(--a-ink)" }} /></div>}
+                <div className="ac-muted" style={{ fontSize: 13, marginTop: 1 }}>{c.lessons} lessons</div>
+                {!c.locked && <div className="ac-bar" style={{ marginTop: 9, height: 3 }}><i style={{ width: `${c.lessons ? (100 * c.passed) / c.lessons : 0}%`, background: "var(--a-ink)" }} /></div>}
               </div>
-              {c.locked ? <Lock className="ac-lock" aria-label="Locked" /> : <ChevronRight className="ac-muted" aria-hidden="true" />}
+              {c.locked ? <LockFill className="ac-lock" aria-label="Locked" /> : <ChevronRight className="ac-muted" aria-hidden="true" />}
             </>
           );
           return c.locked

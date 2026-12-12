@@ -1,9 +1,10 @@
 "use client";
 /** The dictionary landing and search (screen 29). Search runs in the browser over indexed data: no request per keystroke. */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { House, Info, Search, X, ChevronRight, BookOpen } from "lucide-react";
+import { X, ChevronRight, BookOpen } from "lucide-react";
 import { search, type CourseRow, type QuranRoots } from "@/lib/arabic-course/dict-search";
 import { api } from "./hooks";
 
@@ -19,6 +20,8 @@ export default function Dictionary({ known }: { known: string[] }) {
   const [info, setInfo] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { setSlot(document.getElementById("ac-dock-field")); }, []);
   const knownSet = useMemo(() => new Set(known), [known]);
   useEffect(() => {
     api<CourseRow[]>("dictionary-index", undefined, "GET").then(setCourse).catch(() => setErr(true));
@@ -37,16 +40,16 @@ export default function Dictionary({ known }: { known: string[] }) {
   return (
     <div className="ac-page" style={{ paddingBottom: 130 }}>
       <div className="ac-row" style={{ justifyContent: "flex-end" }}>
-        <button className="ac-circle" aria-label="About the dictionary" onClick={() => setInfo(true)}><Info /></button>
+        <button className="ac-circle" aria-label="About the dictionary" onClick={() => setInfo(true)} style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 19, fontWeight: 600 }}>i</button>
       </div>
       {!q.trim() ? (
         <>
-          <h1 className="ac-h1" style={{ marginTop: 10 }}>Dictionary</h1>
+          <h1 className="ac-h1" style={{ marginTop: 22 }}>Dictionary</h1>
           <p className="ac-sub" style={{ marginTop: 2 }}>TafsirLab Root Dictionary</p>
-          <p style={{ color: "var(--a-ink-2)", fontSize: 17, lineHeight: 1.55, margin: "18px 0 0" }}>Search by root, word, Latin letters or English meaning.</p>
+          <p style={{ color: "var(--a-ink-2)", fontSize: 16, lineHeight: 1.45, margin: "22px 0 0 4px" }}>Search by root, word, Latin letters or English meaning.</p>
           <div className="ac-eyebrow">Try</div>
           <div className="ac-row" style={{ flexWrap: "wrap", gap: 10 }}>
-            {TRY.map((t) => <button key={t} className="ac-opt" style={{ width: "auto", minHeight: 46, marginBottom: 0, padding: "0 18px", borderRadius: 999, background: "var(--a-card-2)", border: "1px solid var(--a-line-2)", fontFamily: /[؀-ۿ]/.test(t) ? "var(--font-arabic)" : undefined, fontSize: /[؀-ۿ]/.test(t) ? 20 : 16 }} onClick={() => run(t)}>{t}</button>)}
+            {TRY.map((t) => <button key={t} className="ac-opt" style={{ width: "auto", minHeight: 38, height: 38, marginBottom: 0, padding: "0 15px", borderRadius: 999, background: "var(--a-card-2)", border: "1px solid var(--a-line-2)", fontFamily: /[؀-ۿ]/.test(t) ? "var(--font-arabic)" : undefined, fontSize: /[؀-ۿ]/.test(t) ? 19 : 16 }} onClick={() => run(t)}>{t}</button>)}
           </div>
           {recent.length > 0 && <><div className="ac-eyebrow">Recent</div><div className="ac-row" style={{ flexWrap: "wrap", gap: 8 }}>{recent.map((t) => <button key={t} className="ac-link" onClick={() => run(t)}>{t}</button>)}</div></>}
         </>
@@ -87,17 +90,13 @@ export default function Dictionary({ known }: { known: string[] }) {
           )}
         </section>
       )}
-      <div style={{ position: "fixed", left: 0, right: 0, bottom: "calc(18px + env(safe-area-inset-bottom))", zIndex: 40 }}>
-        <div className="ac-row" style={{ maxWidth: 600, margin: "0 auto", padding: "0 20px", gap: 12 }}>
-          <Link href="/arabic" className="ac-circle" style={{ width: 56, height: 56, flex: "none" }} aria-label="Home"><House /></Link>
-          <label className="ac-row ac-grow" style={{ height: 56, borderRadius: 999, background: "var(--a-card)", border: "1px solid var(--a-line-2)", padding: "0 16px", gap: 10 }}>
-            <Search size={20} className="ac-muted" aria-hidden="true" />
-            <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") run(q); }} placeholder="Root, word or meaning"
-              aria-label="Search the dictionary" dir="auto" style={{ flex: 1, background: "transparent", border: 0, outline: 0, color: "var(--a-ink)", font: "inherit", fontSize: 17 }} />
-            {q && <button aria-label="Clear" onClick={() => { setQ(""); router.replace("/arabic/dictionary", { scroll: false }); input.current?.focus(); }}><X size={18} /></button>}
-          </label>
-        </div>
-      </div>
+      {/* The field lives in the shell's dock, which opens into it on this screen (29). */}
+      {slot && createPortal(
+        <>
+          <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") run(q); }} placeholder="Root, word or meaning"
+            aria-label="Search the dictionary" dir="auto" enterKeyHint="search" />
+          {q && <button aria-label="Clear" onClick={() => { setQ(""); router.replace("/arabic/dictionary", { scroll: false }); input.current?.focus(); }}><X size={18} /></button>}
+        </>, slot)}
       {info && (
         <>
           <div className="ac-scrim" onClick={() => setInfo(false)} />

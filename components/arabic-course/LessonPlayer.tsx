@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, Check, Lightbulb, Lock, Volume2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, Check, Lightbulb, Lock, Volume2, ChevronLeft } from "lucide-react";
 import type { BuiltLesson, ConceptPart, Form, Sentence, Token } from "@/lib/arabic-course/types";
 import type { WordStatus } from "@/lib/arabic-course/fsrs";
 import { unanswered, type Answer } from "@/lib/arabic-course/grade";
@@ -136,7 +136,7 @@ export default function LessonPlayer(p: LessonPlayerProps) {
   return (
     <div className="ac-page" style={{ paddingBottom: 160 }}>
       <header className="ac-top">
-        <Link href={`/arabic/chapters/${p.chapter.id}`} className="ac-circle" aria-label="Back to the chapter" onClick={() => saver.flush()}><ArrowLeft /></Link>
+        <Link href={`/arabic/chapters/${p.chapter.id}`} className="ac-circle" aria-label="Back to the chapter" onClick={() => saver.flush()}><ChevronLeft /></Link>
         <div className="ac-top__title"><b>{lesson.titleEn}</b><small className="ac-ar" lang="ar">{lesson.titleAr}</small></div>
         <button type="button" className="ac-circle" aria-pressed={bookmarked} aria-label={bookmarked ? "Remove bookmark" : "Bookmark this lesson"}
           onClick={async () => { const on = !bookmarked; setBookmarked(on); await api("bookmarks", { kind: "lesson", ref: lesson.id, on }).catch(() => setBookmarked(!on)); }}>

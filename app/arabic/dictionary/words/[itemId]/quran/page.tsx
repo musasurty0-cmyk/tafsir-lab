@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getSession } from "@/lib/session";
 import * as Dict from "@/lib/services/arabic-course/dictionary";
 
@@ -15,7 +15,7 @@ export default async function InTheQuran({ params, searchParams }: { params: Pro
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href={`/arabic/dictionary/words/${encodeURIComponent(itemId)}`} className="ac-circle" aria-label="Back to the word"><ArrowLeft /></Link>
+        <Link href={`/arabic/dictionary/words/${encodeURIComponent(itemId)}`} className="ac-circle" aria-label="Back to the word"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>In the Quran</b></div><span />
       </header>
       <div style={{ textAlign: "center", marginBottom: 10 }}>

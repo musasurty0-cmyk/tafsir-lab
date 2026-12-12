@@ -18,7 +18,7 @@ export default async function ArabicHome() {
       <div className="ac-row" style={{ justifyContent: "flex-end" }}>
         <Link href="/arabic/settings" className="ac-circle" aria-label="Arabic settings"><Settings /></Link>
       </div>
-      <h1 className="ac-h1" style={{ marginTop: 10 }}>Marhaban, {first}!</h1>
+      <h1 className="ac-h1" style={{ marginTop: 22 }}>Marhaba, {first}!</h1>
       <p className="ac-sub">{h.next ? (h.next.started ? "Pick up where you left off" : "Continue learning") : h.courseDone ? "You have finished every published lesson" : "Your course"}</p>
 
       {h.next ? (
@@ -42,7 +42,7 @@ export default async function ArabicHome() {
           <div className="ac-tile__value">{h.streak.current}{h.streak.current > 0 && <Up />}</div>
         </Link>
         <Link href="/arabic/progress/quran" className="ac-tile ac-card--link" title="Share of all the words of the Qurʾān (counted by use) whose dictionary form is in your vocabulary">
-          <div className="ac-tile__label">Qurʾān</div>
+          <div className="ac-tile__label">Quran</div>
           <div className="ac-tile__value">{h.coverage.available ? `${h.coverage.weighted.toFixed(1)}%` : "–"}{h.coverage.weighted > 0 && <Up />}</div>
         </Link>
         <Link href="/arabic/review" className="ac-tile ac-card--link">
@@ -54,20 +54,14 @@ export default async function ArabicHome() {
       {h.books > 0 && (
         <Link href="/arabic/books" className="ac-card ac-card--link ac-row" style={{ marginTop: 12 }}>
           <span className="ac-cover-mini" style={{ background: "#2c4a2e" }} lang="ar">أَحَادِيثُ قَصِيرَةٌ</span>
-          <span className="ac-grow"><span className="ac-tile__label">Read</span><br /><b style={{ fontSize: 18 }}>{h.books} {h.books === 1 ? "book" : "books"} to read</b><br /><span className="ac-muted" style={{ fontSize: 14 }}>Hadith, stories and more, at your level</span></span>
+          <span className="ac-grow"><span className="ac-tile__label">Read</span><br /><b style={{ fontSize: 17, fontWeight: 600 }}>{h.books} {h.books === 1 ? "book" : "books"} to read</b><br /><span className="ac-muted" style={{ fontSize: 13 }}>Hadith, stories and more, at your level</span></span>
           <ChevronRight className="ac-muted" />
         </Link>
       )}
-      <Link href="/arabic/quran" className="ac-card ac-card--link ac-row" style={{ marginTop: 12 }}>
-        <span className="ac-cover-mini" style={{ background: "#1c1c1f", color: "#d8c27a" }} lang="ar">الْقُرْآن</span>
-        <span className="ac-grow"><span className="ac-tile__label">Read the Qurʾān</span><br /><b style={{ fontSize: 18 }}>Tap any word for its meaning and grammar</b></span>
-        <ChevronRight className="ac-muted" />
-      </Link>
 
       <div className="ac-card" style={{ marginTop: 12 }}>
         <div className="ac-tile__label" style={{ marginBottom: 10 }}>This week</div>
         <Week days={h.week} today={h.week.at(-1)!.date} />
-        <p className="ac-muted" style={{ fontSize: 13.5, margin: "10px 0 0" }}>Today: {h.todayMinutes} of {h.settings.dailyGoal} minutes of active study.</p>
       </div>
 
       <div className="ac-grid2" style={{ marginTop: 12 }}>
