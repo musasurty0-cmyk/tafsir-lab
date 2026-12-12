@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ChevronRight, Lock } from "lucide-react";
 import { getSession } from "@/lib/session";
 import * as Learner from "@/lib/services/arabic-course/learner";
+import Rich from "@/components/arabic-course/Rich";
 
 export default async function GrammarLevel({ params }: { params: Promise<{ levelId: string }> }) {
   const { levelId } = await params;
@@ -14,6 +15,8 @@ export default async function GrammarLevel({ params }: { params: Promise<{ level
   const chapterOf = (id: string | null) => c.cat.chapters.find((ch) => ch.id === id);
   const groups = new Map<string, typeof rules>();
   for (const r of rules) { const k = r.chapterId ?? "later"; groups.set(k, [...(groups.get(k) ?? []), r]); }
+  // in the order the course teaches them (the lesson of each rule's first stage)
+  const taughtAt = (r: (typeof rules)[number]) => { const id = r.stages.find((s) => s.lessonId)?.lessonId; return c.cat.lessons.find((l) => l.id === id)?.globalOrder ?? 1e6; };
   const order = [...groups.keys()].sort((a, b) => (chapterOf(a)?.order ?? 999) - (chapterOf(b)?.order ?? 999));
   return (
     <div className="ac-page">
@@ -28,7 +31,7 @@ export default async function GrammarLevel({ params }: { params: Promise<{ level
           <section key={k}>
             <div className="ac-eyebrow">{ch ? `Chapter ${ch.order}` : "Not yet taught in a lesson"}</div>
             <div className="ac-stack">
-              {groups.get(k)!.sort((a, b) => a.n - b.n).map((r) => {
+              {groups.get(k)!.sort((a, b) => taughtAt(a) - taughtAt(b) || a.n - b.n).map((r) => {
                 const p = c.rules.get(r.id);
                 const intro = !!p?.introducedAt;
                 return (
@@ -37,7 +40,7 @@ export default async function GrammarLevel({ params }: { params: Promise<{ level
                     <div className="ac-row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
                       <div>
                         <b style={{ fontSize: 16.5 }}>{r.titleEn}</b>
-                        <div className="ac-muted" style={{ fontSize: 14, marginTop: 2 }}>{intro ? r.short : `${ch ? `Level ${lv.id.slice(1)} · Chapter ${ch.order}` : "Coming in a later lesson"}`}</div>
+                        <div className="ac-muted" style={{ fontSize: 14, marginTop: 2 }}>{intro ? <Rich text={r.short} /> : `${ch ? `Level ${lv.id.slice(1)} · Chapter ${ch.order}` : "Coming in a later lesson"}`}</div>
                       </div>
                       {intro ? <ChevronRight className="ac-muted" /> : <Lock className="ac-lock" />}
                     </div>

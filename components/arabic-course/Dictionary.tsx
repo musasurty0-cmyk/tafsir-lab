@@ -46,7 +46,7 @@ export default function Dictionary({ known }: { known: string[] }) {
           <p style={{ color: "var(--a-ink-2)", fontSize: 17, lineHeight: 1.55, margin: "18px 0 0" }}>Search by root, word, Latin letters or English meaning.</p>
           <div className="ac-eyebrow">Try</div>
           <div className="ac-row" style={{ flexWrap: "wrap", gap: 10 }}>
-            {TRY.map((t) => <button key={t} className="ac-opt" style={{ width: "auto", minHeight: 46, marginBottom: 0, padding: "0 18px", borderRadius: 999, fontFamily: /[؀-ۿ]/.test(t) ? "var(--font-arabic)" : undefined, fontSize: /[؀-ۿ]/.test(t) ? 20 : 16 }} onClick={() => run(t)}>{t}</button>)}
+            {TRY.map((t) => <button key={t} className="ac-opt" style={{ width: "auto", minHeight: 46, marginBottom: 0, padding: "0 18px", borderRadius: 999, background: "var(--a-card-2)", border: "1px solid var(--a-line-2)", fontFamily: /[؀-ۿ]/.test(t) ? "var(--font-arabic)" : undefined, fontSize: /[؀-ۿ]/.test(t) ? 20 : 16 }} onClick={() => run(t)}>{t}</button>)}
           </div>
           {recent.length > 0 && <><div className="ac-eyebrow">Recent</div><div className="ac-row" style={{ flexWrap: "wrap", gap: 8 }}>{recent.map((t) => <button key={t} className="ac-link" onClick={() => run(t)}>{t}</button>)}</div></>}
         </>
