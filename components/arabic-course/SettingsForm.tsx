@@ -1,0 +1,77 @@
+"use client";
+/** Arabic course settings: every control saves at once, through the validated settings API. */
+import { useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, Download } from "lucide-react";
+import { api } from "./hooks";
+import type { Settings } from "@/lib/services/arabic-course/learner";
+
+export default function SettingsForm({ initial, bookmarks }: { initial: Settings; bookmarks: { kind: string; ref: string; label: string; href: string }[] }) {
+  const [s, setS] = useState(initial);
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const save = async (patch: Partial<Omit<Settings, "prefs">> & { prefs?: Partial<Settings["prefs"]> }) => {
+    const next: Settings = { ...s, ...patch, prefs: { ...s.prefs, ...(patch.prefs ?? {}) } };
+    setS(next); setState("saving");
+    try { const r = await api<Settings>("settings", { startLevel: next.startLevel, dailyGoal: next.dailyGoal, timeZone: next.timeZone, prefs: next.prefs }, "PUT"); setS(r); setState("saved"); }
+    catch { setState("error"); }
+  };
+  const P = s.prefs;
+  const toggle = (k: keyof Settings["prefs"], label: string, note?: string) => (
+    <div className="ar-row" style={{ justifyContent: "space-between", padding: "10px 0" }}>
+      <span><b style={{ fontWeight: 600 }}>{label}</b>{note && <><br /><span className="ar-muted" style={{ fontSize: 13.5 }}>{note}</span></>}</span>
+      <button type="button" role="switch" aria-checked={!!P[k]} aria-label={label} className="ar-switch" onClick={() => save({ prefs: { [k]: !P[k] } as Partial<Settings["prefs"]> })}><i /></button>
+    </div>
+  );
+  const select = <T extends string | number>(label: string, value: T, opts: [T, string][], on: (v: T) => void) => (
+    <label className="ar-row" style={{ justifyContent: "space-between", padding: "10px 0" }}>
+      <b style={{ fontWeight: 600 }}>{label}</b>
+      <select className="ar-select" style={{ height: 40, fontSize: 14.5 }} value={String(value)} onChange={(e) => on((typeof value === "number" ? Number(e.target.value) : e.target.value) as T)}>
+        {opts.map(([v, l]) => <option key={String(v)} value={String(v)}>{l}</option>)}
+      </select>
+    </label>
+  );
+  const zones = typeof Intl !== "undefined" && "supportedValuesOf" in Intl ? (Intl as unknown as { supportedValuesOf: (k: string) => string[] }).supportedValuesOf("timeZone") : [s.timeZone];
+  return (
+    <div className="ar-page">
+      <header className="ar-top">
+        <Link href="/arabic" className="ar-circle" aria-label="Back"><ArrowLeft /></Link>
+        <div className="ar-top__title"><b>Settings</b><small aria-live="polite">{state === "saving" ? "Saving…" : state === "saved" ? "Saved" : state === "error" ? "Not saved: try again" : ""}</small></div><span />
+      </header>
+      <div className="ar-eyebrow">Course</div>
+      <div className="ar-card">
+        {select("Starting level", s.startLevel, [[1, "Level 1 · Alphabet"], [2, "Level 2 · Student"], [3, "Level 3"], [4, "Level 4"], [5, "Level 5"], [6, "Level 6"]], (v) => save({ startLevel: v }))}
+        {select("Daily goal", s.dailyGoal, [[15, "15 min"], [30, "30 min"], [45, "45 min"], [60, "60 min"], [90, "90 min"]], (v) => save({ dailyGoal: v }))}
+        {select("Time zone", s.timeZone, zones.map((z) => [z, z.replace(/_/g, " ")] as [string, string]), (v) => save({ timeZone: v }))}
+        {toggle("unlockAll", "Unlock every lesson", "Open lessons out of order. Nothing is marked as learnt.")}
+      </div>
+      <div className="ar-eyebrow">Reading</div>
+      <div className="ar-card">
+        {select("Arabic text size", P.fontScale, [[0.9, "Small"], [1, "Default"], [1.15, "Large"], [1.3, "Larger"], [1.4, "Largest"]], (v) => save({ prefs: { fontScale: v } }))}
+        {select("Line spacing", P.lineHeight, [[1.6, "Tight"], [2, "Default"], [2.4, "Loose"]], (v) => save({ prefs: { lineHeight: v } }))}
+        {toggle("translit", "Transliteration", "Latin letters under Arabic words")}
+        {toggle("translation", "English under readings", "Start each reading with the English shown")}
+        {toggle("quranUnderline", "Colour my words in the Qurʾān", "Underlines only; the text never changes")}
+        {toggle("advancedChips", "Show advanced analysis", "All grammar chips, marked as advanced. Does not count rules as learnt.")}
+        {select("Audio speed", P.audioRate, [[0.75, "Slow"], [1, "Normal"]], (v) => save({ prefs: { audioRate: v } }))}
+      </div>
+      <div className="ar-eyebrow">Review</div>
+      <div className="ar-card">
+        {select("Direction", P.reviewDirection, [["ar-en", "Arabic → English"], ["en-ar", "English → Arabic"]], (v) => save({ prefs: { reviewDirection: v } }))}
+        {select("Cards per session", P.sessionSize, [[10, "10"], [20, "20"], [0, "All due"]], (v) => save({ prefs: { sessionSize: v } }))}
+        {select("Desired retention", P.retention, [[0.85, "85%"], [0.9, "90% (default)"], [0.95, "95%"]], (v) => save({ prefs: { retention: v } }))}
+        <p className="ar-muted" style={{ fontSize: 13 }}>Reviews are scheduled with FSRS. Higher retention means more frequent reviews.</p>
+      </div>
+      <div className="ar-eyebrow">Bookmarks</div>
+      <div className="ar-card">
+        {bookmarks.length === 0 ? <p className="ar-muted" style={{ margin: 0 }}>Nothing bookmarked yet. Use the bookmark on a lesson or a flashcard.</p>
+          : bookmarks.map((b) => <Link key={b.kind + b.ref} href={b.href} className="ar-row ar-link" style={{ justifyContent: "space-between", padding: "8px 0" }}><span>{b.label}</span><span className="ar-muted" style={{ fontWeight: 400 }}>{b.kind}</span></Link>)}
+      </div>
+      <div className="ar-eyebrow">Your data</div>
+      <div className="ar-card">
+        <a className="ar-btn ar-btn--quiet ar-btn--sm" href="/api/arabic/export" download="tafsirlab-arabic.json"><Download size={16} /> Export my progress (JSON)</a>
+        <p className="ar-muted" style={{ fontSize: 13, marginBottom: 0 }}>Your words, review history, lesson results and settings. Only you can see your Arabic progress.</p>
+      </div>
+      <p className="ar-muted" style={{ fontSize: 13, marginTop: 20 }}>Light or dark follows the app&rsquo;s theme in your TafsirLab settings.</p>
+    </div>
+  );
+}

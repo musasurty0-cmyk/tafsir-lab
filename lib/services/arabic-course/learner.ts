@@ -291,3 +291,50 @@ export async function feedback(userId: string, body: unknown) {
   await db.arFeedback.create({ data: { userId, route: String(b.route ?? "").slice(0, 200), ref: typeof b.ref === "string" ? b.ref.slice(0, 200) : null, text } });
   return { ok: true };
 }
+
+// ── Progress page ──────────────────────────────────────────────────────────
+
+export async function progress(userId: string, now = new Date()) {
+  const c = await course(userId);
+  const [ws, act, acc, reviews, lex] = await Promise.all([
+    words(userId), activity(userId, c.settings.timeZone, now), accuracy(userId),
+    db.arReview.findMany({ where: { userId, undoneAt: null, mode: "scheduled" }, select: { itemId: true, rating: true, reviewedAt: true } }),
+    Content.lexicon(),
+  ]);
+  const st = c.state;
+  const r = rings(c.cat, st, st.next);
+  // recall ratings: share of scheduled reviews graded Hard or Good (self-assessed)
+  const recall = reviews.length ? Math.round((100 * reviews.filter((x) => x.rating >= 2).length) / reviews.length) : null;
+  const per = new Map<string, { n: number; again: number }>();
+  for (const x of reviews) { const p = per.get(x.itemId) ?? { n: 0, again: 0 }; p.n++; if (x.rating === 1) p.again++; per.set(x.itemId, p); }
+  const enough = [...per].filter(([, p]) => p.n >= 3).map(([id, p]) => ({ id, rate: p.again / p.n, n: p.n }));
+  const label = (id: string) => ({ itemId: id, ar: lex.get(id)?.lemma ?? id.replace(/^q:[^|]*\|/, ""), gloss: lex.get(id)?.gloss ?? "" });
+  const hardest = [...enough].sort((a, b) => b.rate - a.rate)[0];
+  const easiest = [...enough].sort((a, b) => a.rate - b.rate)[0];
+  const passed = c.cat.lessons.filter((l) => st.lessons.get(l.id) === "passed");
+  const chapterDone = c.cat.chapters.some((ch) => ch.lessons.length > 0 && ch.lessons.every((id) => st.lessons.get(id) === "passed"));
+  const courseWords = [...lex.values()].filter((l) => l.topic).length;
+  return {
+    rings: r,
+    focus: (() => { const l = c.cat.lessons.find((x) => x.id === st.next); const ch = c.cat.chapters.find((x) => x.id === l?.chapterId); return l && ch ? { chapter: ch.titleEn, level: l.levelId } : null; })(),
+    totalWords: ws.length,
+    courseWords,
+    streak: act.streak,
+    totalMinutes: act.totalMinutes,
+    accuracy: acc,
+    coverage: quranCoverage(ws),
+    week: act.week,
+    month: act.month,
+    dailyGoal: c.settings.dailyGoal,
+    recall: { pct: recall, n: reviews.length },
+    hardest: hardest ? { ...label(hardest.id), pct: Math.round(100 * (1 - hardest.rate)) } : null,
+    easiest: easiest ? { ...label(easiest.id), pct: Math.round(100 * (1 - easiest.rate)) } : null,
+    milestones: [
+      { id: "first-lesson", label: "First lesson", note: "Pass your first lesson", done: passed.length > 0 },
+      { id: "first-mastered", label: "First word mastered", note: "Master a word in review", done: ws.some((w) => w.status === "mastered") },
+      { id: "streak-7", label: "Seven-day streak", note: "Study seven days in a row", done: act.streak.best >= 7 },
+      { id: "first-chapter", label: "First chapter", note: "Finish every lesson in a chapter", done: chapterDone },
+      { id: "words-100", label: "100 words", note: "Have 100 words in your vocabulary", done: ws.length >= 100 },
+    ],
+  };
+}
