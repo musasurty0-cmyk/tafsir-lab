@@ -84,7 +84,7 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
 ## Next steps
 1. **Phase E content**, the biggest remaining piece:
    - L1 script lessons, so onboarding's "Start with the alphabet" opens.
-   - Transcribe the vocabulary on PDF pp16–20 into `content/lexicon/t03…t13.ts`. Crops are in `~/arabic-data/references/crops/pNNcCa|b.png`.
+   - ~~Vocabulary transcription~~ **DONE (12 Dec):** all 13 topics in `content/lexicon/t01-02…t13.ts`, 1,210 forms in 621 entries. Every topic count matches the appendix, verified by script. There are 329 distinct roots against the PDF's claimed 340, because names, loanwords and particles get no root rather than a guessed one. 277 entries map to the Qurʾān automatically (vowels and part of speech must agree), 31 by hand, and 11 are checked as absent.
    - Chapters 2–13 (L2).
    - Rules 5–11, 13, 15–21, 24, 26, 27 for L2, then 28–110 with lessons for L3–L6.
    - More books.
