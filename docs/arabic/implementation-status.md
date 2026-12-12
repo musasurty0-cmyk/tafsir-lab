@@ -80,6 +80,21 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
   - Bookshelf, book and chapter reader.
   - Data built: `public/data/qseg`, `lib/arabic-course/quran-units.json`, `quran-occ.json`.
 - **Phase F (partial):** `docs/arabic/visual-qa.md` covers all 41 states at 390px dark, with `ar1` 14/14 and `ar2` all passing.
+- **Phase F, fidelity pass (12 Dec, evening):** the owner asked for no loading screen on taps, a properly sized liquid-glass dock that switches like Instagram's, and screens matched to the references exactly.
+  - **Dock:** measured from screens 14 and 29 at 393pt (the references are 471px wide, so 1.2px per point). Bar 281×62, pill 75×52 inset 5, slots 66.5 from a 7.5 edge, gap 10, search 62. On the dictionary it folds to a 47 home circle plus a 278×47 field, 28 from each side.
+  - **Switching:** the pill moves on tap, before the page arrives, with a stretch as it travels. Tabs are fully prefetched. The nav splash is off inside /arabic (`NavSplashCleaner`).
+  - **Two bugs that had been distorting every screen:**
+    1. `globals.css` squircles every corner, which turns a 999px pill into a rounded rectangle. `.ac-app *` is now `corner-shape: round`.
+    2. `.ac-app button {background:none;border:0}` outranked every single-class button style (quiz options, circles, button `.ac-btn`). It is now `:where()`, so its specificity is zero.
+  - **Calibration:** values come from ink heights and sampled pixels, not guesses.
+    - Fonts: SF Pro first in the stack.
+    - Type sizes: h1 28, sub 13, labels 10.5, tile values 22, buttons 17 at 50 high.
+    - Surfaces: page #0d0d0f, rows and tiles #111113, hairlines about #212124, flashcards #0b0b0d.
+    - Bank segmented control: #48474d with a #7f7f87 pill.
+- **Deviations kept on purpose:**
+  - Our own lesson counts, words and copy.
+  - Books with no permitted source are shown as "Not available yet".
+  - Arabic stays in the King Fahd face.
 
 ## Next steps
 1. **Phase E content**, the biggest remaining piece:
