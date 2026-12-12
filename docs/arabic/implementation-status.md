@@ -60,11 +60,35 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
   L1 is the script foundation, with no roadmap rules.
 - **D10. Pass mark.** 70%. Questions weigh equally; matching and multi-blank questions give fractional credit.
 
+- **D11. House style vs reference.** The brief, and the owner on 12 Dec ("all screens have to be identical"), ask for the reference's eyebrows and outlined rows. Inside the module the reference wins.
+- **D12. Content hash per lesson.** It is 28 bits, so it fits INT4.
+- **D13. Class prefix `ac-`.** The old Arabic workspace's global `ar-*` styles collided, so this module uses `ac-`.
+- **D14. Qur'an reader.** It reuses `QCFMushafPage` (the real Mushaf) and scales the glyph lines, not the paper card, to the screen.
+- **D15. Book texts are annotated leniently.** A word the lexicon lacks stays plain text and the inspector offers a dictionary lookup, with no guessed analysis.
+
 ## Phase log
-- **Phase A** (audit and foundations): references read in full and the audit written. In progress: schema, libs, pipeline, shell.
+- **Phase A (done):**
+  - Audit, tables (sql 038), pure libs with tests.
+  - Libs: arabic, fsrs, gate/chips, grade, stats, build, progress, corpus, dict-search.
+  - Content pipeline, private content repo, course loaded (v3).
+- **Phase B (done):** home, onboarding, chapters, lesson player, results.
+- **Phase C (done):** review and summary, vocabulary and grammar banks, grammar level, rule detail and exercises, word detail.
+- **Phase D (done):**
+  - Progress, Qur'anic words, settings and export.
+  - Dictionary: search, root family, In the Qur'an.
+  - Qur'an reader with corpus segments.
+  - Bookshelf, book and chapter reader.
+  - Data built: `public/data/qseg`, `lib/arabic-course/quran-units.json`, `quran-occ.json`.
+- **Phase F (partial):** `docs/arabic/visual-qa.md` covers all 41 states at 390px dark, with `ar1` 14/14 and `ar2` all passing.
 
 ## Next steps
-1. Phase C screens DONE (d4ed9dd, not yet browser-tested): review + summary, bank (vocab/grammar), grammar level, rule detail + exercises, word detail. Next: write a browser test for them (like ar1.cjs). STILL DEAD LINKS from home/inspector: /arabic/progress, /progress/quran, /settings, /dictionary (+roots, words/*/quran), /quran, /books.
-2. Phase D: progress + Qur'an words, settings, dictionary (search, root, word, in the Qur'an), Qur'an reader with inspector (per-segment corpus file), books (shelf, overview, reader).
-3. Phase E content: L1 script lessons; topics 2–13 lexicon (transcribe pp15–20) and chapters 2–13; rules 5–110; books.
-4. Phase F: visual QA vs 41 screens (docs/arabic/visual-qa.md), light theme, desktop, accessibility, build.
+1. **Phase E content**, the biggest remaining piece:
+   - L1 script lessons, so onboarding's "Start with the alphabet" opens.
+   - Transcribe the vocabulary on PDF pp16–20 into `content/lexicon/t03…t13.ts`. Crops are in `~/arabic-data/references/crops/pNNcCa|b.png`.
+   - Chapters 2–13 (L2).
+   - Rules 5–11, 13, 15–21, 24, 26, 27 for L2, then 28–110 with lessons for L3–L6.
+   - More books.
+2. **Phase F:**
+   - Light theme, desktop, 393px, keyboard and reduced motion.
+   - `/arabic/roadmap` page.
+   - `next build`.
