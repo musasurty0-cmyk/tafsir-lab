@@ -4,7 +4,7 @@
    not inverted. The app's own [data-theme] decides which applies. */
 
 .ac-app {
-  --a-bg: #f5f5f3; --a-card: #ffffff; --a-card-2: #efefec; --a-card-3: #e6e6e2; --a-line: #e2e2dd; --a-line-2: #d2d2cc;
+  --a-bg: #f5f5f3; --a-card: #ffffff; --a-card-deep: #ffffff; --a-card-2: #efefec; --a-card-3: #e6e6e2; --a-line: #e2e2dd; --a-line-2: #d2d2cc;
   --a-ink: #121214; --a-ink-2: #55555b; --a-ink-3: #8b8b91; --a-ink-4: #b4b4b8;
   --a-btn: #121214; --a-btn-ink: #ffffff; --a-bar: rgba(255,255,255,.86); --a-glass: rgba(250,250,251,.66); --a-seg: rgba(118,118,128,.14); --a-seg-on: #ffffff; --a-glass-pill: rgba(0,0,0,.075); --a-glass-shadow: 0 8px 28px rgba(20,20,24,.14), 0 1px 3px rgba(20,20,24,.08); --a-glass-rim: linear-gradient(170deg, rgba(255,255,255,.95), rgba(255,255,255,.35) 45%, rgba(0,0,0,.06)); --a-shadow: 0 10px 30px rgba(20,20,24,.10);
   --a-red: #d93d42; --a-amber: #c57f12; --a-green: #23955f; --a-new: #a3a3a8; --a-focus: #3b6fe0;
@@ -22,7 +22,7 @@
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-sans); -webkit-font-smoothing: antialiased; font-size: 16px; line-height: 1.5;
 }
 [data-theme="dark"] .ac-app {
-  --a-bg: #0d0d0f; --a-card: #141416; --a-card-2: #1c1c1f; --a-card-3: #26262a; --a-line: #2a2a2e; --a-line-2: #38383d;
+  --a-bg: #0d0d0f; --a-card: #111113; --a-card-2: #18181a; --a-card-3: #242427; --a-line: #212124; --a-line-2: #34343a; --a-card-deep: #0b0b0d;
   --a-ink: #f4f4f5; --a-ink-2: #a3a3aa; --a-ink-3: #75757c; --a-ink-4: #4c4c52;
   --a-btn: #f2f2f3; --a-btn-ink: #0d0d0f; --a-bar: rgba(22,22,25,.82); --a-glass: rgba(34,34,37,.58); --a-seg: rgba(118,118,128,.55); --a-seg-on: rgba(175,175,185,.62); --a-glass-pill: rgba(255,255,255,.13); --a-glass-shadow: 0 10px 30px rgba(0,0,0,.45), 0 1px 2px rgba(0,0,0,.4); --a-glass-rim: linear-gradient(170deg, rgba(255,255,255,.22), rgba(255,255,255,.06) 40%, rgba(255,255,255,.10)); --a-shadow: 0 12px 34px rgba(0,0,0,.5);
   --a-red: #e5484d; --a-amber: #f0a640; --a-green: #4cc38a; --a-new: #6b6b70; --a-focus: #7aa2ff;
@@ -35,8 +35,9 @@
   --p3: rgba(37,99,235,.28); --p3-line: rgba(96,165,250,.55); --p4: rgba(13,148,136,.28); --p4-line: rgba(45,212,191,.55);
 }
 .ac-app *, .ac-app *::before, .ac-app *::after { box-sizing: border-box; }
-.ac-app button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-.ac-app a { color: inherit; text-decoration: none; }
+/* zero specificity: any class that styles a button must win over this reset */
+:where(.ac-app) :where(button) { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:where(.ac-app) :where(a) { color: inherit; text-decoration: none; }
 /* The site squircles every corner (globals.css). On a 999px radius that turns a
    pill into a rounded rectangle; the references are true pills and circles. */
 .ac-app, .ac-app *, .ac-app *::before, .ac-app *::after { corner-shape: round; }
@@ -51,8 +52,8 @@
 .ac-ar--sm { font-size: calc(18px * var(--ar-scale)); line-height: 1.5; }
 .ac-tr { font-style: italic; color: var(--a-ink-3); }
 /* an Arabic word inside English prose */
-.ac-inline { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; margin: 2px 3px; padding: 1px 10px; min-height: 36px;
-  background: var(--a-card-3); border-radius: 10px; font-family: var(--font-arabic); direction: rtl; unicode-bidi: isolate; font-size: calc(21px * var(--ar-scale)); line-height: 1.5; color: var(--a-ink); }
+.ac-inline { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; margin: 2px 3px; padding: 1px 9px; min-height: 32px;
+  background: var(--a-card-3); border-radius: 9px; font-family: var(--font-arabic); direction: rtl; unicode-bidi: isolate; font-size: calc(19px * var(--ar-scale)); line-height: 1.5; color: var(--a-ink); }
 button.ac-inline:hover { background: var(--a-line-2); }
 
 /* ── Page frame ──────────────────────────────────────────────────────────── */
@@ -117,7 +118,7 @@ button.ac-inline:hover { background: var(--a-line-2); }
 .ac-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 7px; font-size: 11.5px; font-weight: 600; letter-spacing: .005em;
   background: var(--chip-bg); color: var(--chip-ink); white-space: nowrap; }
 button.ac-chip:hover { filter: brightness(1.08); }
-.ac-chip[data-mode="preview"] { background: transparent; box-shadow: inset 0 0 0 1px var(--chip-ink); border-style: dashed; }
+.ac-chip[data-mode="preview"] { /* taught in this lesson: drawn like a known chip, as in the references */ }
 .ac-chip[data-mode="advanced"] { opacity: .7; box-shadow: inset 0 0 0 1px var(--a-line-2); }
 .ac-chip[data-tone="noun"], .ac-chip[data-tone="ochre"] { --chip-bg: var(--t-noun-bg); --chip-ink: var(--t-noun); }
 .ac-chip[data-tone="verb"] { --chip-bg: var(--t-verb-bg); --chip-ink: var(--t-verb); }
@@ -210,10 +211,10 @@ button.ac-chip:hover { filter: brightness(1.08); }
 .ac-tree li:only-child::before { display: none; } .ac-tree li:only-child { padding-top: 22px; }
 .ac-tree > .ac-node + ul::before { top: 0; }
 .ac-tree li:first-child::after { border-radius: 6px 0 0 0; } .ac-tree li:last-child::before { border-right: 1px solid var(--a-line-2); border-radius: 0 6px 0 0; }
-.ac-node { min-width: 76px; padding: 10px 14px; border-radius: 14px; background: var(--a-card-2); border: 1px solid var(--a-line); text-align: center; white-space: nowrap; }
-.ac-node__ar { font-family: var(--font-arabic); direction: rtl; font-size: calc(22px * var(--ar-scale)); line-height: 1.5; }
-.ac-node__en { font-size: 14px; font-weight: 600; }
-.ac-node__tr { font-size: 12.5px; font-style: italic; color: var(--a-ink-3); }
+.ac-node { min-width: 58px; padding: 7px 10px; border-radius: 12px; background: var(--a-card-2); border: 1px solid var(--a-line); text-align: center; white-space: nowrap; }
+.ac-node__ar { font-family: var(--font-arabic); direction: rtl; font-size: calc(19px * var(--ar-scale)); line-height: 1.5; }
+.ac-node__en { font-size: 13.5px; font-weight: 600; }
+.ac-node__tr { font-size: 11.5px; font-style: italic; color: var(--a-ink-3); }
 .ac-node--root { background: var(--a-ink); color: var(--a-bg); border-color: var(--a-ink); }
 .ac-node--root .ac-node__tr { color: var(--a-ink-4); }
 .ac-node--active { border-color: var(--a-ink-2); box-shadow: 0 0 0 1px var(--a-ink-2); }
@@ -221,12 +222,12 @@ button.ac-chip:hover { filter: brightness(1.08); }
 
 /* ── Lesson ──────────────────────────────────────────────────────────────── */
 .ac-lesson-title { margin: 4px 0 0; }
-.ac-lesson-title .ac-ar { text-align: right; display: block; margin-top: 2px; }
+.ac-lesson-title .ac-ar { text-align: right; display: block; margin-top: 2px; font-size: calc(24px * var(--ar-scale)); font-weight: 400; color: var(--a-ink-2); }
 .ac-objective { margin-top: 18px; }
-.ac-objective p { margin: 6px 0 0; line-height: 1.9; }
+.ac-objective p { margin: 6px 0 0; line-height: 1.9; font-size: 16px; }
 .ac-concept { margin-top: 12px; }
-.ac-concept h3 { font-size: 17px; margin: 0 0 6px; font-weight: 650; line-height: 1.8; }
-.ac-prose { font-size: 16px; line-height: 1.95; color: var(--a-ink-2); }
+.ac-concept h3 { font-size: 17px; margin: 0 0 6px; font-weight: 600; line-height: 1.8; }
+.ac-prose { font-size: 15px; line-height: 1.95; color: var(--a-ink-2); }
 .ac-prose p { margin: 6px 0; }
 .ac-prose strong { color: var(--a-ink); }
 .ac-prose ul { padding-left: 4px; list-style: none; margin: 4px 0; }
@@ -246,7 +247,7 @@ button.ac-chip:hover { filter: brightness(1.08); }
 
 /* vocabulary card */
 .ac-counter { text-align: center; font-size: 14px; color: var(--a-ink-3); margin-bottom: 10px; font-variant-numeric: tabular-nums; }
-.ac-flash { width: 100%; min-height: 400px; border: 1px solid var(--a-line-2); border-radius: 26px; background: var(--a-card); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px; text-align: center; }
+.ac-flash { width: 100%; min-height: 350px; border: 1px solid var(--a-line-2); border-radius: 26px; background: var(--a-card-deep); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px; text-align: center; }
 .ac-flash__ar { font-family: var(--font-arabic); direction: rtl; font-size: calc(46px * var(--ar-scale)); line-height: 1.5; }
 .ac-flash__en { font-size: 30px; font-weight: 650; letter-spacing: -0.01em; }
 .ac-flash__hint { font-size: 13.5px; color: var(--a-ink-3); text-align: center; margin-top: 10px; }
@@ -278,13 +279,14 @@ button.ac-chip:hover { filter: brightness(1.08); }
   background: var(--a-card); border: 1px solid var(--a-line-2); box-shadow: var(--a-shadow); padding: 12px 22px 26px; text-align: center;
   animation: ac-sheet-in .22s cubic-bezier(.32,.72,0,1) both; touch-action: pan-y; }
 @keyframes ac-sheet-in { from { transform: translateY(40px); opacity: 0; } }
-.ac-sheet__handle { width: 40px; height: 5px; border-radius: 3px; background: var(--a-line-2); margin: 0 auto 14px; }
-.ac-sheet__action { position: absolute; top: 18px; right: 18px; width: 42px; height: 42px; border-radius: 50%; background: var(--a-card-3); display: grid; place-items: center; }
+.ac-sheet__handle { display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--a-line-2) !important; margin: 0 auto 14px; position: relative; }
+.ac-sheet__handle::after { content: ""; position: absolute; inset: -14px -30px; } /* a finger-sized target */
+.ac-sheet__action { position: absolute; top: 40px; right: 18px; width: 40px; height: 40px; border-radius: 50%; background: var(--a-card-3); display: grid; place-items: center; }
 .ac-sheet__action svg { width: 20px; height: 20px; }
 .ac-sheet__action[data-on="true"] { color: var(--a-green); }
 .ac-sheet__close { position: absolute; top: 18px; left: 18px; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: var(--a-ink-3); }
-.ac-sheet__word { font-family: var(--font-arabic); direction: rtl; font-size: calc(46px * var(--ar-scale)); line-height: 1.6; margin: 6px 0 0; }
-.ac-sheet__gloss { font-size: 20px; font-weight: 650; }
+.ac-sheet__word { font-family: var(--font-arabic); direction: rtl; font-size: calc(40px * var(--ar-scale)); line-height: 1.6; margin: 6px 0 0; }
+.ac-sheet__gloss { font-size: 18px; font-weight: 500; }
 .ac-sheet__ref { display: inline-block; margin-top: 8px; font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--a-card-3); color: var(--a-ink-2); }
 .ac-segs { display: flex; flex-direction: row-reverse; justify-content: center; align-items: flex-start; gap: 14px; margin-top: 16px; }
 .ac-seg { display: grid; justify-items: center; gap: 6px; }
@@ -301,7 +303,7 @@ button.ac-chip:hover { filter: brightness(1.08); }
 
 /* ── Quiz ────────────────────────────────────────────────────────────────── */
 .ac-q { margin-top: 26px; scroll-margin-top: 90px; }
-.ac-q__title { font-size: 17px; font-weight: 650; margin: 0 0 12px; line-height: 2; }
+.ac-q__title { font-size: 17px; font-weight: 500; margin: 0 0 12px; line-height: 2; }
 .ac-q__en { font-style: italic; color: var(--a-ink-2); margin: -4px 0 12px; }
 .ac-q[data-missing="true"] .ac-q__title::after { content: "Answer this one"; margin-left: 10px; font-size: 12.5px; color: var(--a-red); font-weight: 600; }
 .ac-opt { width: 100%; min-height: 58px; display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 18px; margin-bottom: 10px;
@@ -364,7 +366,7 @@ button.ac-chip:hover { filter: brightness(1.08); }
 .ac-pct { font-size: 11px; color: var(--a-ink-3); font-variant-numeric: tabular-nums; }
 
 /* ── Home ────────────────────────────────────────────────────────────────── */
-.ac-continue { background: var(--a-card); border: 1px solid var(--a-line); border-radius: 20px; padding: 20px 19px 19px; margin-top: 18px; }
+.ac-continue { background: var(--a-card-deep); border: 1px solid var(--a-line); border-radius: 20px; padding: 20px 19px 19px; margin-top: 18px; }
 .ac-continue h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.012em; margin: 6px 0 0; }
 .ac-continue .ac-btn { margin-top: 16px; }
 .ac-heat { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 10px; }
@@ -426,20 +428,22 @@ button.ac-chip:hover { filter: brightness(1.08); }
 .ac-review__glow { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .12s; }
 .ac-review__glow--bad { background: radial-gradient(ellipse at 0% 50%, rgba(229,72,77,.35), transparent 65%); }
 .ac-review__glow--good { background: radial-gradient(ellipse at 100% 50%, rgba(76,195,138,.32), transparent 65%); }
-.ac-rtop { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: center; padding: 16px 20px 0; }
+.ac-rtop { display: grid; grid-template-columns: 43px 1fr auto; gap: 10px; align-items: center; padding: calc(env(safe-area-inset-top) + 22px) 18px 0; }
+.ac-rtop .ac-circle { width: 43px; height: 43px; }
+.ac-rtop .ac-circle svg { width: 22px; height: 22px; }
 .ac-dots { display: flex; justify-content: center; gap: 5px; flex-wrap: wrap; }
 .ac-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--a-line-2); }
 .ac-dots i[data-done="true"] { background: var(--a-ink-3); }
 .ac-dots i[data-cur="true"] { width: 18px; background: var(--a-ink); }
 .ac-pill { height: 36px; min-width: 36px; padding: 0 12px; border-radius: 18px; background: var(--a-card-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 14.5px; }
 .ac-pill--outline { background: transparent; box-shadow: inset 0 0 0 1px var(--a-line-2); }
-.ac-rtools { display: flex; justify-content: space-between; padding: 64px 24px 14px; }
+.ac-rtools { display: flex; justify-content: space-between; padding: 92px 24px 12px; }
 .ac-rtools__group { display: inline-flex; border-radius: 22px; box-shadow: inset 0 0 0 1px var(--a-line-2); }
-.ac-rtools__group button, .ac-rtools > button { width: 46px; height: 42px; display: grid; place-items: center; color: var(--a-ink-2); border-radius: 22px; }
-.ac-rtools > button { box-shadow: inset 0 0 0 1px var(--a-line-2); border-radius: 50%; width: 44px; height: 44px; }
-.ac-rtools svg { width: 18px; height: 18px; }
+.ac-rtools__group button, .ac-rtools > button { width: 39px; height: 37px; display: grid; place-items: center; color: var(--a-ink-2); border-radius: 22px; }
+.ac-rtools > button { box-shadow: inset 0 0 0 1px var(--a-line-2); border-radius: 50%; width: 38px; height: 38px; }
+.ac-rtools svg { width: 16px; height: 16px; }
 .ac-rcard-wrap { padding: 0 24px; touch-action: pan-y; }
-.ac-rcard { min-height: 400px; border-radius: 26px; border: 1px solid var(--a-line-2); background: var(--a-card); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px 22px; text-align: center;
+.ac-rcard { min-height: 350px; border-radius: 26px; border: 1px solid var(--a-line-2); background: var(--a-card-deep); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px 22px; text-align: center;
   cursor: pointer; user-select: none; will-change: transform; }
 .ac-rcard__divider { width: 44px; height: 1px; background: var(--a-line-2); }
 .ac-rcard__label { font-size: 11.5px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--a-ink-3); }
@@ -450,26 +454,26 @@ button.ac-chip:hover { filter: brightness(1.08); }
 .ac-grade--hard { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--a-amber) 55%, transparent); color: var(--a-amber); }
 .ac-grade--good { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--a-green) 55%, transparent); color: var(--a-green); }
 .ac-grade small { display: block; font-size: 11.5px; color: var(--a-ink-3); margin-top: -2px; }
-.ac-rnav { display: flex; justify-content: center; align-items: center; gap: 18px; padding: 22px 0 32px; color: var(--a-ink-3); font-variant-numeric: tabular-nums; }
-.ac-rnav button { width: 48px; height: 48px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--a-line); display: grid; place-items: center; }
+.ac-rnav { display: flex; justify-content: center; align-items: center; gap: 18px; padding: 40px 0 32px; color: var(--a-ink-3); font-variant-numeric: tabular-nums; }
+.ac-rnav button { width: 42px; height: 42px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--a-line); display: grid; place-items: center; }
 .ac-rnav button[disabled] { opacity: .3; }
 .ac-graded-tag { font-size: 13px; color: var(--a-ink-2); }
 
 /* ── Books ───────────────────────────────────────────────────────────────── */
-.ac-shelf { scroll-padding-inline: 20px; display: flex; gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px 20px 8px; margin: 0 -20px; scroll-snap-type: x proximity; scrollbar-width: none; }
+.ac-shelf { scroll-padding-inline: 20px; display: flex; gap: 13px; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px 20px 8px; margin: 0 -20px; scroll-snap-type: x proximity; scrollbar-width: none; }
 .ac-shelf::-webkit-scrollbar { display: none; }
-.ac-book { flex: none; width: 140px; scroll-snap-align: start; }
-.ac-cover { position: relative; width: 140px; height: 188px; border-radius: 10px; display: grid; place-items: center; padding: 14px; text-align: center;
-  font-family: var(--font-arabic); direction: rtl; font-size: 21px; line-height: 1.7; color: #e9e3d2; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.ac-book { flex: none; width: 117px; scroll-snap-align: start; }
+.ac-cover { position: relative; width: 117px; height: 156px; border-radius: 9px; display: grid; place-items: center; padding: 10px; text-align: center;
+  font-family: var(--font-arabic); direction: rtl; font-size: 18px; line-height: 1.7; color: #e9e3d2; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
 .ac-cover--lg { width: 176px; height: 236px; font-size: 25px; margin: 0 auto; }
-.ac-cover__bar { position: absolute; left: 14px; right: 14px; bottom: 14px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.14); overflow: hidden; }
+.ac-cover__bar { position: absolute; left: 11px; right: 11px; bottom: 12px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.14); overflow: hidden; }
 .ac-cover__bar i { display: block; height: 100%; background: rgba(255,255,255,.6); }
 .ac-cover[data-c="green"] { background: #2b4a2d; } .ac-cover[data-c="purple"] { background: #372a5c; } .ac-cover[data-c="navy"] { background: #22364f; }
 .ac-cover[data-c="brown"] { background: #4c2d20; } .ac-cover[data-c="ochre"] { background: #574a1d; } .ac-cover[data-c="plum"] { background: #4a2a44; } .ac-cover[data-c="teal"] { background: #1d4545; }
 .ac-cover[data-off="true"] { filter: saturate(.4); opacity: .55; }
-.ac-book b { display: block; font-size: 15px; font-weight: 600; margin-top: 8px; line-height: 1.25; }
-.ac-book small { color: var(--a-ink-3); font-size: 13px; }
-.ac-level-h { display: flex; align-items: center; gap: 10px; margin: 28px 0 12px; font-size: 21px; font-weight: 700; letter-spacing: -0.01em; }
+.ac-book b { display: block; font-size: 14.5px; font-weight: 500; margin-top: 7px; line-height: 1.25; }
+.ac-book small { color: var(--a-ink-3); font-size: 12px; }
+.ac-level-h { display: flex; align-items: center; gap: 10px; margin: 26px 0 10px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
 .ac-cefr { font-size: 12.5px; font-weight: 700; padding: 2px 8px; border-radius: 7px; background: var(--a-card-3); color: var(--a-ink-2); }
 
 /* links styled as buttons keep their button colours (.ac-app a inherits colour otherwise) */
@@ -483,10 +487,41 @@ button.ac-chip:hover { filter: brightness(1.08); }
 /* Qur'an reader: the Mushaf card fills the phone width (less paper margin than Qur'an study's canvas) */
 .ac-quran .mushaf-card { padding: 20px 18px 26px; }
 .ac-quran .qcf-page { padding: 18px 14px 16px; }
-[data-theme="dark"] .ac-quran .mushaf-card { box-shadow: none; }
+[data-theme="dark"] .ac-quran .mushaf-card { box-shadow: none; background: transparent; }
+[data-theme="dark"] .ac-quran .qcf-page { background: transparent; }
 
 .ac-select { position: relative; }
 .ac-select select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .ac-lock { width: 13px; height: 15px; color: var(--a-ink-3); }
 .ac-top .ac-circle { width: 43px; height: 43px; }
 .ac-top .ac-circle svg { width: 22px; height: 22px; }
+/* iOS large title: the bar shows the title only once the page title has scrolled under it */
+.ac-top__title { transition: opacity .2s; }
+.ac-top[data-collapsed="false"] .ac-top__title { opacity: 0; }
+/* the tapped word sits in a soft glass bubble (screens 21–23), not the study app's gold block */
+.ac-quran .qcf-word--selected { background: rgba(255,255,255,.12) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); border-radius: 14px; color: inherit !important; }
+[data-theme="light"] .ac-quran .qcf-word--selected, :root:not([data-theme="dark"]) .ac-quran .qcf-word--selected { background: rgba(0,0,0,.07) !important; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+/* sūrah header as the references draw it: a ruled cartouche with the name in an oval (screen 21) */
+.ac-quran { --paper-ink: var(--a-ink); --paper-line: var(--a-line-2); }
+.ac-quran .qcf-surah-bar, .ac-quran .qcf-surah-bar:not(:has(.qcf-bar-basmala)) { width: 100%; justify-content: center; padding: 5px; border: 3px double color-mix(in srgb, var(--a-ink) 62%, transparent); border-radius: 0; background: transparent; }
+.ac-quran .qcf-plate { height: 30px; padding: 0 30px; border: 1.5px solid color-mix(in srgb, var(--a-ink) 62%, transparent); border-radius: 999px; color: var(--a-ink); background: transparent; }
+.ac-quran .qcf-plate-study, .ac-quran .qcf-bar-en, .ac-quran .qcf-bar-name { display: none; }
+.ac-quran .qcf-surah-bar:not(:has(.qcf-bar-basmala)) .qcf-bar-mid { display: none; }
+.ac-quran .qcf-surah-header { display: flex; justify-content: center; }
+/* the page is laid out small and scaled up to the screen, so size the frame as a share of it */
+.ac-quran .qcf-surah-bar:not(:has(.qcf-bar-basmala)) { width: 41% !important; max-width: none; }
+.ac-quran .qcf-plate--btn { pointer-events: none; }
+.ac-quran .qcf-plate { transform: none !important; margin: 0 !important; }
+.ac-quran .qcf-surah-bar:not(:has(.qcf-bar-basmala)) { position: relative; min-height: 34px; }
+.ac-quran .qcf-surah-bar:not(:has(.qcf-bar-basmala)) .qcf-plate { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+/* the cartouche only where a sūrah opens; elsewhere the references show no header */
+.ac-quran:not([data-start="true"]) .qcf-surah-bar:not(:has(.qcf-bar-basmala)) { display: none; }
+/* a sūrah that opens with the basmala shows just the basmala, small and plain (screen 22) */
+.ac-quran .qcf-surah-bar:has(.qcf-bar-basmala) { border: 0; background: transparent; padding: 0; }
+.ac-quran .qcf-surah-bar:has(.qcf-bar-basmala) .qcf-plate, .ac-quran .qcf-surah-bar:has(.qcf-bar-basmala) .qcf-rule { display: none; }
+.ac-quran .qcf-bar-basmala { color: var(--a-ink-2); }
+.ac-quran .qcf-surah-bar:not(:has(.qcf-bar-basmala))::before, .ac-quran .qcf-surah-bar:not(:has(.qcf-bar-basmala))::after {
+  content: ""; position: absolute; top: 50%; translate: 0 -50%; height: 58%; aspect-ratio: 1; border-radius: 50%;
+  border: 0.7px solid color-mix(in srgb, var(--a-ink) 62%, transparent); box-shadow: inset 0 0 0 1.6px var(--a-bg), inset 0 0 0 2.3px color-mix(in srgb, var(--a-ink) 62%, transparent); }
+.ac-quran .qcf-surah-bar:not(:has(.qcf-bar-basmala))::before { left: 9%; }
+.ac-quran .qcf-surah-bar:not(:has(.qcf-bar-basmala))::after { right: 9%; }

@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bookmark, BookmarkCheck, Check, ChevronLeft, ChevronRight, Hand, Minus, Share, Volume2, X, MessageSquareWarning } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, ChevronLeft, ChevronRight, Hand, Minus, Share, Volume2, X, MessageSquareWarning } from "lucide-react";
 import Chips from "./Chips";
 import { api, useActiveTime, useArabicVoice } from "./hooks";
 import type { Form } from "@/lib/arabic-course/types";
@@ -128,7 +128,7 @@ export default function ReviewSession({ data, bookmarked: bm0 }: { data: Session
       <div className="ac-review__glow ac-review__glow--bad" style={{ opacity: Math.max(0, Math.min(1, -lean)) }} />
       <div className="ac-review__glow ac-review__glow--good" style={{ opacity: Math.max(0, Math.min(1, lean)) }} />
       <div className="ac-rtop">
-        <Link href="/arabic/bank" className="ac-circle" aria-label="Leave review (your grades are saved)"><ArrowLeft /></Link>
+        <Link href="/arabic/bank" className="ac-circle" aria-label="Leave review (your grades are saved)"><ChevronLeft /></Link>
         <div className="ac-dots" aria-label={`Card ${cur + 1} of ${items.length}`}>
           {items.map((x, k) => <i key={x.itemId} data-cur={k === cur} data-done={!!x.graded} />)}
         </div>

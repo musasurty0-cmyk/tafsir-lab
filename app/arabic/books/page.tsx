@@ -14,9 +14,9 @@ export default async function Bookshelf() {
         <Link href="/arabic" className="ac-circle" aria-label="Back"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>Bookshelf</b></div><span />
       </header>
-      <Link href="/arabic/quran" className="ac-card ac-card--link ac-row">
-        <span className="ac-cover-mini" style={{ background: "#141210", color: "#cfae5a", boxShadow: "inset 0 0 0 1px #3a3020" }} lang="ar">الْقُرْآنُ</span>
-        <span className="ac-grow"><b style={{ fontSize: 18 }}>The Quran</b><br /><span className="ac-muted" style={{ fontSize: 14 }}>The whole mushaf. Tap any word for its iʿrāb and ṣarf.</span></span>
+      <Link href="/arabic/quran" className="ac-card ac-card--link ac-row" style={{ padding: "14px 16px" }}>
+        <span className="ac-cover-mini" style={{ width: 50, height: 66, background: "#141210", color: "#cfae5a", boxShadow: "inset 0 0 0 1px #3a3020" }} lang="ar">الْقُرْآنُ</span>
+        <span className="ac-grow" style={{ lineHeight: 1.25 }}><b style={{ fontSize: 17, fontWeight: 600 }}>The Quran</b><br /><span className="ac-muted" style={{ fontSize: 12.5 }}>The whole mushaf. Tap any word for its iʿrāb and ṣarf.</span></span>
         <ChevronRight className="ac-muted" />
       </Link>
       {cat.levels.filter((lv) => cat.books.some((b) => b.levelId === lv.id)).map((lv) => (

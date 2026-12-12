@@ -9,7 +9,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronLeft, ChevronRight, Ellipsis } from "lucide-react";
+import { ChevronLeft, ChevronRight, Ellipsis } from "lucide-react";
 import QCFMushafPage from "@/components/workspace/QCFMushafPage";
 import Inspector, { type InspectWord } from "./Inspector";
 import { useActiveTime } from "./hooks";
@@ -132,7 +132,7 @@ export default function QuranReader({ chapter, firstPage, lastPage, startPage, j
   return (
     <div className="ac-page ac-page--wide" style={{ maxWidth: 820, paddingBottom: 120 }}>
       <header className="ac-top">
-        <Link href="/arabic/quran" className="ac-circle" aria-label="All sūrahs"><ArrowLeft /></Link>
+        <Link href="/arabic/quran" className="ac-circle" aria-label="All sūrahs"><ChevronLeft /></Link>
         <div className="ac-top__title">
           <b>{chapter.name_simple} <span className="ac-ar" lang="ar" style={{ fontWeight: 400 }}>{chapter.name_arabic}</span></b>
           <small>Page {page}{juz ? `, Juzʾ ${juz}` : ""}</small>
@@ -152,7 +152,7 @@ export default function QuranReader({ chapter, firstPage, lastPage, startPage, j
           )}
         </div>
       </header>
-      <div ref={wrap} className="ac-quran" style={{ height, position: "relative", overflow: "hidden", margin: "0 -20px" }}>
+      <div ref={wrap} className="ac-quran" data-start={page === firstPage} style={{ height, position: "relative", overflow: "hidden", margin: "0 -20px" }}>
         <div ref={inner} style={{ width: CARD_W, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left, top: 0 }}>
           {error ? <div className="ac-empty"><h2>This page could not load.</h2><button className="ac-btn" onClick={() => go(page)}>Try again</button></div> : (
             <QCFMushafPage

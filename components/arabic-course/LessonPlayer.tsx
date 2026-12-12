@@ -52,6 +52,14 @@ export default function LessonPlayer(p: LessonPlayerProps) {
   const [pick, setPick] = useState<{ s: string; i: number; word: InspectWord } | null>(null);
   const [added, setAdded] = useState<Record<string, boolean>>({});
   const [bookmarked, setBookmarked] = useState(p.bookmarked);
+  // The bar's title appears once the large page title has scrolled under the bar (iOS large titles).
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    const el = titleRef.current; if (!el) return;
+    const io = new IntersectionObserver(([e]) => setCollapsed(!e.isIntersecting), { rootMargin: "-60px 0px 0px 0px" });
+    io.observe(el); return () => io.disconnect();
+  }, []);
   const stagesDone = useMemo(() => new Set(p.stagesDone), [p.stagesDone]);
   const active = useActiveTime("lesson");
   const voice = useArabicVoice(p.prefs.audioRate);
@@ -135,7 +143,7 @@ export default function LessonPlayer(p: LessonPlayerProps) {
 
   return (
     <div className="ac-page" style={{ paddingBottom: 160 }}>
-      <header className="ac-top">
+      <header className="ac-top" data-collapsed={collapsed}>
         <Link href={`/arabic/chapters/${p.chapter.id}`} className="ac-circle" aria-label="Back to the chapter" onClick={() => saver.flush()}><ChevronLeft /></Link>
         <div className="ac-top__title"><b>{lesson.titleEn}</b><small className="ac-ar" lang="ar">{lesson.titleAr}</small></div>
         <button type="button" className="ac-circle" aria-pressed={bookmarked} aria-label={bookmarked ? "Remove bookmark" : "Bookmark this lesson"}
@@ -151,7 +159,7 @@ export default function LessonPlayer(p: LessonPlayerProps) {
       )}
       {p.passedBefore && <p className="ac-muted" style={{ margin: "0 0 8px" }}>You passed this lesson before. Retaking it will not change your words or reviews.</p>}
 
-      <h1 className="ac-h1 ac-lesson-title">{lesson.titleEn}<span className="ac-ar ac-ar--lg" lang="ar">{lesson.titleAr}</span></h1>
+      <h1 className="ac-h1 ac-lesson-title" ref={titleRef}>{lesson.titleEn}<span className="ac-ar ac-ar--lg" lang="ar">{lesson.titleAr}</span></h1>
 
       <div className="ac-card ac-objective">
         <div className="ac-tile__label">Objective</div>
@@ -218,7 +226,7 @@ export default function LessonPlayer(p: LessonPlayerProps) {
           {stageIdx >= nConcepts + 2 && (
             <section id="stage-quiz" className="ac-reveal" aria-label="Quiz">
               <div className="ac-eyebrow">Quiz</div>
-              <p className="ac-muted" style={{ margin: "-4px 0 0" }}>Answer every question, then submit. You need {70}% to pass.</p>
+              <p className="ac-muted" style={{ margin: "-4px 0 0", fontSize: 13 }}>Answer every question, then submit. You need {70}% to pass.</p>
               {lesson.quiz.map((q, i) => (
                 <QuestionView key={`${draft.attempt}-${q.id}`} q={q} n={i + 1} seed={draft.attempt} answer={draft.answers[q.id]} missing={missing.includes(q.id)}
                   onChange={(a) => { update({ answers: { ...draft.answers, [q.id]: a } }); if (missing.includes(q.id)) setMissing((m) => m.filter((x) => x !== q.id)); }} />

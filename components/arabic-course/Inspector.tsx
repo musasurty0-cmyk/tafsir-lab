@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Plus, X, ChevronDown } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import Chips from "./Chips";
 import { api } from "./hooks";
 import type { Segment } from "@/lib/arabic-course/types";
@@ -79,19 +79,19 @@ export default function Inspector({ word, stagesDone, teaching, advanced, inVoca
         tabIndex={-1}
         style={dragY ? { transform: `translateY(${dragY}px)` } : undefined}
         onPointerDown={(e) => { if ((e.target as HTMLElement).closest("button,a")) return; start.current = e.clientY; }}
-        onPointerMove={(e) => { if (start.current !== null) setDragY(Math.max(0, e.clientY - start.current)); }}
-        onPointerUp={() => { if (dragY > 90) onClose(); setDragY(0); start.current = null; }}
+        onPointerMove={(e) => { if (start.current !== null) setDragY(Math.max(-80, e.clientY - start.current)); }}
+        onPointerUp={() => { if (dragY > 90) onClose(); else if (dragY < -40) setMore(true); setDragY(0); start.current = null; }}
         onPointerCancel={() => { setDragY(0); start.current = null; }}
       >
-        <div className="ac-sheet__handle" aria-hidden="true" />
-        <button type="button" className="ac-sheet__close" onClick={onClose} aria-label="Close"><X /></button>
+        {/* the handle is the way to the details, as on iOS: tap it or pull the sheet up */}
+        <button type="button" className="ac-sheet__handle" onClick={() => setMore((m) => !m)} aria-expanded={more} aria-label={more ? "Show less" : "Show more about this word"} />
         {word.itemId && (
           <button type="button" className="ac-sheet__action" data-on={inVocab} onClick={toggle} disabled={busy}
             aria-label={inVocab ? "In your vocabulary. Remove the word you saved" : "Add to your vocabulary"} title={inVocab ? "In vocabulary" : "Add to vocabulary"}>
             {inVocab ? <Check /> : <Plus />}
           </button>
         )}
-        <Chips ids={word.chips} stagesDone={stagesDone} ctx={{ teaching, advanced }} onOpen={openRule} />
+        {!(word.seg && word.seg.length > 1) && <Chips ids={word.chips} stagesDone={stagesDone} ctx={{ teaching, advanced }} onOpen={openRule} />}
         <div className="ac-sheet__word" lang="ar">{word.surface}</div>
         {showTranslit && word.tr && <div className="ac-tr">{word.tr}</div>}
         {word.gloss ? <div className="ac-sheet__gloss">{word.gloss}</div> : <div className="ac-muted">{word.unknown ? "No analysis for this word yet." : "No meaning recorded for this word here."}</div>}
@@ -101,9 +101,8 @@ export default function Inspector({ word, stagesDone, teaching, advanced, inVoca
             {word.seg.map((s, i) => (
               <div key={i} style={{ display: "contents" }}>
                 {i > 0 && <span className="ac-seg__plus" aria-hidden="true">+</span>}
-                <div className="ac-seg">
+                <div className="ac-seg" title={s.gloss || undefined}>
                   <div className="ac-seg__ar" lang="ar">{s.t}</div>
-                  {s.gloss && <div className="ac-muted" style={{ fontSize: 13 }}>{s.gloss}</div>}
                   <Chips ids={s.chips} stagesDone={stagesDone} ctx={{ teaching, advanced }} />
                 </div>
               </div>
@@ -111,15 +110,11 @@ export default function Inspector({ word, stagesDone, teaching, advanced, inVoca
           </div>
         )}
         <div className="ac-sheet__meta">
-          {word.ref && <span className="ac-sheet__ref" title="Lesson">{word.ref}</span>}
           {inVocab && word.itemId && <span className="ac-muted" style={{ fontSize: 13 }}>In your vocabulary</span>}
         </div>
         {err && <p className="ac-error" role="alert" style={{ marginTop: 10 }}>{err}</p>}
         {(word.lemma || word.root || word.senses?.length || word.quranCount) && (
           <>
-            <button type="button" className="ac-link" style={{ marginTop: 10 }} onClick={() => setMore((m) => !m)} aria-expanded={more}>
-              More <ChevronDown size={16} style={{ transform: more ? "rotate(180deg)" : undefined }} />
-            </button>
             {more && (
               <dl className="ac-sheet__more">
                 {word.lemma && word.lemma !== word.surface && (<><dt>Dictionary form</dt><dd className="ac-ar ac-ar--md" style={{ textAlign: "left" }}>{word.lemma}</dd></>)}
