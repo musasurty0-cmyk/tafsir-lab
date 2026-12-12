@@ -33,6 +33,79 @@ const TABS: { href: string; label: string; Icon: Ic; match: (p: string) => boole
   { href: "/arabic/progress", label: "Progress", Icon: ProgressIc, match: (p) => p.startsWith("/arabic/progress") },
 ];
 
+/**
+ * Every press in the course is elastic: whatever you touch sinks a little
+ * (more for small controls, less for wide cards) and springs back with an
+ * overshoot when you let go. Driven by the Web Animations API on the `scale`
+ * property, so it composes with any transform a component already uses and
+ * never fights its CSS transitions. A tap too quick to see still gets the
+ * full squeeze-and-rebound.
+ */
+const PRESSABLE = 'button:not([disabled]), a[href], summary, [role="button"], [role="tab"], [role="radio"], [role="checkbox"], label.ac-select, label.ac-switch';
+function useElasticPress() {
+  useEffect(() => {
+    const root = document.querySelector(".ac-app");
+    if (!root) return;
+    const css = getComputedStyle(root as HTMLElement);
+    const spring = css.getPropertyValue("--spring").trim() || "cubic-bezier(.34,1.56,.64,1)";
+    const d = css.getPropertyValue("--spring-d").trim();       // the browser may hand back "0.777s"
+    const springMs = (d.endsWith("ms") ? parseFloat(d) : parseFloat(d) * 1000) || 520;
+    const PRESS_MS = 110;
+
+    const target = (start: EventTarget | null): HTMLElement | SVGElement | null => {
+      const el = (start as Element | null)?.closest?.(PRESSABLE) as HTMLElement | null;
+      if (!el || !root.contains(el) || el.closest(".ac-sheet__handle")) return null;
+      if (el.matches(".ac-dock__hit")) return el.parentElement;              // the whole search circle
+      if (el.matches(".ac-dock__item")) return el.querySelector("svg") ?? el; // the icon, not the slot
+      return el;
+    };
+    const depth = (el: Element) => {
+      const r = el.getBoundingClientRect(); const m = Math.max(r.width, r.height);
+      return m <= 64 ? 0.86 : m <= 140 ? 0.93 : m <= 320 ? 0.965 : 0.982;
+    };
+    let held: { el: HTMLElement | SVGElement; t: number; s: number; anim: Animation } | null = null;
+    const scaleNow = (el: Element) => { const v = parseFloat(getComputedStyle(el).scale); return Number.isFinite(v) ? v : 1; };
+
+    const press = (el: HTMLElement | SVGElement) => {
+      release();
+      const s = depth(el);
+      const anim = el.animate([{ scale: String(scaleNow(el)) }, { scale: String(s) }], { duration: PRESS_MS, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
+      held = { el, t: performance.now(), s, anim };
+    };
+    const release = () => {
+      if (!held) return;
+      const { el, t, s, anim } = held; held = null;
+      const from = scaleNow(el);
+      anim.cancel();
+      const left = Math.max(0, PRESS_MS - (performance.now() - t));
+      // finish the squeeze if the tap was quicker than it, then spring home
+      const frames: Keyframe[] = left > 0
+        ? [{ scale: String(from), easing: "cubic-bezier(.2,.8,.3,1)" }, { scale: String(s), offset: left / (left + springMs), easing: spring }, { scale: "1" }]
+        : [{ scale: String(from), easing: spring }, { scale: "1" }];
+      el.animate(frames, { duration: left + springMs });
+    };
+
+    const onDown = (e: PointerEvent) => { if (e.button !== 0) return; const el = target(e.target); if (el) press(el); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const el = target(document.activeElement); if (!el) return;
+      press(el); setTimeout(release, 0);
+    };
+    document.addEventListener("pointerdown", onDown, { passive: true });
+    document.addEventListener("pointerup", release, { passive: true });
+    document.addEventListener("pointercancel", release, { passive: true });
+    window.addEventListener("blur", release);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("pointerup", release);
+      document.removeEventListener("pointercancel", release);
+      window.removeEventListener("blur", release);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+}
+
 const DICT = "/arabic/dictionary";
 const DOCKED = (p: string) => p === "/arabic" || p.startsWith("/arabic/chapters") || p === "/arabic/bank" || p === "/arabic/progress" || p === DICT;
 
@@ -41,6 +114,8 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
   // What was just tapped, shown at once; cleared when the page arrives.
   const [pending, setPending] = useState<number | "search" | null>(null);
   useEffect(() => { setPending(null); }, [path]);
+
+  useElasticPress();
 
   const current = TABS.findIndex((t) => t.match(path));
   const search = pending === "search" || (pending === null && path === DICT);

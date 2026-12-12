@@ -1,9 +1,8 @@
 import { LockFill } from "@/components/arabic-course/bits";
 import Link from "next/link";
-import { ListFilter } from "lucide-react";
 import { getSession } from "@/lib/session";
 import * as Learner from "@/lib/services/arabic-course/learner";
-import VocabTab, { BankTabs } from "@/components/arabic-course/VocabTab";
+import VocabTab from "@/components/arabic-course/VocabTab";
 import { levelOrder } from "@/lib/arabic-course/progress";
 
 export default async function BankPage({ searchParams }: { searchParams: Promise<{ tab?: string; filter?: string }> }) {
@@ -27,17 +26,8 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
   };
   const learned = c.cat.rules.filter((r) => introduced(r.id)).length;
   return (
-    <div className="ac-page">
-      <BankTabs grammar right={
-        <details style={{ position: "relative" }}>
-          <summary className="ac-circle" style={{ listStyle: "none", width: 52, height: 52 }} aria-label="Filter rules"><ListFilter /></summary>
-          <div className="ac-card" style={{ position: "absolute", right: 0, top: 58, zIndex: 10, display: "grid", gap: 8, minWidth: 200 }}>
-            {[["all", "All rules"], ["introduced", "Introduced"], ["progress", "In progress"], ["practised", "Practised"]].map(([k, l]) => (
-              <Link key={k} href={`/arabic/bank?tab=grammar${k === "all" ? "" : `&filter=${k}`}`} className="ac-link" aria-current={filt === k ? "true" : undefined}>{filt === k ? "✓ " : ""}{l}</Link>
-            ))}
-          </div>
-        </details>} />
-      <h1 className="ac-h1" style={{ marginTop: 22 }}>Grammar</h1>
+    <div className="ac-page ac-page--flush">
+      <h1 className="ac-h1" style={{ marginTop: 14 }}>Grammar</h1>
       <p className="ac-sub" title={`${c.cat.rules.length} of the roadmap's 110 rules are published so far`}>{learned} of {c.cat.rules.length} rules learned</p>
       <div className="ac-stack" style={{ marginTop: 18 }}>
         {c.cat.levels.filter((lv) => lv.id !== "L1").map((lv) => {

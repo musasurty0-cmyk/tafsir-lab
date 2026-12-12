@@ -158,7 +158,7 @@ export default function ReviewSession({ data, bookmarked: bm0 }: { data: Session
           role="button"
           tabIndex={0}
           aria-label={revealed ? "Card back. Grade with 1, 2 or 3" : "Card front. Press Enter to reveal"}
-          style={{ transform: tf, transition: drag === 0 ? "transform .25s cubic-bezier(.32,.72,0,1)" : "none" }}
+          style={{ transform: tf, transition: drag === 0 ? "transform var(--spring-pill-d) var(--spring-pill)" : "none" }}
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { start.current = null; setDrag(0); }}
         >
           <Chips ids={it.chips} stagesDone={stagesDone} ctx={{ advanced: data.prefs.advancedChips }} />
@@ -171,7 +171,7 @@ export default function ReviewSession({ data, bookmarked: bm0 }: { data: Session
                 onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}
                 onClick={(e) => { e.stopPropagation(); voice.speak(it.ar, it.itemId); }}><Volume2 /></button>
               {revealed && <div className="ac-rcard__divider" />}
-              {revealed && <div style={{ fontWeight: 650, fontSize: 20 }}>{it.gloss}</div>}
+              {revealed && <div className="ac-rcard__gloss" style={{ fontWeight: 650, fontSize: 20 }}>{it.gloss}</div>}
             </>
           ) : (
             <>
