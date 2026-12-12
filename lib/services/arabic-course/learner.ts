@@ -338,3 +338,35 @@ export async function progress(userId: string, now = new Date()) {
     ],
   };
 }
+
+// ── Reading ────────────────────────────────────────────────────────────────
+
+/** Save where the learner is in a chapter, or mark it read (explicit Done / Next chapter only). */
+export async function reading(userId: string, body: unknown, now = new Date()) {
+  const b = (body ?? {}) as { bookId?: unknown; chapterId?: unknown; anchor?: unknown; complete?: unknown };
+  const cat = await Content.catalog();
+  const book = cat.books.find((x) => x.id === b.bookId);
+  const ch = book?.chapters.find((x) => x.id === b.chapterId);
+  if (!book || !ch) throw new LearnerError("NOT_FOUND", "No such chapter");
+  const ref = `${book.id}/${ch.id}`;
+  const anchor = typeof b.anchor === "string" ? b.anchor.slice(0, 80) : null;
+  const complete = b.complete === true;
+  await db.arReading.upsert({
+    where: { userId_ref: { userId, ref } },
+    create: { userId, ref, anchor, completeAt: complete ? now : null },
+    update: { ...(anchor ? { anchor } : {}), ...(complete ? { completeAt: now } : {}), updatedAt: now },
+  });
+  if (complete) {
+    const { timeZone } = await settings(userId);
+    const { localDate: ld } = await import("@/lib/arabic-course/stats");
+    const day = ld(now, timeZone);
+    const key = `${userId}:reading:${ref}:${day}`;
+    await db.arActivity.upsert({ where: { idemKey: key }, create: { userId, kind: "reading", ref, localDate: day, timeZone, idemKey: key, at: now }, update: {} });
+  }
+  return { ok: true };
+}
+
+export async function readingState(userId: string, bookId?: string) {
+  const rows = await db.arReading.findMany({ where: { userId, ...(bookId ? { ref: { startsWith: `${bookId}/` } } : {}) }, orderBy: { updatedAt: "desc" } });
+  return rows.map((r) => ({ ref: r.ref, anchor: r.anchor, complete: !!r.completeAt, at: r.updatedAt.toISOString() }));
+}

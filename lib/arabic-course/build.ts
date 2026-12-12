@@ -136,6 +136,9 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
   }
 
   // ── tokens ──
+  // lenient: a word no lexeme matches is left unannotated (shown as text) instead of failing the build — for book texts
+  let lenient = false;
+  const missing: string[] = [];
   const annotate = (line: AuthoredLine, sid: string, where: string): Sentence => {
     const chunks = line.ar.split(/(\s+)/);
     const notes: { lex?: string; chips?: string[] }[] = [];
@@ -218,10 +221,11 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
         Object.assign(tok, { lex: l.id, gloss: glossOverride ?? l.gloss, tr: transliterate(tok.t, false), chips: [l.pos, ...l.chips, ...occChips], prov: "curated" as const });
         return;
       }
+      if (lenient) { missing.push(tok.t); return; }
       err(`${where}: no lexeme matches${forced ? ` (=${forced})` : ""}`);
       return;
     }
-    if (lexIds.length > 1) { err(`${where}: ambiguous (${lexIds.join(", ")}); add =id`); return; }
+    if (lexIds.length > 1) { if (lenient) { missing.push(tok.t); return; } err(`${where}: ambiguous (${lexIds.join(", ")}); add =id`); return; }
     const best = found.find((f) => !f.pre.length && !f.suf) ?? found[0];
     const l = best.hit.lex;
     const formChips = formAdjust(l.chips, best.hit.form);
@@ -325,6 +329,7 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
     if (b.availability === "unavailable" && b.chapters.length) err(`book ${b.id}: marked unavailable but has chapters`);
     for (const s of b.sourceIds) if (!src.sources.some((x) => x.id === s)) err(`book ${b.id}: unknown source ${s}`);
     let n = 0;
+    lenient = true;
     for (const c of b.chapters) {
       bookChapters.push({
         id: c.id, bookId: b.id, n: c.intro ? 0 : ++n, intro: !!c.intro, titleEn: c.titleEn, titleAr: c.titleAr,
@@ -332,7 +337,9 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
         sentences: c.lines.map((ln, k) => annotate(ln, `${b.id}/${c.id}.s${k + 1}`, `book ${b.id}/${c.id} line ${k + 1}`)),
       });
     }
+    lenient = false;
   }
+  if (missing.length) warnings.push(`book words with no lexicon entry yet (shown as plain text): ${new Set(missing).size} distinct`);
 
   for (const l of lexicon) if (!l.lessons.length && l.topic) warnings.push(`word ${l.id} (topic ${l.topic}) is taught by no lesson yet`);
 

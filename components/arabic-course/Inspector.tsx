@@ -95,6 +95,7 @@ export default function Inspector({ word, stagesDone, teaching, advanced, inVoca
         <div className="ar-sheet__word" lang="ar">{word.surface}</div>
         {showTranslit && word.tr && <div className="ar-tr">{word.tr}</div>}
         {word.gloss ? <div className="ar-sheet__gloss">{word.gloss}</div> : <div className="ar-muted">{word.unknown ? "No analysis for this word yet." : "No meaning recorded for this word here."}</div>}
+        {word.unknown && !word.gloss && <Link className="ar-link" style={{ marginTop: 8 }} href={`/arabic/dictionary?q=${encodeURIComponent(word.surface.replace(/[\u064B-\u0652\u0670]/g, ""))}`}>Look it up in the dictionary ›</Link>}
         {word.seg && word.seg.length > 1 && (
           <div className="ar-segs" aria-label="Parts of the word">
             {word.seg.map((s, i) => (
