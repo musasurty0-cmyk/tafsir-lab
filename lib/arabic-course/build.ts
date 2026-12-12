@@ -197,10 +197,11 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
       if (base.endsWith("تان") || base.endsWith("تين")) tries.push([base.slice(0, -3) + "ة", "dual"]);
       if (base.endsWith("ات") && base.length > 4) tries.push([base.slice(0, -2) + "ة", "fem_pl"], [base.slice(0, -2), "fem_pl"]);
       for (const [stem, kind] of tries) {
-        for (const h of idx.get(stem) ?? []) {
-          if (h.lex.pos !== "noun" || h.form) continue;
-          found.push({ hit: { lex: h.lex, form: { ar: tok.t, kind } }, article: art, pre: [], suf: null });
-        }
+        const hits = (idx.get(stem) ?? []).filter((h) => h.lex.pos === "noun" && (!h.form || h.form.kind === "fem"));
+        // look-alikes (رَجُل man / رِجْل leg): keep those whose vowels match the written word
+        const bare = splitLetters(art ? splitLetters(tok.t, [2], 0).stem : tok.t, [], [...base].length - [...stem].length + (stem.endsWith("ة") && !base.endsWith("ة") ? 1 : 0)).stem.replace(/^(.)([\u064B-\u0652]*)/, (_m, a: string, b: string) => a + (art ? b.replace("\u0651", "") : b));
+        const close = hits.filter((h) => vowelCore(bare, true) === vowelCore((h.form?.ar ?? h.lex.lemma).replace(/ة[\u064B-\u0652]*$/, ""), true));
+        for (const h of close.length ? close : hits) found.push({ hit: { lex: h.lex, form: { ar: tok.t, kind } }, article: art, pre: [], suf: null });
         if (found.length) break;
       }
     }
@@ -225,7 +226,8 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
     if (new Set(found.map((f) => f.hit.lex.id)).size > 1) {
       const surf = (f: Found) => {
         let stem = splitLetters(tok.t, f.pre.map(() => 1), f.suf ? [...f.suf.sk].length : 0).stem;
-        if (f.article) stem = [...splitLetters(stem, [2], 0).stem].filter((c, i) => !(i === 1 && c === "\u0651")).join("").replace(/^(.)\u0651/, "$1");
+        // drop the article, and the shadda a sun letter takes from it (NFC may put a vowel before the shadda)
+        if (f.article) stem = splitLetters(stem, [2], 0).stem.replace(/^(.)([\u064B-\u0652]*)/, (_m, a: string, b: string) => a + b.replace("\u0651", ""));
         return stem;
       };
       const formOf = (f: Found) => f.hit.form?.ar ?? f.hit.lex.lemma;
