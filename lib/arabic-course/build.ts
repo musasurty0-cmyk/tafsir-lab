@@ -129,6 +129,9 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
       // same letters and root can still be another word (مُذَكَّر masculine / مُذَكِّر reminder):
       // map automatically only when the vowelled lemma agrees too
       hits = hits.filter((k) => lemmaKey(k.split("|")[1]) === lemmaKey(l.lemma));
+      // and the same part of speech (حَال "state" is not the verb حالَ)
+      const kind = l.pos === "verb" ? "V" : l.pos === "particle" ? "P" : "N";
+      hits = hits.filter((k) => units[k][1] === kind);
       if (l.id.startsWith("suf_")) hits = []; // attached pronouns are mapped by hand to the corpus person tags
       if (hits.length === 1) { l.quran = hits[0]; quranMap.auto++; autoMapped.push(`${l.id} (${l.gloss}) → ${hits[0]} "${units[hits[0]][2] ?? ""}"`); }
       else { l.quran = undefined; quranMap.none++; }
