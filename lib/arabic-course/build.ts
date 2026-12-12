@@ -15,7 +15,7 @@ import { reassemble, skeleton, tokenize, transliterate } from "./arabic";
 import { chipProblems } from "./gate";
 import type {
   AuthoredBook, AuthoredChapter, AuthoredLexeme, AuthoredLine, AuthoredRule, BuiltBookChapter, BuiltLesson,
-  BuiltLexeme, BuiltRule, Catalog, ConceptPart, Form, Level, LevelId, Question, ReviewStatus, Segment, Sentence, Source, Token,
+  BuiltLexeme, BuiltRule, Catalog, ConceptPart, Form, FormKind, Level, LevelId, Question, ReviewStatus, Segment, Sentence, Source, Token,
 } from "./types";
 import type { UnitTable } from "./stats";
 // units may carry a gloss as a third element (quran-units.json)
@@ -187,6 +187,23 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
       }
     };
     tryStem(sk, [], null);
+    // regular endings on a known noun: dual -ān/-ayn, sound plurals -ūn/-īn and -āt (matching only; no form is generated)
+    if (!found.length) {
+      const art = sk.startsWith("ال") && sk.length > 4;
+      const base = art ? sk.slice(2) : sk;
+      const tries: [string, FormKind][] = [];
+      for (const [suf, kind] of [["ان", "dual"], ["ين", "dual"], ["ون", "masc_pl"]] as [string, FormKind][]) if (base.endsWith(suf) && base.length > suf.length + 2) tries.push([base.slice(0, -suf.length), kind]);
+      if (base.endsWith("ين") && base.length > 4) tries.push([base.slice(0, -2), "masc_pl"]);
+      if (base.endsWith("تان") || base.endsWith("تين")) tries.push([base.slice(0, -3) + "ة", "dual"]);
+      if (base.endsWith("ات") && base.length > 4) tries.push([base.slice(0, -2) + "ة", "fem_pl"], [base.slice(0, -2), "fem_pl"]);
+      for (const [stem, kind] of tries) {
+        for (const h of idx.get(stem) ?? []) {
+          if (h.lex.pos !== "noun" || h.form) continue;
+          found.push({ hit: { lex: h.lex, form: { ar: tok.t, kind } }, article: art, pre: [], suf: null });
+        }
+        if (found.length) break;
+      }
+    }
     if (!found.length) {
       // clitics, a closed list: wa/fa, then bi/li/ka, then a pronoun suffix; each only if the rest is a known word
       const variants: { sk: string; pre: Found["pre"] }[] = [{ sk, pre: [] }];

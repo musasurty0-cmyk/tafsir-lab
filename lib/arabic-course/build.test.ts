@@ -75,6 +75,16 @@ describe("buildCourse", () => {
     expect(out.lexicon.find((l) => l.id === "bayt")?.quran).toBeUndefined();
   });
 
+  it("recognises regular dual and sound plural endings on known nouns", () => {
+    const out = buildCourse(src([{ ar: "هٰذَا قَلَمٌ كِتَابَانِ مَدْرَسَتَانِ الْمَدْرَسَاتُ", en: "" }]), null);
+    expect(out.report.errors).toEqual([]);
+    const t = out.lessons[0].reading.sentences[0].tokens.filter((x) => !x.p);
+    expect(t[2]).toMatchObject({ lex: "kitab", gloss: "book (two)" });
+    expect(t[2].chips).toContain("dual");
+    expect(t[3]).toMatchObject({ lex: "madrasa" });
+    expect(t[4].chips).toEqual(expect.arrayContaining(["pl", "fem", "marifa"]));
+  });
+
   it("splitLetters keeps marks with their letters", () => {
     expect(splitLetters("وَهٰذَا", [1], 0)).toEqual({ pre: ["وَ"], stem: "هٰذَا", suf: "" });
     expect(splitLetters("كِتَابُهُ", [], 1)).toEqual({ pre: [], stem: "كِتَابُ", suf: "هُ" });
