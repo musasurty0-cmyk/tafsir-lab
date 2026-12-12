@@ -106,6 +106,8 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
   const idx = indexLexicon(lexicon);
   // present-tense forms keyed without their first (person) letter: يَذْهَبُ → "ذهب"
   const presentTail = new Map<string, Hit[]>();
+  const imperatives = new Map<string, Hit[]>();
+  for (const l of lexicon) for (const f of l.forms) if (f.kind === "imperative") { const k = skeleton(f.ar); imperatives.set(k, [...(imperatives.get(k) ?? []), { lex: l, form: f }]); }
   for (const l of lexicon) for (const f of l.forms) if (f.kind === "present") {
     const k = skeleton(f.ar).slice(1);
     presentTail.set(k, [...(presentTail.get(k) ?? []), { lex: l, form: f }]);
@@ -230,6 +232,11 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
           if (out.length) break;
         }
       }
+      if (!out.length) for (const suf of ["وا", "ي", "ا", "ن"]) {
+        // commands to a woman, to two or to a group: اُنْظُرِي، اُنْظُرُوا
+        if (word.endsWith(suf) && word.length > suf.length + 2) out.push(...(imperatives.get(word.slice(0, -suf.length)) ?? []).map((h) => ({ lex: h.lex, form: { ar: tok.t, kind: "imperative" as FormKind } })));
+        if (out.length) break;
+      }
       return { hits: out, fut: fut && out.length > 0 };
     };
     if (!found.length) {
@@ -258,10 +265,19 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
             if (c.fut) futureTok = true;
           }
         }
-        for (const S of SUFFIXES) if (v.sk.endsWith(S.sk) && v.sk.length > S.sk.length + 1) tryStem(v.sk.slice(0, -S.sk.length), v.pre, S);
+        for (const S of SUFFIXES) if (v.sk.endsWith(S.sk) && v.sk.length > S.sk.length + 1) {
+          const before = found.length;
+          tryStem(v.sk.slice(0, -S.sk.length), v.pre, S);
+          if (found.length === before) {
+            // a conjugated verb with an object pronoun: نَسَخْتُهَا
+            const c = conjugated(v.sk.slice(0, -S.sk.length));
+            for (const h of c.hits) found.push({ hit: h, article: false, pre: v.pre, suf: S });
+          }
+        }
       }
     }
     if (forced) found = found.filter((f) => f.hit.lex.id === forced);
+    found = found.filter((f) => !(f.article && f.hit.lex.pos === "verb")); // a word with al- is never a verb
     // letters alone can't tell كِتَاب from كُتَّاب or أَنْتَ from أَنْتِ: break ties on the vowels
     if (new Set(found.map((f) => f.hit.lex.id)).size > 1) {
       const surf = (f: Found) => {
