@@ -17260,6 +17260,48 @@ body {
 .lr-comm[data-reading="true"] .lr-w[data-said="true"] { color: var(--ink); }
 .lr-comm .lr-w[data-on="true"] { color: var(--ink); background: color-mix(in oklch, var(--accent) 34%, transparent); box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 34%, transparent); }
 
+/* Tap a word in the Library reader: its meaning, where the subtitle sits.
+   Comes up on a spring; the tapped word stays marked. */
+.lr-aw, .lr-w { cursor: pointer; }
+.lr-aw { border-radius: 6px; transition: background-color 120ms linear; }
+.lr-w[data-picked="true"], .lr-aw[data-picked="true"] { color: var(--ink); background: color-mix(in oklch, var(--accent) 22%, transparent); box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 22%, transparent); }
+@media (hover: hover) { .lr-comm .lr-w:hover, .lr-aw:hover { background: var(--hover); } }
+.lr-word {
+  position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); z-index: 4;
+  width: min(560px, calc(100% - 24px)); max-height: min(60vh, 520px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 16px 20px 14px; border-radius: 22px;
+  background: var(--bg-elev); box-shadow: var(--shadow-lg), 0 0 0 1px var(--line);
+  animation: lr-word-in 620ms linear(0, .06, .21, .41, .61, .78, .91, 1.0, 1.05, 1.07, 1.07, 1.05, 1.03, 1.01, 1, .995, .993, .994, .996, 1) both;
+}
+@keyframes lr-word-in { from { opacity: 0; transform: translateX(-50%) translateY(18px) scale(.94); } 30% { opacity: 1; } }
+.lr-word-x { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--hover); color: var(--ink-3); cursor: pointer; }
+.lr-word-ar { font: 400 34px/1.5 var(--font-arabic); color: var(--ink); text-align: center; padding: 0 30px; }
+.lr-word-ar[data-kind="ayah"] { font-family: var(--font-uthmanic); }
+.lr-word-en { font: 600 19px/1.35 var(--font-sans); color: var(--ink); text-align: center; min-height: 26px; display: grid; place-items: center; text-wrap: balance; }
+.lr-word-wait { display: block; width: 120px; height: 14px; border-radius: 7px; background: var(--hover); animation: lr-word-wait 1s ease-in-out infinite alternate; }
+@keyframes lr-word-wait { to { opacity: .45; } }
+.lr-word-err { font: 400 14px/1.4 var(--font-sans); color: var(--ink-3); }
+.lr-word-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font: 400 13px/1.4 var(--font-sans); color: var(--ink-3); }
+.lr-word-meta [lang="ar"] { font-family: var(--font-arabic); font-size: 17px; color: var(--ink-2); }
+.lr-word-meta b { font-weight: 400; letter-spacing: .15em; }
+.lr-word-note { font: 400 14px/1.45 var(--font-sans); color: var(--ink-2); text-align: center; text-wrap: pretty; }
+.lr-word-line { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
+.lr-word-line-ar { font: 400 18px/1.9 var(--font-arabic); color: var(--ink-2); text-align: right; }
+.lr-word-line-ar mark { background: color-mix(in oklch, var(--accent) 26%, transparent); color: var(--ink); border-radius: 5px; padding: 0 2px; }
+.lr-word-line-en { font: 400 15px/1.5 var(--font-sans); color: var(--ink-2); text-wrap: pretty; }
+.lr-word-foot { margin-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.lr-word-src { font: 500 12px/1.3 var(--font-sans); color: var(--ink-4); }
+.lr-word-acts { display: flex; gap: 8px; margin-left: auto; }
+.lr-word-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border: 0; border-radius: 999px; background: var(--hover); color: var(--ink); font: 500 13.5px/1 var(--font-sans); text-decoration: none; cursor: pointer; transition: transform 120ms; }
+.lr-word-btn:active { transform: scale(.94); }
+.lr-word-btn--go { background: var(--ink); color: var(--bg); }
+@container reader (max-width: 600px) {
+  .lr-word { bottom: 144px; padding: 14px 16px 12px; }
+  .lr-word-ar { font-size: 30px; }
+  .lr-word-en { font-size: 17px; }
+}
+
 /* Pen diagnostics panel (components/workspace/InkDebug), only when switched on at /inkdebug. */
 .ink-debug {
   position: fixed; left: 8px; bottom: 8px; z-index: 9998; pointer-events: none;

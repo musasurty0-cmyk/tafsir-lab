@@ -22,7 +22,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Plus, Check, RotateCcw, RotateCw, Search, X, Captions,
+  ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Plus, Check, RotateCcw, RotateCw, Search, X, Captions, BookOpen,
 } from "lucide-react";
 import { bookById } from "@/lib/library/books";
 import { readPlace, writePlace } from "@/lib/library/place";
@@ -425,6 +425,61 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
   const onSeekStable  = useCallback((t: number) => seekRef.current(t, true), []);
   const onEmbedStable = useCallback((i: number) => embedRef.current(i), []);
 
+  /* ── Tap a word for its meaning ──
+     A commentary word: its meaning in the sentence being read (machine
+     translation, asked once per word-in-sentence and kept by the CDN), the
+     English of that sentence from the subtitles, and a way to play from that
+     exact word. An āyah word: quran.com's published word by word, never a
+     machine translation. The recording keeps playing underneath. */
+  const [picked, setPicked] = useState<PickedWord | null>(null);
+  const pickedEl = useRef<HTMLElement | null>(null);
+  const mark = (el: HTMLElement | null) => {
+    pickedEl.current?.removeAttribute("data-picked");
+    pickedEl.current = el; el?.setAttribute("data-picked", "true");
+  };
+  const closeWord = useCallback(() => { mark(null); setPicked(null); }, []);
+  useEffect(() => { closeWord(); }, [surah, bookId, closeWord]);
+  useEffect(() => {
+    if (!picked) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") closeWord(); };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, [picked, closeWord]);
+
+  const onWord = useCallback((el: HTMLElement) => {
+    const d = dataRef.current; if (!d) return;
+    const sec = el.closest<HTMLElement>("[data-group]"); const gi = Number(sec?.dataset.group);
+    const g = d.groups[gi]; if (!g) return;
+    mark(el);
+    if (el.classList.contains("lr-aw")) {
+      const ayah = Number(el.dataset.a), k = Number(el.dataset.k);
+      setPicked({ kind: "ayah", text: el.textContent?.trim() ?? "", ayah, k, key: `${surah}:${ayah}:${k}` });
+      return;
+    }
+    const n = Number(el.dataset.w);
+    const words = g.paras.flatMap((p) => p.split(/\s+/));     // numbered exactly as TimedParas numbers them
+    const text = (words[n] ?? el.textContent ?? "").trim();
+    // the sentence around the word: the subtitle line being read at the word's time, else the
+    // stretch between full stops in the book text
+    const t = wordTimesRef.current?.get(g.from)?.[n];
+    let ar = "", en = "";
+    const sb = subsRef.current;
+    if (sb && t !== undefined && t >= 0) {
+      for (const l of sb.lines) {
+        const a = (offsetsRef.current[l[0]] ?? 0) + l[1], b = (offsetsRef.current[l[0]] ?? 0) + l[2];
+        if (t >= a - 0.3 && t <= b + 0.3) { ar = l[3]; en = l[4]; break; }
+      }
+    }
+    if (!ar) {
+      let a = n, b = n;
+      while (a > 0 && !/[.،؛:!؟]$/.test(words[a - 1] ?? "")) a--;
+      while (b < words.length - 1 && !/[.؛:!؟]$/.test(words[b] ?? "") && b - a < 40) b++;
+      ar = words.slice(Math.max(a, n - 25), Math.min(b, n + 25) + 1).join(" ");
+    }
+    setPicked({ kind: "comm", text, ar, en, time: t !== undefined && t >= 0 ? t : null, key: `${bookId}:${surah}:${g.from}:${n}` });
+  }, [surah, bookId]);
+  const dataRef = useRef(data); const subsRef = useRef(subs); const wordTimesRef = useRef(wordTimes); const offsetsRef = useRef(offsets);
+  useEffect(() => { dataRef.current = data; subsRef.current = subs; wordTimesRef.current = wordTimes; offsetsRef.current = offsets; });
+
   const prevSurah = surah > 1 ? chapters.find((c) => c.id === surah - 1) : null;
   const nextSurah = surah < 114 ? chapters.find((c) => c.id === surah + 1) : null;
 
@@ -482,6 +537,7 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
               done={embedded === i}
               onSeek={onSeekStable}
               onEmbed={onEmbedStable}
+              onWord={onWord}
             />
           ))}
 
@@ -503,7 +559,13 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
         </article>
       </div>
 
-      {caption && parts.length > 0 && (
+      {picked && (
+        <WordCard key={picked.key} w={picked} book={book.title} bookId={bookId} surah={surah} ayahEn={picked.kind === "ayah" ? subs?.ayahEn[picked.ayah] ?? null : null}
+          onPlay={picked.kind === "comm" && picked.time !== null && parts.length > 0 ? () => { seek(picked.time!, true); } : null}
+          onClose={closeWord} />
+      )}
+
+      {!picked && caption && parts.length > 0 && (
         <div className="lr-caption" key={caption.key} data-kind={caption.kind} aria-live="polite">
           <div className="lr-caption-ar" lang="ar" dir="rtl">{caption.ar}</div>
           <div className="lr-caption-en">{caption.en}</div>
@@ -635,9 +697,9 @@ function SurahPicker({ chapters, current, onPick, onClose, hasAudio, audioBook }
 }
 
 /** One passage: its āyāt, its reference (and Embed), its commentary. */
-const Passage = memo(function Passage({ g, i, surah, ayat, active, timed, word, start, embed, done, onSeek, onEmbed }: {
+const Passage = memo(function Passage({ g, i, surah, ayat, active, timed, word, start, embed, done, onSeek, onEmbed, onWord }: {
   g: LibraryGroup; i: number; surah: number; ayat: string[]; active: boolean; timed: boolean; word: number; start: number | null;
-  embed: boolean; done: boolean; onSeek: (t: number) => void; onEmbed: (i: number) => void;
+  embed: boolean; done: boolean; onSeek: (t: number) => void; onEmbed: (i: number) => void; onWord: (el: HTMLElement) => void;
 }) {
   const playable = start !== null;
   return (
@@ -647,14 +709,16 @@ const Passage = memo(function Passage({ g, i, surah, ayat, active, timed, word, 
       data-active={active ? "true" : "false"}
       data-playable={playable ? "true" : "false"}
       onClick={(e) => {
-        if (!playable || (window.getSelection()?.toString() ?? "")) return;
+        if (window.getSelection()?.toString() ?? "") return;
         if ((e.target as HTMLElement).closest("a, button")) return;
-        onSeek(start!);
+        const w = (e.target as HTMLElement).closest<HTMLElement>(".lr-w, .lr-aw");
+        if (w) { onWord(w); return; }                       // a word: its meaning
+        if (playable) onSeek(start!);                       // elsewhere in the passage: play it
       }}
     >
       <div className="lr-ayat" lang="ar" dir="rtl">
         {Array.from({ length: g.to - g.from + 1 }, (_, k) => g.from + k).map((a) => (
-          <span key={a} className="lr-ayah">{ayat[a]} </span>
+          <span key={a} className="lr-ayah">{(ayat[a] ?? "").split(/\s+/).filter(Boolean).map((t, k) => <span key={k} className="lr-aw" data-a={a} data-k={k}>{t} </span>)}</span>
         ))}
       </div>
       <div className="lr-ref-row">
@@ -670,7 +734,7 @@ const Passage = memo(function Passage({ g, i, surah, ayat, active, timed, word, 
       </div>
       {g.paras.length > 0 && (
         <div className="lr-comm" lang="ar" dir="rtl" data-reading={active && word >= 0 ? "true" : "false"}>
-          {timed ? <TimedParas paras={g.paras} word={word} /> : g.paras.map((p, k) => <p key={k}>{p}</p>)}
+          <TimedParas paras={g.paras} word={timed ? word : -1} />
         </div>
       )}
     </section>
@@ -691,5 +755,112 @@ function TimedParas({ paras, word }: { paras: string[]; word: number }) {
         </p>
       ))}
     </>
+  );
+}
+
+type PickedWord =
+  | { kind: "comm"; text: string; ar: string; en: string; time: number | null; key: string }
+  | { kind: "ayah"; text: string; ayah: number; k: number; key: string };
+
+interface Gloss { gloss: string; base: string; root: string; pos: string; note: string }
+interface AyahWord { text: string; tr: string; en: string }
+const glossCache = new Map<string, Promise<Gloss>>();
+const ayahCache = new Map<string, Promise<{ words: AyahWord[]; en: string }>>();
+const stripTags = (h: string) => h.replace(/<sup[^>]*>.*?<\/sup>/g, "").replace(/<[^>]+>/g, "").trim();
+
+function getGloss(w: string, s: string, b: string): Promise<Gloss> {
+  const k = `${w}\u0000${s}`;
+  let p = glossCache.get(k);
+  if (!p) {
+    p = fetch(`/api/library/gloss?${new URLSearchParams({ w, s, b })}`).then(async (r) => {
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error ?? "The meaning could not be fetched.");
+      return j as Gloss;
+    });
+    p.catch(() => glossCache.delete(k));
+    glossCache.set(k, p);
+  }
+  return p;
+}
+function getAyah(key: string) {
+  let p = ayahCache.get(key);
+  if (!p) {
+    p = fetch(`/api/ayah/${key.replace(":", "_")}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("The āyah could not be loaded.")))).then((j) => ({
+      words: (j.verse?.words ?? []).filter((w: { char_type_name?: string }) => w.char_type_name === "word")
+        .map((w: { text_qpc_hafs?: string; text_uthmani?: string; transliteration?: { text?: string }; translation?: { text?: string } }) => ({ text: w.text_qpc_hafs ?? w.text_uthmani ?? "", tr: w.transliteration?.text ?? "", en: w.translation?.text ?? "" })),
+      en: stripTags(j.verse?.translations?.[0]?.text ?? ""),
+    }));
+    p.catch(() => ayahCache.delete(key));
+    ayahCache.set(key, p);
+  }
+  return p;
+}
+
+/** The meaning of a tapped word, where the subtitle sits. */
+function WordCard({ w, book, bookId, surah, ayahEn, onPlay, onClose }: {
+  w: PickedWord; book: string; bookId: string; surah: number; ayahEn: string | null; onPlay: (() => void) | null; onClose: () => void;
+}) {
+  const [g, setG] = useState<Gloss | null>(null);
+  const [aw, setAw] = useState<{ word: AyahWord | null; en: string } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (w.kind === "comm") getGloss(w.text, w.ar, bookId).then((x) => live && setG(x)).catch((e) => live && setErr(e.message));
+    else getAyah(`${surah}:${w.ayah}`).then((x) => live && setAw({ word: x.words[w.k] ?? null, en: x.en })).catch((e) => live && setErr(e.message));
+    return () => { live = false; };
+  }, [w, bookId, surah]);
+
+  const bare = w.text.replace(/[\u064B-\u0652\u0670\u06D6-\u06ED.،؛:!؟«»()]/g, "");
+  const dict = `/arabic/dictionary?q=${encodeURIComponent((g?.base || bare).replace(/[\u064B-\u0652\u0670]/g, ""))}`;
+  const sentence = w.kind === "comm" && w.ar ? w.ar.split(/(\s+)/).map((t, i) => {
+    const hit = t.replace(/[\u064B-\u0652\u0670.،؛:!؟«»()]/g, "") === bare.replace(/[\u064B-\u0652\u0670]/g, "") && bare.length > 0;
+    return hit ? <mark key={i}>{t}</mark> : <span key={i}>{t}</span>;
+  }) : null;
+
+  return (
+    <div className="lr-word" role="dialog" aria-label={`Meaning of ${w.text}`}>
+      <button type="button" className="lr-word-x" onClick={onClose} aria-label="Close"><X size={16} strokeWidth={2.4} /></button>
+      <div className="lr-word-ar" lang="ar" dir="rtl" data-kind={w.kind}>{w.text.replace(/[.،؛:!؟«»()]/g, "")}</div>
+      {w.kind === "comm" ? (
+        <>
+          <div className="lr-word-en" aria-live="polite">{g ? g.gloss : err ? <span className="lr-word-err">{err}</span> : <i className="lr-word-wait" />}</div>
+          {g && (g.base || g.root) && (
+            <div className="lr-word-meta">
+              {g.base && <span lang="ar" dir="rtl">{g.base}</span>}
+              {g.root && <span>root <b lang="ar" dir="rtl">{g.root}</b></span>}
+              {g.pos && <span>{g.pos}</span>}
+            </div>
+          )}
+          {g?.note && <div className="lr-word-note">{g.note}</div>}
+          {sentence && (
+            <div className="lr-word-line">
+              <div className="lr-word-line-ar" lang="ar" dir="rtl">{sentence}</div>
+              {w.en && <div className="lr-word-line-en">{w.en}</div>}
+            </div>
+          )}
+          <div className="lr-word-foot">
+            <span className="lr-word-src">Machine translation of {book}</span>
+            <span className="lr-word-acts">
+              <a href={dict} className="lr-word-btn"><BookOpen size={14} strokeWidth={2.2} aria-hidden /> Dictionary</a>
+              {onPlay && <button type="button" className="lr-word-btn lr-word-btn--go" onClick={onPlay}><Play size={13} strokeWidth={2.4} aria-hidden /> Play from here</button>}
+            </span>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="lr-word-en" aria-live="polite">{aw ? (aw.word?.en || "No word-by-word entry") : err ? <span className="lr-word-err">{err}</span> : <i className="lr-word-wait" />}</div>
+          {aw?.word?.tr && <div className="lr-word-meta"><i>{aw.word.tr}</i></div>}
+          {(ayahEn || aw?.en) && (
+            <div className="lr-word-line">
+              <div className="lr-word-line-en">{ayahEn || aw?.en}</div>
+            </div>
+          )}
+          <div className="lr-word-foot">
+            <span className="lr-word-src">{surah}:{w.ayah} · Quran.com word by word · Saheeh International</span>
+            <span className="lr-word-acts"><a href={dict} className="lr-word-btn"><BookOpen size={14} strokeWidth={2.2} aria-hidden /> Dictionary</a></span>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
