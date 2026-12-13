@@ -304,6 +304,11 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
           const before = found.length;
           const stemSk = v.sk.slice(0, -S.sk.length);
           tryStem(stemSk, v.pre, S);
+          // a final ى is written ي before a pronoun: عَلَيْهِ، إِلَيْكَ (particles only)
+          if (found.length === before && stemSk.endsWith("ي")) {
+            tryStem(stemSk.slice(0, -1) + "ى", v.pre, S);
+            found.splice(before, found.length - before, ...found.slice(before).filter((f) => f.hit.lex.pos === "particle"));
+          }
           // a one-letter stem with a pronoun is only بِ or لِ: بِهِ، لَهُ (never وَ، كَ، فَ)
           if ([...stemSk].length < 2) { found.splice(before, found.length - before, ...found.slice(before).filter((f) => f.hit.lex.pos === "particle" && (stemSk === "ب" || stemSk === "ل") && !v.pre.length).map((f) => ({ ...f, tiny: true }))); continue; }
           if (found.length === before) {

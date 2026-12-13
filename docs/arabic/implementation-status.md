@@ -103,7 +103,7 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
    - **Level 2 COMPLETE (13 Dec):** 13 chapters, 100 lessons, all 27 L2 rules (44 of 44 stages taught), 520 quiz questions, 666 words. Ch 9 Shopping (rule 19 the future, r26@3 لَيْسَ), Ch 10 Weather, Ch 11 Ibrāhīm, Ch 12–13 Yūsuf.
      - Story readings retell the Qurʾān only. Each reading's title cites its āyāt; Hājar/Zamzam cites Ṣaḥīḥ al-Bukhārī 3364–3365. Details the Qurʾān leaves out are marked as tafsīr (Binyāmīn's name, the ram of 37:107 per Ibn ʿAbbās) or taught in everyday sentences instead (axe, mouse, selling).
      - Adding كُلّ exposed that ch 6 and 8 had resolved كُلّ to the command "eat!" (كُلْ from أَكَلَ); now forced to =kull. Watch for this whenever a new entry is added: rerun the dry build, since ambiguity errors surface old mislabels.
-   - **Level 3 (iʿrāb I, rules 28–51), in progress.** The owner asked (13 Dec) for Level 1 to be done **last**, after L3–L6.
+   - **Level 3 (iʿrāb I, rules 28–51) COMPLETE (13 Dec):** 8 chapters, 48 lessons, all 24 rules (92 of 92 stages taught across L2 and L3). Course v20: 148 lessons, 51 rules, 852 quiz questions, 811 words. The owner asked (13 Dec) for Level 1 to be done **last**, after L3–L6.
      - Teaching order (prerequisites, not roadmap numbering):
 
        | Ch | Theme | Rules |
@@ -118,6 +118,7 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
        | 8 | Kāna, naṣb of verbs, lā | 48, 47, 35, 50 |
 
      - **Ch 7 DONE (13 Dec):** 5 lessons. Rules 45 (3 stages) and 46 (2); 2:2–3. الَّذِي carries the `mawsul` chip. An occurrence can drop a lexeme chip with `{-id}`, e.g. relative مَنْ/مَا `{mawsul,-istifham}`.
+     - **Ch 8 DONE (13 Dec):** 6 lessons. Rules 48 (2 stages), 47 (2), 35 and 50; 2:2 and 47:19; ends with a Level 3 checklist. Matcher: final ى written ي before a pronoun (عَلَيْهِ) for particles.
      - **Ch 6 DONE (13 Dec):** 6 lessons. Rules 31 (time, place) and 30 (4 stages: 1–2, 3–10, 11–99, 100/1000); 12:4 and 29:14. Matcher last resorts: a noun without its ة (ثَلَاثُ، عَشَرَ) and a regular feminine (وَاحِدَةٌ); a diff showed only new matches.
      - **Ch 5 DONE (13 Dec):** 6 lessons. Rules 40 (4 stages: dual, masc pl, fem pl, five nouns) and 51 (names, patterns). Sign chips staged (alif and yāʾ @1, wāw @2). Matcher: plural/dual endings after a prefix (وَالْمُسْلِمَيْنِ); two-letter dual stems (يَدَيْنِ); a two-letter variant (ذِي) never takes al-, so الَّذِي stays الَّذِي.
      - **Ch 4 DONE (13 Dec):** 5 lessons. Rules 32 (2 stages) and 41; rule 14 gained stage 3, *matching in case*; al-Fātiḥah 1:7. Matcher: a one-letter stem (بِهِ) only when nothing longer fits (وَلَبَنًا was being read as و+ل+ب+نا).
@@ -132,7 +133,7 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
        - All 238 tags were checked; the ones ending in a fatḥa are all diptotes.
      - **Dev aid:** `npx tsx scripts/arabic-course-tokens.mts ../arabic-data/content <lessonPrefix>` prints how every reading word resolved.
      - **Before L1:** lessons with no new words currently show an empty vocabulary stage; skip it in LessonPlayer.
-   - Then rules 52–110 with lessons for L4–L6, and finally L1.
+   - **Next: Level 4** (iʿrāb II, rules 52–70), then L5 (ṣarf, 71–97) and L6 (98–110), and finally L1.
    - More books.
 2. **Phase F:**
    - Light theme, desktop, 393px, keyboard and reduced motion.
