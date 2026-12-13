@@ -100,7 +100,9 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
 1. **Phase E content**, the biggest remaining piece:
    - L1 script lessons, so onboarding's "Start with the alphabet" opens.
    - ~~Vocabulary transcription~~ **DONE (12 Dec):** all 13 topics in `content/lexicon/t01-02…t13.ts`, 1,210 forms in 621 entries. Every topic count matches the appendix, verified by script. There are 329 distinct roots against the PDF's claimed 340, because names, loanwords and particles get no root rather than a guessed one. 277 entries map to the Qurʾān automatically (vowels and part of speech must agree), 31 by hand, and 11 are checked as absent.
-   - Chapters 2–13 (L2). **Chapters 2–8 DONE** (rules 5–11, 13, 15–18, 20, 21, 24, 26, 27; r25 stage 2). Original extra entries live in `content/lexicon/extra.ts`. Next is Chapter 6 Prayer, 7 Studies (r26@2 لَمْ), 8 Professions, 9 Shopping (r19 future سَوْفَ, r26@3 لَيْسَ), 10 Weather, 11–13 stories (readings retell Qurʾānic stories; cite the āyāt, invent nothing). Then Chapter 4, "Daily Life": verbs, r15–r20 (past, present, command, fāʿil, jumla fiʿliyya), r25@2 (ثُمَّ), r27 nidāʾ (يَا).
+   - **Level 2 COMPLETE (13 Dec):** 13 chapters, 100 lessons, all 27 L2 rules (44 of 44 stages taught), 520 quiz questions, 666 words. Ch 9 Shopping (rule 19 the future, r26@3 لَيْسَ), Ch 10 Weather, Ch 11 Ibrāhīm, Ch 12–13 Yūsuf.
+     - Story readings retell the Qurʾān only. Each reading's title cites its āyāt; Hājar/Zamzam cites Ṣaḥīḥ al-Bukhārī 3364–3365. Details the Qurʾān leaves out are marked as tafsīr (Binyāmīn's name, the ram of 37:107 per Ibn ʿAbbās) or taught in everyday sentences instead (axe, mouse, selling).
+     - Adding كُلّ exposed that ch 6 and 8 had resolved كُلّ to the command "eat!" (كُلْ from أَكَلَ); now forced to =kull. Watch for this whenever a new entry is added: rerun the dry build, since ambiguity errors surface old mislabels.
    - Rules 5–11, 13, 15–21, 24, 26, 27 for L2, then 28–110 with lessons for L3–L6.
    - More books.
 2. **Phase F:**
