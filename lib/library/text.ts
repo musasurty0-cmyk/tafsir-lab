@@ -15,6 +15,8 @@
 
 import { fetchQpcSurah } from "@/lib/quran-api";
 import { ayahCount } from "@/lib/quran-meta";
+import type { Book } from "@/lib/library/books";
+import { cleanBookHtml } from "@/lib/library/wrap";
 
 const CDN = "https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir";
 const RAW = "https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir";
@@ -23,8 +25,10 @@ export interface LibraryGroup {
   /** First and last āyah of the group. */
   from: number;
   to:   number;
-  /** The commentary, as paragraphs of plain text. */
+  /** The commentary, as paragraphs of plain text. Empty from the server for a stored book; the reader fills it from `html`. */
   paras: string[];
+  /** Stored books: the commentary as HTML (headings, quoted āyāt, reference notes). The reader wraps its words (lib/library/wrap.ts). */
+  html?: string;
 }
 
 export interface LibrarySurah {
@@ -58,7 +62,44 @@ function paragraphs(text: string): string[] {
     .filter(Boolean);
 }
 
-export async function librarySurah(edition: string, surah: number): Promise<LibrarySurah> {
+// ── Stored books: our own edition in R2 ──────────────────────────────────
+
+/** The realtime worker that serves R2's public/ folder. Dev has no local copy of R2, so it reads production too. */
+const MEDIA = (() => {
+  const h = process.env.NEXT_PUBLIC_PARTYKIT_HOST;
+  return `https://${h && !/^(localhost|127\.0\.0\.1)(:|$)/.test(h) ? h : "tafsir-lab-realtime.tafsir-lab.workers.dev"}/media/library`;
+})();
+
+async function storedSurah(id: string, surah: number): Promise<LibrarySurah> {
+  const [res, qpc] = await Promise.all([
+    fetch(`${MEDIA}/${id}/text/${String(surah).padStart(3, "0")}.json`, { next: { revalidate: 60 * 60 * 24 * 30 } }),
+    fetchQpcSurah(surah),
+  ]);
+  if (!res.ok) throw new Error(`No text for ${id} ${surah} (${res.status})`);
+  const data = await res.json() as { groups?: { from: number; to: number; html: string }[] };
+  const n = ayahCount(surah);
+  const ayat = [""];
+  for (let a = 1; a <= n; a++) ayat.push(qpc[`${surah}:${a}`] ?? "");
+
+  // In āyah order, clipped to the sūrah; an āyah no group covers is shown on its own.
+  const groups: LibraryGroup[] = [];
+  let next = 1;
+  for (const g of [...(data.groups ?? [])].sort((a, b) => a.from - b.from)) {
+    const from = Math.max(g.from, next), to = Math.min(g.to, n);
+    if (to < from) continue;
+    if (from > next) groups.push({ from: next, to: from - 1, paras: [] });
+    // only the allowed tags travel; the browser numbers the words (lib/library/wrap.ts), which keeps
+    // al-Baqarah's response well under the function size limit
+    groups.push({ from, to, paras: [], html: cleanBookHtml(String(g.html ?? "")).replace(/<p>-(\d{1,3})\s*/g, "<p>$1- ") });   // «-1قوله» was printed «1- قوله»
+    next = to + 1;
+  }
+  if (next <= n) groups.push({ from: next, to: n, paras: [] });
+  return { surah, ayat, groups };
+}
+
+export async function librarySurah(book: Book, surah: number): Promise<LibrarySurah> {
+  if (book.stored) return storedSurah(book.id, surah);
+  const edition = book.edition;
   const [items, qpc] = await Promise.all([sourceFile(edition, surah), fetchQpcSurah(surah)]);
   const n = ayahCount(surah);
   const textOf = new Map(items.map((it) => [it.ayah, it.text.trim()]));

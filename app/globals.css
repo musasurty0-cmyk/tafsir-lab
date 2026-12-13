@@ -17079,6 +17079,13 @@ body {
 .lr-comm { font: 400 21px/2 var(--font-arabic); color: var(--ink-2); text-align: right; }
 .lr-comm p { margin: 0 0 0.5em; }
 .lr-comm p:last-child { margin-bottom: 0; }
+/* stored books (lib/library/text.ts): their own headings, quoted āyāt and reference notes */
+.lr-comm--book h4 { margin: 1.1em 0 0.3em; font: 600 0.92em/1.6 var(--font-arabic); color: var(--ink); }
+.lr-comm--book h4:first-child { margin-top: 0; }
+.lr-comm--book .q { font-family: var(--font-uthmanic); font-size: 1.08em; color: var(--ink); }
+.lr-comm--book .q-missing { color: var(--ink-3); }
+.lr-comm--book .fn { margin-top: 1.2em; font-size: 0.72em; line-height: 1.8; color: var(--ink-3); }
+.lr-comm--book .fn p { margin: 0 0 0.3em; }
 .lr-loading { display: flex; flex-direction: column; gap: 14px; }
 .lr-ghost { height: 150px; border-radius: 18px; background: var(--panel); animation: qr-pulse 1.4s ease-in-out infinite alternate; }
 .lr-state { text-align: center; padding: 40px 0; color: var(--ink-3); font: 400 15px/1.5 var(--font-sans); }

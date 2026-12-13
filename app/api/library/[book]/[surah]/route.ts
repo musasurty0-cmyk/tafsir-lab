@@ -15,7 +15,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ boo
   const surah = /^\d{1,3}$/.test(s) ? Number(s) : 0;
   if (!book || surah < 1 || surah > 114) return NextResponse.json({ error: "Not found" }, { status: 404 });
   try {
-    const data = await librarySurah(book.edition, surah);
+    const data = await librarySurah(book, surah);
     return NextResponse.json(data, {
       headers: { "Cache-Control": "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800" },
     });

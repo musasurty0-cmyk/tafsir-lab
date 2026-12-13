@@ -27,6 +27,7 @@ import {
 import { bookById } from "@/lib/library/books";
 import { readPlace, writePlace } from "@/lib/library/place";
 import type { LibraryGroup, LibrarySurah } from "@/lib/library/text";
+import { wrapWords } from "@/lib/library/wrap";
 import { PARTYKIT_HOST } from "@/lib/collab/config";
 
 export interface ChapterLite { id: number; name: string; arabic: string; meaning: string; ayat: number }
@@ -117,7 +118,16 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
     setData(null); setError(null);
     fetch(`/api/library/${bookId}/${surah}`)
       .then((r) => r.ok ? r.json() : r.json().then((j) => Promise.reject(new Error(j.error ?? "Could not load this sūrah."))))
-      .then((d: LibrarySurah) => { if (live) setData(d); })
+      .then((d: LibrarySurah) => {
+        if (!live) return;
+        // a stored book sends its HTML bare: number its words here, as TimedParas would
+        const groups = d.groups.map((g) => {
+          if (!g.html) return g;
+          const w = wrapWords(g.html);
+          return { ...g, html: w.html, paras: w.words.length ? [w.words.join(" ")] : [] };
+        });
+        setData({ ...d, groups });
+      })
       .catch((e) => { if (live) setError(e instanceof Error ? e.message : "Could not load this sūrah."); });
     bodyRef.current?.scrollTo({ top: 0 });
     if (syncUrl) {
@@ -402,12 +412,14 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
     const host = bodyRef.current?.querySelector(`[data-group="${i}"] .lr-comm`);
     const picked = sel && !sel.isCollapsed && host && sel.anchorNode && host.contains(sel.anchorNode) ? sel.toString().trim() : "";
     const paras = picked ? picked.split(/\n+/).filter(Boolean) : g.paras;
+    // a stored book embeds its own markup (headings, quoted āyāt), without the word spans
+    const whole = !picked && g.html ? g.html.replace(/<span class="lr-w" data-w="\d+">([^<]*)<\/span>/g, "$1").replace(/<p>/g, '<p dir="rtl">') : null;
     window.dispatchEvent(new CustomEvent("tl:embed-tafsir", {
       detail: {
         verseKey:    `${surah}:${g.from}`,
         sourceName:  book.title,
         sourceSlug:  book.edition,
-        contentHtml: paras.map((p) => `<p dir="rtl">${esc(p)}</p>`).join(""),
+        contentHtml: whole ?? paras.map((p) => `<p dir="rtl">${esc(p)}</p>`).join(""),
         partial:     !!picked,
       },
     }));
@@ -550,6 +562,11 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
                 <button type="button" onClick={() => setSurah(surah + 1)}>{nextSurah.name} <ChevronRight size={16} strokeWidth={2.2} aria-hidden /></button>
               )}
             </nav>
+          )}
+          {book.publisher && (
+            <p className="lr-credit">
+              Published by <a href={book.publisher.url} target="_blank" rel="noreferrer">{book.publisher.name}</a>, {book.publisher.licence.toLowerCase()}. Text taken from the printed edition; a quoted āyah that could not be read back shows as ﴿…﴾.
+            </p>
           )}
           {book.audio && (
             <p className="lr-credit">
@@ -732,7 +749,10 @@ const Passage = memo(function Passage({ g, i, surah, ayat, active, timed, word, 
         )}
         <div className="lr-ref">{g.from === g.to ? `${surah}:${g.from}` : `${surah}:${g.from}–${g.to}`}</div>
       </div>
-      {g.paras.length > 0 && (
+      {g.html ? (
+        // our own edition's markup, already limited to p / h4 / quote and note spans by lib/library/text.ts
+        <div className="lr-comm lr-comm--book" lang="ar" dir="rtl" dangerouslySetInnerHTML={{ __html: g.html }} />
+      ) : g.paras.length > 0 && (
         <div className="lr-comm" lang="ar" dir="rtl" data-reading={active && word >= 0 ? "true" : "false"}>
           <TimedParas paras={g.paras} word={timed ? word : -1} />
         </div>

@@ -4,16 +4,24 @@
  * text) and the browser (which shows the shelf and plays the audio).
  *
  * The text is the spa5k/tafsir_api edition named by `edition`, fetched and
- * grouped by lib/library/text.ts. Nothing is stored in the database.
+ * grouped by lib/library/text.ts; or, for a book marked `stored`, our own
+ * edition kept in R2 (one JSON file per sūrah, served by the realtime
+ * worker's /media). Nothing is stored in the database.
  */
 
 import { MUYASSAR_AUDIO, MUYASSAR_SOURCE, type AudioPart } from "./muyassar-audio";
 import { MUKHTASAR_AUDIO, MUKHTASAR_SOURCE } from "./mukhtasar-audio";
+import { SAADI_AUDIO, SAADI_SOURCE } from "./saadi-audio";
+import { JALALAYN_AUDIO, JALALAYN_SOURCE } from "./jalalayn-audio";
 
 export interface Book {
   id:       string;
-  /** spa5k edition slug. */
+  /** spa5k edition slug (for a `stored` book, just its id). */
   edition:  string;
+  /** The text is our own edition in R2, at library/<id>/text/<NNN>.json, made from the publisher's PDFs. */
+  stored?:  boolean;
+  /** Who publishes the book, credited and linked in the reader. */
+  publisher?: { name: string; url: string; licence: string };
   title:    string;
   arabic:   string;
   author:   string;
@@ -57,6 +65,12 @@ export const BOOKS: Book[] = [
     author: "ʿAbd al-Raḥmān al-Saʿdī",
     blurb: "A clear commentary that draws out the lessons and rulings of each passage.",
     tone: "oklch(0.33 0.06 255)",
+    audio: {
+      parts: SAADI_AUDIO,
+      reader: "Read aloud in full",
+      source: SAADI_SOURCE,
+      licence: "Used with permission",
+    },
   },
   {
     id: "mukhtasar",
@@ -83,6 +97,23 @@ export const BOOKS: Book[] = [
     author: "al-Maḥallī and al-Suyūṭī",
     blurb: "The classic brief commentary that glosses the āyāt word by word.",
     tone: "oklch(0.42 0.08 65)",
+    audio: {
+      parts: JALALAYN_AUDIO,
+      reader: "Read by ʿAmr al-Bisāṭī",
+      source: JALALAYN_SOURCE,
+      licence: "Used with permission",
+    },
+  },
+  {
+    id: "muharrar",
+    edition: "muharrar",
+    stored: true,
+    title: "al-Tafsīr al-Muḥarrar",
+    arabic: "التفسير المحرر",
+    author: "Dorar al-Saniyyah",
+    blurb: "A full modern commentary: each passage's rare words, overall meaning, rhetoric and benefits.",
+    tone: "oklch(0.34 0.05 200)",
+    publisher: { name: "Dorar al-Saniyyah (dorar.net)", url: "https://dorar.net/tafseer", licence: "Used with permission" },
   },
 ];
 
