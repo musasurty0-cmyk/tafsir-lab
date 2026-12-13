@@ -212,7 +212,7 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
     for (const p of chipProblems(occChips)) err(`${where}: ${p}`);
     const sk = skeleton(tok.t);
     let futureTok = false;
-    type Found = { hit: Hit; article: boolean; pre: { lex: string; chips: string[] }[]; suf: (typeof SUFFIXES)[number] | null };
+    type Found = { hit: Hit; article: boolean; pre: { lex: string; chips: string[] }[]; suf: (typeof SUFFIXES)[number] | null; tiny?: boolean };
     let found: Found[] = [];
     const tryStem = (s: string, pre: Found["pre"], suf: Found["suf"]) => {
       for (const c of candidates(s)) {
@@ -297,7 +297,7 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
           const stemSk = v.sk.slice(0, -S.sk.length);
           tryStem(stemSk, v.pre, S);
           // a one-letter stem with a pronoun is only بِ or لِ: بِهِ، لَهُ (never وَ، كَ، فَ)
-          if ([...stemSk].length < 2) { found.splice(before, found.length - before, ...found.slice(before).filter((f) => f.hit.lex.pos === "particle" && (stemSk === "ب" || stemSk === "ل"))); continue; }
+          if ([...stemSk].length < 2) { found.splice(before, found.length - before, ...found.slice(before).filter((f) => f.hit.lex.pos === "particle" && (stemSk === "ب" || stemSk === "ل") && !v.pre.length).map((f) => ({ ...f, tiny: true }))); continue; }
           if (found.length === before) {
             // a conjugated verb with an object pronoun: نَسَخْتُهَا
             const c = conjugated(v.sk.slice(0, -S.sk.length));
@@ -309,6 +309,7 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
     if (forced) found = found.filter((f) => f.hit.lex.id === forced);
     found = found.filter((f) => !(f.article && f.hit.lex.pos === "verb")); // a word with al- is never a verb
     found = found.filter((f) => !(f.suf?.lex === "suf_ni" && f.hit.lex.pos === "noun")); // ـنِي joins verbs and particles, not nouns
+    if (found.some((f) => !f.tiny)) found = found.filter((f) => !f.tiny); // بِهِ only when nothing longer fits
     // letters alone can't tell كِتَاب from كُتَّاب or أَنْتَ from أَنْتِ: break ties on the vowels
     if (new Set(found.map((f) => f.hit.lex.id)).size > 1) {
       const surf = (f: Found) => {
