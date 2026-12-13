@@ -305,9 +305,12 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
     if (i >= 0) {
       const l = subs.lines[i];
       const end = (offsets[l[0]] ?? 0) + l[2];
-      const nextAyahStart = activeAyah ? startOf(activeAyah) : null;
-      // Still this line, and not already into the next āyah's recitation.
-      if (now <= end + 1.2 && !(nextAyahStart !== null && nextAyahStart > lineStarts[i])) {
+      const ayahStart = activeAyah ? startOf(activeAyah) : null;
+      /* The āyah takes over only once this line is finished: a new āyah began after it ended (al-Muyassar
+         recites, then explains). Al-Jalālayn and al-Saʿdī read the āyah inside the commentary sentence, so a line
+         often starts a moment before its āyah does; it stays up, and through short pauses, until the next line. */
+      const ayahAfterLine = ayahStart !== null && ayahStart >= end - 0.5;
+      if (!ayahAfterLine && now <= end + 6) {
         return { key: `l${i}`, ar: l[3], en: l[4], kind: "commentary" as const };
       }
     }
