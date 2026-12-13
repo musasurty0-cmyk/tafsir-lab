@@ -81,6 +81,14 @@ describe("buildCourse", () => {
     expect(t[1].chips).toContain("dual");
   });
 
+  it("splits a pronoun off bi and li, and only off them", () => {
+    const out = buildCourse(src([{ ar: "هٰذَا قَلَمٌ بِهِ وَهُوَ", en: "" }]), null);
+    expect(out.report.errors).toEqual([]);
+    const t = out.lessons[0].reading.sentences[0].tokens.filter((x) => !x.p);
+    expect(t[2].seg?.map((g) => g.lex)).toEqual(["bi", "suf_hu"]);
+    expect(t[3].seg?.map((g) => g.lex)).toEqual(["wa", "huwa"]);
+  });
+
   it("fails on unknown words and on new words that never appear", () => {
     const out = buildCourse(src([{ ar: "هٰذَا زَيْدٌ", en: "" }]), null);
     expect(out.report.errors.some((e) => e.includes("no lexeme matches"))).toBe(true);

@@ -117,6 +117,7 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
        | 7 | Relative clauses | 45, 46 |
        | 8 | Kāna, naṣb of verbs, lā | 48, 47, 35, 50 |
 
+     - **Ch 3 DONE (13 Dec):** 6 lessons, rules 34 and 44 (2 stages each), r33@2; al-Fātiḥah 1:5–6. Matcher fixes: ـنِي (verbs and particles only), a pronoun on بِ/لِ (بِهِ، لَهُ), and لٰكِنَّ added (L2 had read it as a form of كَانَ). An L2 token diff showed only corrections.
      - **Ch 2 DONE (13 Dec):** 6 lessons, rules 29 (3 stages) and 49, r28@2. It ends by analysing al-Fātiḥah 1:1–4: the āyāt are text_qpc_hafs taken from the app's own /api/quran/page, with Saheeh International English. The builder now reads ـِينَ as a sound plural, not a dual. Known gap: a dual or plural with وَ in front (وَالْمُسْلِمَيْنِ) does not match yet; fix it before ch 5.
      - **Ch 1 DONE (13 Dec):** 8 lessons. New words are in `content/lexicon/l3.ts`, mostly the iʿrāb terms, so learners can read the chips.
      - **Every lesson ends in analysis:** reason, state and sign (the roadmap's months 6–7 habit).
