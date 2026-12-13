@@ -1,6 +1,6 @@
 "use client";
 /** Arabic course settings: every control saves at once, through the validated settings API. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Download, ChevronLeft } from "lucide-react";
 import { api } from "./hooks";
@@ -16,6 +16,16 @@ export default function SettingsForm({ initial, bookmarks }: { initial: Settings
     catch { setState("error"); }
   };
   const P = s.prefs;
+  /* Light or dark: the same stored choice as TafsirLab's own settings ("tl-tweaks"), so the two never disagree. */
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  useEffect(() => {
+    try { setTheme((JSON.parse(localStorage.getItem("tl-tweaks") ?? "{}") as { theme?: string }).theme === "dark" ? "dark" : "light"); } catch { /* light */ }
+  }, []);
+  const pickTheme = (t: "light" | "dark") => {
+    setTheme(t);
+    try { localStorage.setItem("tl-tweaks", JSON.stringify({ ...JSON.parse(localStorage.getItem("tl-tweaks") ?? "{}"), theme: t })); } catch { /* still applies below */ }
+    document.documentElement.setAttribute("data-theme", t);
+  };
   const toggle = (k: keyof Settings["prefs"], label: string, note?: string) => (
     <div className="ac-row" style={{ justifyContent: "space-between", padding: "10px 0" }}>
       <span><b style={{ fontWeight: 600 }}>{label}</b>{note && <><br /><span className="ac-muted" style={{ fontSize: 13.5 }}>{note}</span></>}</span>
@@ -44,6 +54,10 @@ export default function SettingsForm({ initial, bookmarks }: { initial: Settings
         {select("Time zone", s.timeZone, zones.map((z) => [z, z.replace(/_/g, " ")] as [string, string]), (v) => save({ timeZone: v }))}
         {toggle("unlockAll", "Unlock every lesson", "Open lessons out of order. Nothing is marked as learnt.")}
       </div>
+      <div className="ac-eyebrow">Appearance</div>
+      <div className="ac-card">
+        {select("Theme", theme, [["light", "Light"], ["dark", "Dark"]], pickTheme)}
+      </div>
       <div className="ac-eyebrow">Reading</div>
       <div className="ac-card">
         {select("Arabic text size", P.fontScale, [[0.9, "Small"], [1, "Default"], [1.15, "Large"], [1.3, "Larger"], [1.4, "Largest"]], (v) => save({ prefs: { fontScale: v } }))}
@@ -71,7 +85,6 @@ export default function SettingsForm({ initial, bookmarks }: { initial: Settings
         <a className="ac-btn ac-btn--quiet ac-btn--sm" href="/api/arabic/export" download="tafsirlab-arabic.json"><Download size={16} /> Export my progress (JSON)</a>
         <p className="ac-muted" style={{ fontSize: 13, marginBottom: 0 }}>Your words, review history, lesson results and settings. Only you can see your Arabic progress.</p>
       </div>
-      <p className="ac-muted" style={{ fontSize: 13, marginTop: 20 }}>Light or dark follows the app&rsquo;s theme in your TafsirLab settings.</p>
     </div>
   );
 }
