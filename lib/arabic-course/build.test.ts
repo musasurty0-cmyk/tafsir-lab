@@ -89,6 +89,20 @@ describe("buildCourse", () => {
     expect(t[3].seg?.map((g) => g.lex)).toEqual(["wa", "huwa"]);
   });
 
+  it("matches a number without its ة, a regular feminine, and drops a chip on request", () => {
+    const lx = [...lex,
+      { id: "thalatha", lemma: "ثَلَاثَةٌ", gloss: "three", pos: "noun" as const, chips: ["sing"], root: "ثلث" },
+      { id: "wahid", lemma: "وَاحِدٌ", gloss: "one", pos: "noun" as const, chips: ["sing"], root: "وحد" },
+      { id: "man", lemma: "مَنْ", gloss: "who", pos: "noun" as const, chips: ["istifham"], root: null }];
+    const out = buildCourse({ ...src([{ ar: "هٰذَا قَلَمٌ ثَلَاثُ وَاحِدَةٌ مَنْ{-istifham,mawsul}", en: "" }]), lexicon: lx }, null);
+    expect(out.report.errors).toEqual([]);
+    const t = out.lessons[0].reading.sentences[0].tokens.filter((x) => !x.p);
+    expect(t[2].lex).toBe("thalatha");
+    expect(t[3].lex).toBe("wahid");
+    expect(t[4].chips).toContain("mawsul");
+    expect(t[4].chips).not.toContain("istifham");
+  });
+
   it("fails on unknown words and on new words that never appear", () => {
     const out = buildCourse(src([{ ar: "هٰذَا زَيْدٌ", en: "" }]), null);
     expect(out.report.errors.some((e) => e.includes("no lexeme matches"))).toBe(true);

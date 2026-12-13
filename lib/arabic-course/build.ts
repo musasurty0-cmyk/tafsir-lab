@@ -208,8 +208,12 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
     });
   };
 
-  const resolveToken = (tok: Token, forced: string | undefined, occChips: string[], glossOverride: string | undefined, where: string) => {
-    for (const p of chipProblems(occChips)) err(`${where}: ${p}`);
+  const resolveToken = (tok: Token, forced: string | undefined, occChipsIn: string[], glossOverride: string | undefined, where: string) => {
+    // {-istifham} drops a lexeme chip for this occurrence: مَنْ as *whoever* is not a question word here
+    const dropped = occChipsIn.filter((c) => c.startsWith("-")).map((c) => c.slice(1));
+    const occChips = occChipsIn.filter((c) => !c.startsWith("-"));
+    for (const p of chipProblems([...occChips, ...dropped])) err(`${where}: ${p}`);
+    const keep = (chips: string[]) => chips.filter((c) => !dropped.includes(c));
     const sk = skeleton(tok.t);
     let futureTok = false;
     type Found = { hit: Hit; article: boolean; pre: { lex: string; chips: string[] }[]; suf: (typeof SUFFIXES)[number] | null; tiny?: boolean };
@@ -337,7 +341,7 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
     if (!lexIds.length) {
       if (forced && lexById.has(forced)) { // authored lexeme for a spelling the matcher cannot reach
         const l = lexById.get(forced)!;
-        Object.assign(tok, { lex: l.id, gloss: glossOverride ?? l.gloss, tr: transliterate(tok.t, false), chips: [l.pos, ...l.chips, ...occChips], prov: "curated" as const });
+        Object.assign(tok, { lex: l.id, gloss: glossOverride ?? l.gloss, tr: transliterate(tok.t, false), chips: keep([l.pos, ...l.chips, ...occChips]), prov: "curated" as const });
         return;
       }
       if (lenient) { missing.push(tok.t); return; }
@@ -349,7 +353,7 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
     const l = best.hit.lex;
     const formChips = formAdjust(l.chips, best.hit.form);
     const def = [...(best.article ? ["marifa"] : []), ...(futureTok ? ["future"] : [])];
-    const chips = [...new Set([l.pos, ...formChips, ...def, ...occChips])];
+    const chips = keep([...new Set([l.pos, ...formChips, ...def, ...occChips])]);
     for (const p of chipProblems(chips)) err(`${where}: ${p}`);
     const gloss = glossOverride ?? formGloss(l, best.hit.form) ?? l.gloss;
     Object.assign(tok, { lex: l.id, gloss, tr: transliterate(tok.t, false), chips, prov: forced || occChips.length ? "curated" : "auto" } as Partial<Token>);
