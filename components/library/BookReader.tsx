@@ -799,10 +799,11 @@ function BookText({ html, surah, from, english }: { html: string; surah: number;
     <div className="lr-comm lr-comm--book" lang="ar" dir="rtl">
       {blocks.map((b, k) => (
         b.kind === "h4" ? (
-          <Fragment key={k}>
+          // a section of the passage: the Arabic heading, its English opposite it
+          <div key={k} className="lr-sec">
             <h4 dangerouslySetInnerHTML={{ __html: b.html }} />
-            {english && headingInEnglish(b.html) && <p className="lr-en lr-en--head" dir="ltr" lang="en">{headingInEnglish(b.html)}</p>}
-          </Fragment>
+            {english && headingInEnglish(b.html) && <span className="lr-sec-en" dir="ltr" lang="en">{headingInEnglish(b.html)}</span>}
+          </div>
         ) : b.kind === "fn" ? (
           <div key={k} className="fn" dangerouslySetInnerHTML={{ __html: b.html }} />
         ) : (
