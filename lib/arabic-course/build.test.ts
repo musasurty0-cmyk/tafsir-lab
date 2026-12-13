@@ -103,6 +103,18 @@ describe("buildCourse", () => {
     expect(t[4].chips).not.toContain("istifham");
   });
 
+  it("reads لَـ with a fatḥa as the lām of emphasis, but لَكُمْ stays لِ", () => {
+    const lx = [...lex, { id: "la_t", lemma: "لَـ", gloss: "truly", pos: "particle" as const, chips: ["tawkid_p"], root: null },
+      { id: "suf_kum", lemma: "ـكُمْ", gloss: "you", pos: "noun" as const, chips: ["damir", "attached"], root: null }];
+    const out = buildCourse({ ...src([{ ar: "هٰذَا قَلَمٌ لَقَلَمٌ لِقَلَمٍ لَكُمْ", en: "" }]), lexicon: lx }, null);
+    expect(out.report.errors).toEqual([]);
+    const t = out.lessons[0].reading.sentences[0].tokens.filter((x) => !x.p);
+    expect(t[2].seg?.map((g) => g.lex)).toEqual(["la_t", "qalam"]);
+    expect(t[2].chips).not.toContain("majrur");
+    expect(t[3].seg?.map((g) => g.lex)).toEqual(["li", "qalam"]);
+    expect(t[4].seg?.map((g) => g.lex)).toEqual(["li", "suf_kum"]);
+  });
+
   it("fails on unknown words and on new words that never appear", () => {
     const out = buildCourse(src([{ ar: "هٰذَا زَيْدٌ", en: "" }]), null);
     expect(out.report.errors.some((e) => e.includes("no lexeme matches"))).toBe(true);

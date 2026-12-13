@@ -286,6 +286,12 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
       }
       for (const v of [...variants]) for (const P of PREP_PREFIX) if (v.sk.startsWith(P.sk) && v.sk.length > 2) {
         const rest = v.sk.slice(1);
+        // a lām with a fatḥa is the lām of emphasis (لَغَفُورٌ، لَقَدْ), not لِ of jarr; لَ before a pronoun suffix is still لِ (لَهُ)
+        const lamVowel = P.sk === "ل" ? splitLetters(tok.t, [...v.pre.map(() => 1), 1], 0).pre[v.pre.length] ?? "" : "";
+        if (P.sk === "ل" && lamVowel.includes("\u064E") && lexById.has("la_t") && !SUFFIXES.some((S) => S.sk === rest)) {
+          variants.push({ sk: rest, pre: [...v.pre, { lex: "la_t", chips: ["tawkid_p"] }] });
+          continue;
+        }
         // li + al- is written لِلْ: the article's alif drops
         variants.push({ sk: P.sk === "ل" && rest.startsWith("ل") ? "ا" + rest : rest, pre: [...v.pre, { lex: P.lex, chips: ["jarr"] }] });
       }

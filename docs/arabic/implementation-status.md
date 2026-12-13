@@ -133,7 +133,30 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
        - All 238 tags were checked; the ones ending in a fatḥa are all diptotes.
      - **Dev aid:** `npx tsx scripts/arabic-course-tokens.mts ../arabic-data/content <lessonPrefix>` prints how every reading word resolved.
      - **Before L1:** lessons with no new words currently show an empty vocabulary stage; skip it in LessonPlayer.
-   - **Next: Level 4** (iʿrāb II, rules 52–70), then L5 (ṣarf, 71–97) and L6 (98–110), and finally L1.
+   - **Readability standard (owner asked 13 Dec: "by the end of each level should you be able to read all of the books in that level?").** Agreed target for each available book at the end of its level:
+     - all its grammar is taught by then (or the book moves level);
+     - about 80–85% of its word tokens are learnt in lessons;
+     - every other word glosses on tap.
+     - Measure it with `npx tsx scripts/arabic-book-coverage.mts ../arabic-data/content [--curve]`.
+     - Baseline (13 Dec): Short Hadith (L2) 54%, Nawawī's Forty (L3) 58%. The gap is mostly the ḥadīth formulas (رَضِيَ اللَّهُ عَنْهُ، رَوَاهُ، بْنُ، حَسَنٌ…) and particles no lesson introduces (إِنَّ، أَنَّ، إِلَّا، إِذَا، لَوْ).
+     - Teaching the top 100 items would take Short Hadith to 97%. Nawawī's tail is long (639 items; the top 200 only reach 84%).
+     - 778 book words still have no lexicon entry.
+     - **TODO after L4:** a reading lesson at the end of L2, a short final L3 chapter on reading ḥadīth, and glosses for all book words.
+   - **Level 4 (iʿrāb II, rules 52–70), in progress.** Planned chapters:
+
+     | Ch | Theme | Rules |
+     |---|---|---|
+     | 1 | Inna and emphasis | 62, 63, 56 |
+     | 2 | The passive | 53, 54 |
+     | 3 | Jazm | 59, 58, 60 |
+     | 4 | Conditions | 61 |
+     | 5 | Exception | 57 |
+     | 6 | Ḥāl and tamyīz | 66, 65 |
+     | 7 | Endings and definite nouns | 64, 55, 68, 67 |
+     | 8 | Verbs | 69, 70, 52 |
+
+     - **Ch 1 DONE (13 Dec):** 5 lessons; 2:153, 2:173, 49:10, and Nawawī ḥadīth 1. Matcher: لَـ with a fatḥa is the lām of emphasis (`la_t`), not لِـ, except before a bare pronoun (لَكُمْ).
+   - Then L5 (ṣarf, 71–97) and L6 (98–110), and finally L1.
    - More books.
 2. **Phase F:**
    - Light theme, desktop, 393px, keyboard and reduced motion.
