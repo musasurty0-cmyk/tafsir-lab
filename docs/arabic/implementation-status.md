@@ -117,6 +117,7 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
        | 7 | Relative clauses | 45, 46 |
        | 8 | Kāna, naṣb of verbs, lā | 48, 47, 35, 50 |
 
+     - **Ch 6 DONE (13 Dec):** 6 lessons. Rules 31 (time, place) and 30 (4 stages: 1–2, 3–10, 11–99, 100/1000); 12:4 and 29:14. Matcher last resorts: a noun without its ة (ثَلَاثُ، عَشَرَ) and a regular feminine (وَاحِدَةٌ); a diff showed only new matches.
      - **Ch 5 DONE (13 Dec):** 6 lessons. Rules 40 (4 stages: dual, masc pl, fem pl, five nouns) and 51 (names, patterns). Sign chips staged (alif and yāʾ @1, wāw @2). Matcher: plural/dual endings after a prefix (وَالْمُسْلِمَيْنِ); two-letter dual stems (يَدَيْنِ); a two-letter variant (ذِي) never takes al-, so الَّذِي stays الَّذِي.
      - **Ch 4 DONE (13 Dec):** 5 lessons. Rules 32 (2 stages) and 41; rule 14 gained stage 3, *matching in case*; al-Fātiḥah 1:7. Matcher: a one-letter stem (بِهِ) only when nothing longer fits (وَلَبَنًا was being read as و+ل+ب+نا).
      - **Ch 3 DONE (13 Dec):** 6 lessons, rules 34 and 44 (2 stages each), r33@2; al-Fātiḥah 1:5–6. Matcher fixes: ـنِي (verbs and particles only), a pronoun on بِ/لِ (بِهِ، لَهُ), and لٰكِنَّ added (L2 had read it as a form of كَانَ). An L2 token diff showed only corrections.
