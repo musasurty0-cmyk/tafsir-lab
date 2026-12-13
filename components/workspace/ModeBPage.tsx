@@ -487,6 +487,7 @@ export default function ModeBPage({
   // highlight respects note visibility automatically.
   // Anchors that own at least one drawing stroke (reported by DrawingCanvas)
   const [strokeAnchors, setStrokeAnchors] = useState<Set<string>>(new Set());
+  const [anchorCounts, setAnchorCounts] = useState<Map<string, number>>(new Map());
 
   const notedWordColors = useMemo<ReadonlyMap<string, string>>(() => {
     const PALETTE = [
@@ -618,7 +619,11 @@ export default function ModeBPage({
      al-Baqarah held ink in both, e.g. 429 strokes alone and 1 in the page).
      So an opening shows the view that HAS writing when the remembered one is
      empty, without changing what is remembered, and the switch marks the
-     other view when it holds writing as well. */
+     other view when it holds writing as well.
+     13 Dec 2026: the same reader again, with 26 ayat now written in both (2:255:
+     1,807 strokes alone, 127 in the page). Opened in the smaller one, most of
+     her writing looked gone. So when both hold writing, the opening shows the
+     one with MORE of it (strokes, and a text box counted as 20). */
   const layerKey = useCallback((a: { verseKey: string; wordPos: number | null }) =>
     a.wordPos != null ? `w:${a.verseKey}:${a.wordPos}` : `a:${a.verseKey}`, []);
   const layerHasWork = useCallback((base: string, view: "page" | "alone") => {
@@ -631,6 +636,17 @@ export default function ModeBPage({
       return key === base && (n.layerView ?? null) === (view === "alone" ? "alone" : null);
     });
   }, [strokeAnchors, notes]);
+  const layerWeight = useCallback((base: string, view: "page" | "alone") => {
+    const strokes = anchorCounts.get(view === "alone" ? `${base}|alone` : base) ?? 0;
+    const boxes = notes.filter((n) => {
+      if (n.surahNumber == null || n.ayahNumber == null) return false;
+      const key = n.anchorType === "ayah" ? `a:${n.surahNumber}:${n.ayahNumber}`
+        : n.anchorType === "word" && n.wordPosition != null ? `w:${n.surahNumber}:${n.ayahNumber}:${n.wordPosition}`
+        : null;
+      return key === base && (n.layerView ?? null) === (view === "alone" ? "alone" : null);
+    }).length;
+    return strokes + boxes * 20;
+  }, [anchorCounts, notes]);
 
   const openedRef = useRef<string | null>(null);
   useEffect(() => {
@@ -651,12 +667,18 @@ export default function ModeBPage({
     }
     if (autoViewRef.current !== base) return;
     const other = ayahView === "alone" ? "page" : "alone";
-    if (layerHasWork(base, ayahView)) { autoViewRef.current = null; return; }
+    if (layerHasWork(base, ayahView)) {
+      autoViewRef.current = null;
+      // both hold writing: open where most of it is
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (layerWeight(base, other) > layerWeight(base, ayahView)) setAyahView(other);
+      return;
+    }
     /* Strokes arrive a moment after the layer opens, so this waits for them
        rather than deciding on an empty first look. */
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (layerHasWork(base, other)) { autoViewRef.current = null; setAyahView(other); }
-  }, [focusAnchor, ayahView, layerKey, layerHasWork]);
+  }, [focusAnchor, ayahView, layerKey, layerHasWork, layerWeight]);
   const otherViewHasWork = (view: "page" | "alone") =>
     !!focusAnchor && !focusAnchor.segmentId && ayahView !== view && layerHasWork(layerKey(focusAnchor), view);
 
@@ -1905,6 +1927,7 @@ export default function ModeBPage({
         onTextPlace={boardText ? placeTextBox : undefined}
         eraserRadius={eraserSize}
         onAnchorsChange={setStrokeAnchors}
+        onAnchorCounts={setAnchorCounts}
       />}
 
       {/* Arabic study: the opened word's linguistic analysis, beside its note space. */}

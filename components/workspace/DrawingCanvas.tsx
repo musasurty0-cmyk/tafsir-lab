@@ -148,12 +148,14 @@ interface Props {
   /** Reports which annotation anchors have at least one stroke (mine or a
    *  collaborator's) — drives the persistent word/ayah highlights. */
   onAnchorsChange?:  (anchors: Set<string>) => void;
+  /** Strokes per anchor, reported with onAnchorsChange: which layer of an āyah holds more writing. */
+  onAnchorCounts?:   (counts: Map<string, number>) => void;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────
 
 const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCanvas(
-  { pageId, mushafPage, tool, strokeColor, strokeWidth, viewport, roomSocket, activeAnchor = null, onHistoryChange, onSaveStateChange, onTextPlace, onAnchorsChange, eraserRadius = ERASER_RADIUS },
+  { pageId, mushafPage, tool, strokeColor, strokeWidth, viewport, roomSocket, activeAnchor = null, onHistoryChange, onSaveStateChange, onTextPlace, onAnchorsChange, onAnchorCounts, eraserRadius = ERASER_RADIUS },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -475,12 +477,16 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
   // (creation-order preserved: my strokes first, then collaborators').
   const onAnchorsRef = useRef(onAnchorsChange);
   useEffect(() => { onAnchorsRef.current = onAnchorsChange; }, [onAnchorsChange]);
+  const onCountsRef = useRef(onAnchorCounts);
+  useEffect(() => { onCountsRef.current = onAnchorCounts; }, [onAnchorCounts]);
   useEffect(() => {
-    if (!onAnchorsRef.current) return;
-    const anchors = new Set<string>();
-    for (const s of allMyStrokesRef.current) if (s.anchor) anchors.add(s.anchor);
-    for (const layer of otherLayers) for (const s of layer.strokes) if (s.anchor) anchors.add(s.anchor);
-    onAnchorsRef.current(anchors);
+    if (!onAnchorsRef.current && !onCountsRef.current) return;
+    const counts = new Map<string, number>();
+    const add = (a?: string | null) => { if (a) counts.set(a, (counts.get(a) ?? 0) + 1); };
+    for (const s of allMyStrokesRef.current) add(s.anchor);
+    for (const layer of otherLayers) for (const s of layer.strokes) add(s.anchor);
+    onAnchorsRef.current?.(new Set(counts.keys()));
+    onCountsRef.current?.(counts);
   }, [myStrokes, otherLayers]);
 
   // Filter strokes for the current Mushaf page.
