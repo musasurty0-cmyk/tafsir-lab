@@ -180,7 +180,31 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
         tokens.push(tok);
       }
     });
+    tagJarr(tokens);
     return { id: sid, ar: clean, en: line.en, tokens, ...(line.speaker ? { speaker: line.speaker } : {}), audio: null };
+  };
+
+  /**
+   * A noun directly after a particle of jarr (فِي الْبَيْتِ) or carrying one as a prefix (بِالْقَلَمِ) is
+   * majrūr, always: tag it so every reading shows it once rule 28 is learnt. Never across punctuation
+   * («فِي» «كِتَابٌ» quotes a word), never on fixed nouns, and never against a state already authored.
+   */
+  const FIXED = ["damir", "isharah", "mawsul", "istifham", "attached"];
+  const STATES = ["marfu", "mansub", "majrur", "majzum"];
+  const tagJarr = (tokens: Token[]) => {
+    const add = (chips: string[]) => (chips.some((c) => STATES.includes(c)) ? chips : [...chips, "majrur", "ism_majrur"]);
+    tokens.forEach((tok, i) => {
+      if (tok.p || !tok.chips?.includes("noun") || tok.chips.some((c) => FIXED.includes(c))) return;
+      const prev = tokens[i - 1];
+      // عَلَيْهِ already has its noun (the pronoun): only a bare particle governs the next word
+      const bare = !prev ? false : prev.seg ? prev.seg[prev.seg.length - 1].lex === prev.lex : skeleton(prev.t) === skeleton(lexById.get(prev.lex ?? "")?.lemma ?? "");
+      const after = prev && !prev.p && prev.sp !== "" && bare ? !!prev.chips?.includes("jarr") : false;
+      const stem = tok.seg?.find((g) => g.lex === tok.lex);
+      const prefixed = !!tok.seg && !!stem && tok.seg.indexOf(stem) > 0 && tok.seg[tok.seg.indexOf(stem) - 1].chips.includes("jarr");
+      if (!after && !prefixed) return;
+      tok.chips = add(tok.chips);
+      if (stem) stem.chips = add(stem.chips);
+    });
   };
 
   const resolveToken = (tok: Token, forced: string | undefined, occChips: string[], glossOverride: string | undefined, where: string) => {

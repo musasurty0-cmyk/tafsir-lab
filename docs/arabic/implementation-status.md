@@ -103,7 +103,30 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
    - **Level 2 COMPLETE (13 Dec):** 13 chapters, 100 lessons, all 27 L2 rules (44 of 44 stages taught), 520 quiz questions, 666 words. Ch 9 Shopping (rule 19 the future, r26@3 لَيْسَ), Ch 10 Weather, Ch 11 Ibrāhīm, Ch 12–13 Yūsuf.
      - Story readings retell the Qurʾān only. Each reading's title cites its āyāt; Hājar/Zamzam cites Ṣaḥīḥ al-Bukhārī 3364–3365. Details the Qurʾān leaves out are marked as tafsīr (Binyāmīn's name, the ram of 37:107 per Ibn ʿAbbās) or taught in everyday sentences instead (axe, mouse, selling).
      - Adding كُلّ exposed that ch 6 and 8 had resolved كُلّ to the command "eat!" (كُلْ from أَكَلَ); now forced to =kull. Watch for this whenever a new entry is added: rerun the dry build, since ambiguity errors surface old mislabels.
-   - Rules 5–11, 13, 15–21, 24, 26, 27 for L2, then 28–110 with lessons for L3–L6.
+   - **Level 3 (iʿrāb I, rules 28–51), in progress.** The owner asked (13 Dec) for Level 1 to be done **last**, after L3–L6.
+     - Teaching order (prerequisites, not roadmap numbering):
+
+       | Ch | Theme | Rules |
+       |---|---|---|
+       | 1 | Words and their endings | 39, 42, 43, 36, 37 (3 stages), 38, plus r28@1, r33@1 |
+       | 2 | Jarr and the iḍāfa | r28@2, 29, 49 |
+       | 3 | The verbal sentence | 34, r33@2, 44 |
+       | 4 | Followers | 32, 41 |
+       | 5 | Other signs | 40, 51 |
+       | 6 | Time, place and number | 31, 30 |
+       | 7 | Relative clauses | 45, 46 |
+       | 8 | Kāna, naṣb of verbs, lā | 48, 47, 35, 50 |
+
+     - **Ch 1 DONE (13 Dec):** 8 lessons. New words are in `content/lexicon/l3.ts`, mostly the iʿrāb terms, so learners can read the chips.
+     - **Every lesson ends in analysis:** reason, state and sign (the roadmap's months 6–7 habit).
+     - **Case chips unlock by stage:** marfūʿ r37@1, majrūr @2, manṣūb @3.
+     - **The builder tags majrūr nouns itself (`tagJarr`):** a noun directly after a bare particle of jarr, or with a bi/li/ka prefix, gets `majrur` and `ism_majrur`.
+       - It never tags across punctuation, after عَلَيْهِ-type words, on fixed nouns, or against an authored state.
+       - The particles فِي مِنْ إِلَى عَلَى عَنْ بِ لِ كَ carry the `jarr` chip.
+       - All 238 tags were checked; the ones ending in a fatḥa are all diptotes.
+     - **Dev aid:** `npx tsx scripts/arabic-course-tokens.mts ../arabic-data/content <lessonPrefix>` prints how every reading word resolved.
+     - **Before L1:** lessons with no new words currently show an empty vocabulary stage; skip it in LessonPlayer.
+   - Then rules 52–110 with lessons for L4–L6, and finally L1.
    - More books.
 2. **Phase F:**
    - Light theme, desktop, 393px, keyboard and reduced motion.

@@ -64,9 +64,9 @@ export const CHIPS: ChipDef[] = [
   c("shart", "sharṭ", "أَدَاةُ شَرْط", "A condition word: if", "particleKind", 61),
   c("tawkid_p", "taʾkīd", "حَرْفُ تَوْكِيد", "Emphasis: indeed, certainly", "particleKind", 63),
   // case / state
-  c("marfu", "marfūʿ", "مَرْفُوع", "The raised state, usually shown by a ḍamma", "case", 37),
-  c("mansub", "manṣūb", "مَنْصُوب", "The state shown usually by a fatḥa", "case", 37),
-  c("majrur", "majrūr", "مَجْرُور", "The state shown usually by a kasra", "case", 37),
+  c("marfu", "marfūʿ", "مَرْفُوع", "The raised state, usually shown by a ḍamma", "case", 37, 1),
+  c("mansub", "manṣūb", "مَنْصُوب", "The state shown usually by a fatḥa", "case", 37, 3),
+  c("majrur", "majrūr", "مَجْرُور", "The state shown usually by a kasra", "case", 37, 2),
   c("majzum", "majzūm", "مَجْزُوم", "The state of a present verb shown usually by a sukūn", "case", 59),
   c("mabni", "mabnī", "مَبْنِيّ", "Fixed: its ending never changes", "case", 36),
   c("sign_waw", "sign: wāw", "عَلَامَة: الْوَاو", "Marked by a wāw instead of a ḍamma", "case", 40),

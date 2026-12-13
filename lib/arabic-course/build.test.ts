@@ -55,6 +55,23 @@ describe("buildCourse", () => {
     expect(t[5].seg?.map((g) => g.lex)).toEqual(["madrasa", "suf_hu"]);
   });
 
+  it("tags a noun after a particle of jarr as majrūr, but not across punctuation, a pronoun suffix or a fixed noun", () => {
+    const jarrLex = lex.map((l) => (l.id === "bi" ? { ...l, chips: ["jarr"] } : l));
+    jarrLex.push({ id: "fi", lemma: "فِي", gloss: "in", pos: "particle", chips: ["jarr"], root: null, forms: [{ ar: "فِيهِ", kind: "variant" }] });
+    const out = buildCourse({ ...src([{ ar: "فِي الْبَيْتِ بِالْقَلَمِ فِي «قَلَمٌ» فِي هٰذَا فِيهِ كِتَابٌ فِي الْبَيْتِ{marfu}", en: "" }]), lexicon: jarrLex }, null);
+    expect(out.report.errors).toEqual([]);
+    const t = out.lessons[0].reading.sentences[0].tokens.filter((x) => !x.p);
+    const majrur = (i: number) => !!t[i].chips?.includes("majrur");
+    expect(majrur(1)).toBe(true);   // فِي الْبَيْتِ
+    expect(majrur(2)).toBe(true);   // بِالْقَلَمِ (prefix)
+    expect(t[2].seg?.find((g) => g.lex === "qalam")?.chips).toContain("ism_majrur");
+    expect(majrur(4)).toBe(false);  // فِي «قَلَمٌ»: a quoted word
+    expect(majrur(6)).toBe(false);  // فِي هٰذَا: a fixed noun
+    expect(majrur(8)).toBe(false);  // فِيهِ كِتَابٌ: the particle already has its noun
+    expect(t[10].chips).toContain("marfu"); // an authored state is never overridden
+    expect(majrur(10)).toBe(false);
+  });
+
   it("fails on unknown words and on new words that never appear", () => {
     const out = buildCourse(src([{ ar: "هٰذَا زَيْدٌ", en: "" }]), null);
     expect(out.report.errors.some((e) => e.includes("no lexeme matches"))).toBe(true);
