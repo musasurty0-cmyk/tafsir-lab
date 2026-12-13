@@ -135,13 +135,25 @@ describe("scheduler", () => {
   it("asks where school is before anything else", () => {
     expect(candidates(run(EMPTY_SCHOOL, []))[0].kind).toBe("setup");
   });
-  it("puts missed content ahead of the current topic, and learning first when nothing is known", () => {
+  it("leaves missed work out of the normal plan, so it never pushes in front of what you chose", () => {
     const s = school({ teachers: { chemistry: [T("c2")], maths: [T("m1")] }, units: { c1: "missed" } });
     const t = candidates(run(s, []));
+    expect(t.some((x) => x.reason === "missed")).toBe(false);
+    expect(t.some((x) => x.reason === "current")).toBe(true);
+  });
+  it("when you choose to catch up, puts missed content ahead of the current topic, learning first when nothing is known", () => {
+    const s = school({ teachers: { chemistry: [T("c2")], maths: [T("m1")] }, units: { c1: "missed" } });
+    const t = candidates(run(s, [], { mode: "catch_up" }));
     const missed = t.findIndex((x) => x.reason === "missed"), current = t.findIndex((x) => x.reason === "current");
     expect(missed).toBeGreaterThanOrEqual(0);
     expect(missed).toBeLessThan(current);
     expect(t[missed].kind).toBe("learn");
+  });
+  it("a session on one topic stays on it, even with missed work elsewhere", () => {
+    const s = school({ teachers: { chemistry: [T("c2")], maths: [T("m1")] }, units: { c1: "missed" } });
+    const t = candidates(run(s, [], { unit: "c3", mode: "catch_up" }));
+    expect(t.length).toBeGreaterThan(0);
+    expect(t.every((x) => x.unit === "c3")).toBe(true);
   });
   it("checks taught-but-unchecked work with a paper, not by reteaching it", () => {
     const s = school({ teachers: { chemistry: [T("c3")], maths: [T("m1")] }, units: { c1: "taught", c2: "taught" } });

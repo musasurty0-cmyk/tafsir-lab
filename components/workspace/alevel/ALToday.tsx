@@ -60,12 +60,15 @@ export default function ALToday({ workspaceId, initial }: { workspaceId: string;
     if (res.ok) setT(await res.json());
   }
 
-  async function start(task?: string) {
-    setBusy(task ?? "primary"); setError(null);
+  /* Missed work is only planned when you ask: this starts a session that does nothing else. */
+  const missed = t.subjects.reduce((n, s) => n + s.missedOpen, 0);
+
+  async function start(task?: string, mode?: "catch_up") {
+    setBusy(task ?? mode ?? "primary"); setError(null);
     try {
       const res = await fetch(`/api/workspaces/${workspaceId}/alevel/sessions`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ minutes, energy, ...(task ? { task } : {}) }),
+        body: JSON.stringify({ minutes, energy, ...(task ? { task } : {}), ...(mode ? { mode } : {}) }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? "That didn't start.");
@@ -140,7 +143,7 @@ export default function ALToday({ workspaceId, initial }: { workspaceId: string;
           <div className="ax-glyph"><Glyph subject="maths" /></div>
           <div>
             <p className="ax-next-t">You&apos;re up to date</p>
-            <p className="ax-next-why">Nothing missed, due or unchecked. When a teacher moves on, change it in Settings, or learn ahead from the Curriculum.</p>
+            <p className="ax-next-why">Nothing due or unchecked{missed ? "" : ", and nothing missed"}. When a teacher moves on, change it in Settings, or learn ahead from the Curriculum.</p>
             <div className="ax-row"><Link href={alHref(workspaceId, "curriculum")} className="ax-link">Open the curriculum <ArrowRight size={14} aria-hidden /></Link></div>
           </div>
         </section>
@@ -157,6 +160,18 @@ export default function ALToday({ workspaceId, initial }: { workspaceId: string;
         </select>
         {changed && <button type="button" className="ax-quiet" onClick={() => void keep()}>Make this my usual</button>}
       </div>
+
+      {missed > 0 && !t.session && (
+        <div className="ax-catchup">
+          <div>
+            <p className="ax-catchup-t">{missed} {missed === 1 ? "thing" : "things"} missed at school</p>
+            <p className="ax-catchup-s">Left out of your plan until you choose to catch up.</p>
+          </div>
+          <button type="button" className="ax-btn ax-btn--quiet" disabled={!!busy} onClick={() => void start(undefined, "catch_up")}>
+            {busy === "catch_up" ? "Starting…" : "Catch up on what I missed"}
+          </button>
+        </div>
+      )}
 
       {rest.length > 0 && (
         <section className="ax-section" aria-label="The plan">

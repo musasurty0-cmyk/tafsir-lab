@@ -23,6 +23,11 @@
  * 4. The day's plan fills the time asked for, highest score first, with a
  *    protected share for reviews so catching up never starves them, and a
  *    pull towards subjects that have had less of the plan.
+ *
+ * Missed work is only planned when the student asks to catch up (mode
+ * "catch_up", a button on Today). Otherwise it never pushes in front of what
+ * they chose, and never holds back getting ahead. A session started on one
+ * unit (prefs.unit) stays on that unit until it has all been covered.
  */
 
 import { objectiveName, type Index, type SubjectId } from "./curriculum";
@@ -47,6 +52,8 @@ export interface Prefs {
   /** Units whose new flashcards you've switched on, or off, by hand. */
   cardsOpen: string[];
   cardsClosed: string[];
+  /** Only this unit: a session started on a topic stays on it. */
+  unit?: string | null;
 }
 
 export const DEFAULT_PREFS: Prefs = { minutes: 90, energy: "normal", mode: "recommended", subject: null, ahead: 1, cardsOpen: [], cardsClosed: [] };
@@ -109,11 +116,25 @@ export const REVIEW_SHARE = 0.2;
 
 interface Candidate { id: string; reason: Reason; kind: TaskKind; why?: string }
 
+/** A session on one unit: everything in it not yet secure, in order, whatever school says. */
+function unitCandidates(inp: Input, unitId: string): Candidate[] {
+  const m = (id: string) => inp.mastery.get(id) ?? EMPTY;
+  const out: Candidate[] = [];
+  for (const o of inp.ix.inUnit.get(unitId) ?? []) {
+    const mm = m(o.id);
+    if (mm.review) out.push({ id: o.id, reason: "review", kind: "review" });
+    else if (!isSecure(mm.state)) out.push({ id: o.id, reason: "current", kind: mm.state === "unassessed" && !mm.exposed ? "learn" : "practise", why: "Part of the topic you chose." });
+  }
+  return out;
+}
+
 function classify(inp: Input): Candidate[] {
   const { ix, school, mastery } = inp;
+  if (inp.prefs.unit && ix.unit.has(inp.prefs.unit)) return unitCandidates(inp, inp.prefs.unit);
   const out: Candidate[] = [];
   const m = (id: string) => mastery.get(id) ?? EMPTY;
   const backlog = new Map<string, number>();
+  const catchingUp = inp.prefs.mode === "catch_up";
 
   for (const s of ix.c.subjects) {
     if (s.id === "prior") continue;
@@ -124,7 +145,7 @@ function classify(inp: Input): Candidate[] {
       let c: Candidate | null = null;
       if (mm.review) c = { id: o.id, reason: "review", kind: "review" };
       else if (!secure && mm.failStreak >= 2) c = { id: o.id, reason: "weakness", kind: "practise" };
-      else if (!secure && st === "missed") c = { id: o.id, reason: "missed", kind: fresh ? "learn" : "practise" };
+      else if (!secure && st === "missed") c = catchingUp ? { id: o.id, reason: "missed", kind: fresh ? "learn" : "practise" } : null;
       else if (!secure && st === "current") c = { id: o.id, reason: "current", kind: fresh ? "learn" : "practise" };
       else if (!secure && st === "taught") c = mm.state === "unassessed" ? { id: o.id, reason: "unchecked", kind: "check" } : { id: o.id, reason: "consolidate", kind: "practise" };
       else if (secure && !mm.examSuccess && st !== "not_taught") c = { id: o.id, reason: "exam", kind: "exam" };

@@ -185,6 +185,14 @@ function inputFor(c: Ctx, prefs: Prefs, skip?: Set<string>) {
   return { ix: c.ix, school: c.school, mastery: c.mastery, resources: c.byObj, prefs, now: c.now, recent: c.recent, used: c.used, skip };
 }
 
+/** A session's mode column holds "unit:<id>" when it was started on one topic. */
+const UNIT_SCOPE = "unit:";
+/** The prefs a session runs on: a topic session stays on its unit, under the plain recommended mode. */
+function sessionPrefs(base: Prefs, energy: string, mode: string): Prefs {
+  if (mode.startsWith(UNIT_SCOPE)) return { ...asPrefs({ ...base, energy, mode: "recommended" }), unit: mode.slice(UNIT_SCOPE.length), subject: null };
+  return asPrefs({ ...base, energy, mode });
+}
+
 /** Minutes spent on a log so far, counting finished tasks at their estimate. */
 const spent = (log: LogEntry[]) => log.filter((e) => e.status === "done").reduce((n, e) => n + (e.task.minutes[0] + e.task.minutes[1]) / 2, 0);
 
@@ -257,7 +265,8 @@ export async function startOn(workspaceId: string, userId: string, body: unknown
   const open = await openSession(workspaceId, userId);
   if (open) await db.alSession.update({ where: { id: open.id }, data: { endedAt: new Date() } });
   const s = await db.alSession.create({
-    data: { workspaceId, userId, minutes: c.prefs.minutes, energy: c.prefs.energy, mode: c.prefs.mode, tasks: [{ task, status: "doing", startedAt: new Date().toISOString() }] as object[] },
+    /* The session remembers its topic, so every task after this one stays on it (see sessionPrefs). */
+    data: { workspaceId, userId, minutes: c.prefs.minutes, energy: c.prefs.energy, mode: `${UNIT_SCOPE}${unitId}`, tasks: [{ task, status: "doing", startedAt: new Date().toISOString() }] as object[] },
   });
   return { id: s.id };
 }
@@ -281,7 +290,7 @@ export async function advance(workspaceId: string, userId: string, id: string, b
   let minutes = s.minutes;
   if (typeof b.minutes === "number" && b.minutes >= 5 && b.minutes <= 600) minutes = spent(log) + Math.round(b.minutes);
   const c = await context(workspaceId, userId);
-  const prefs = asPrefs({ ...c.prefs, energy: s.energy, mode: s.mode });
+  const prefs = sessionPrefs(c.prefs, s.energy, s.mode);
   const next = b.status === "stop" ? null : nextTask(c, prefs, log, minutes);
   if (next) log.push({ task: next, status: "doing", startedAt: new Date().toISOString() });
   await db.alSession.update({ where: { id }, data: { tasks: log as object[], minutes, updatedAt: new Date() } });
