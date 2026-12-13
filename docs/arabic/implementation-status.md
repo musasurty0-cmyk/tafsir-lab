@@ -155,6 +155,7 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
      | 7 | Endings and definite nouns | 64, 55, 68, 67 |
      | 8 | Verbs | 69, 70, 52 |
 
+     - **Ch 2 DONE (13 Dec):** 4 lessons. Rules 53 (past, present) and 54; 2:183 and 4:28. A forced lexeme can drop chips that do not fit the form (`{present,-past}`).
      - **Ch 1 DONE (13 Dec):** 5 lessons; 2:153, 2:173, 49:10, and Nawawī ḥadīth 1. Matcher: لَـ with a fatḥa is the lām of emphasis (`la_t`), not لِـ, except before a bare pronoun (لَكُمْ).
    - Then L5 (ṣarf, 71–97) and L6 (98–110), and finally L1.
    - More books.
