@@ -10,9 +10,10 @@
  *
  * The pill can also be dragged: it lifts into a larger glass lens that follows
  * the finger, lights the tab beneath it, and springs into the nearest slot on
- * release. Pages change with a view transition: sideways in the direction the
- * pill travelled, back the other way, and a spring rise for anything opened
- * from a page. The dock itself never moves.
+ * release. A tab switch is instant, as in a native tab bar (the old page goes
+ * on tap, the new one fades in); anything opened from a page slides in from the
+ * right and back out the same way. Transforms and opacity only, so it holds the
+ * frame rate on a phone. The dock itself never moves.
  */
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -133,12 +134,7 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
   // ── the old page leaves the moment you choose, not when the next one arrives ──
   type Dir = "tab-left" | "tab-right";
   const [leaving, setLeaving] = useState<{ from: string; dir: Dir; to: string } | null>(null);
-  useEffect(() => {
-    setLeaving(null);
-    // the ghost flag decides how the arriving page animates; drop it once that animation has begun
-    const t = setTimeout(() => document.documentElement.removeAttribute("data-ac-ghost"), 900);
-    return () => clearTimeout(t);
-  }, [path]);
+  useEffect(() => { setLeaving(null); }, [path]);
   useEffect(() => {                                   // never strand a blank page if a navigation dies
     if (!leaving) return;
     const t = setTimeout(() => setLeaving(null), 6000);
@@ -198,8 +194,7 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
         <div className="ac-route" data-leaving={leaving && leaving.from === path ? leaving.dir : undefined}>{children}</div>
       </ViewTransition>
       {leaving && leaving.from === path && (
-        <div className="ac-ghost" data-dir={leaving.dir} data-to={leaving.to} aria-hidden="true"
-          onAnimationStart={(e) => { if (e.animationName === "ac-ghost-in") document.documentElement.setAttribute("data-ac-ghost", ""); }}>
+        <div className="ac-ghost" data-dir={leaving.dir} data-to={leaving.to} aria-hidden="true">
           <i className="ac-ghost__title" /><i className="ac-ghost__sub" />
           <i className="ac-ghost__card" /><i className="ac-ghost__card" /><i className="ac-ghost__card" />
         </div>
