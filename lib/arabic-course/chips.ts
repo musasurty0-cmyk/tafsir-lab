@@ -69,9 +69,9 @@ export const CHIPS: ChipDef[] = [
   c("majrur", "majrūr", "مَجْرُور", "The state shown usually by a kasra", "case", 37, 2),
   c("majzum", "majzūm", "مَجْزُوم", "The state of a present verb shown usually by a sukūn", "case", 59),
   c("mabni", "mabnī", "مَبْنِيّ", "Fixed: its ending never changes", "case", 36),
-  c("sign_waw", "sign: wāw", "عَلَامَة: الْوَاو", "Marked by a wāw instead of a ḍamma", "case", 40),
-  c("sign_ya", "sign: yāʾ", "عَلَامَة: الْيَاء", "Marked by a yāʾ instead of a fatḥa or kasra", "case", 40),
-  c("sign_alif", "sign: alif", "عَلَامَة: الْأَلِف", "Marked by an alif instead of a ḍamma", "case", 40),
+  c("sign_waw", "sign: wāw", "عَلَامَة: الْوَاو", "Marked by a wāw instead of a ḍamma: a sound plural or one of the five nouns in rafʿ", "case", 40, 2),
+  c("sign_ya", "sign: yāʾ", "عَلَامَة: الْيَاء", "Marked by a yāʾ instead of a fatḥa or kasra: a dual or sound plural in naṣb and jarr", "case", 40, 1),
+  c("sign_alif", "sign: alif", "عَلَامَة: الْأَلِف", "Marked by an alif: a dual in rafʿ, or one of the five nouns in naṣb", "case", 40, 1),
   // roles
   c("mubtada", "Mubtadaʾ", "مُبْتَدَأ", "What the sentence is about", "role", 12),
   c("khabar", "Khabar", "خَبَر", "What is said about the mubtadaʾ", "role", 12),

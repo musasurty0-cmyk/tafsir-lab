@@ -221,26 +221,29 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
       }
     };
     tryStem(sk, [], null);
-    // regular endings on a known noun: dual -ān/-ayn, sound plurals -ūn/-īn and -āt (matching only; no form is generated)
-    if (!found.length) {
-      const art = sk.startsWith("ال") && sk.length > 4;
-      const base = art ? sk.slice(2) : sk;
+    // regular endings on a known noun: dual -ān/-ayn, sound plurals -ūn/-īn and -āt (matching only; no form is generated).
+    // Also run after a prefix comes off (وَالْمُسْلِمِينَ), with the surface text that is left.
+    const inflect = (skel: string, surf: string, pre: Found["pre"]) => {
+      const art = skel.startsWith("ال") && skel.length > 4;
+      const base = art ? skel.slice(2) : skel;
       const tries: [string, FormKind][] = [];
       // -ين is dual (ـَيْنِ) or a sound plural (ـِينَ): the written vowel before the yāʾ decides; unvowelled, dual is tried first
-      const plYa = /\u0650\u064A\u0646[\u064E]?$/.test(tok.t);
-      for (const [suf, kind] of [["ان", "dual"], ["ين", "dual"], ["ون", "masc_pl"]] as [string, FormKind][]) if (base.endsWith(suf) && base.length > suf.length + 2 && !(plYa && suf === "ين")) tries.push([base.slice(0, -suf.length), kind]);
+      const plYa = /\u0650\u064A\u0646[\u064E]?$/.test(surf);
+      for (const [suf, kind] of [["ان", "dual"], ["ين", "dual"], ["ون", "masc_pl"]] as [string, FormKind][]) if (base.endsWith(suf) && base.length > suf.length + (kind === "dual" ? 1 : 2) && !(plYa && suf === "ين")) tries.push([base.slice(0, -suf.length), kind]);
       if (base.endsWith("ين") && base.length > 4) tries.push([base.slice(0, -2), "masc_pl"]);
       if (base.endsWith("تان") || base.endsWith("تين")) tries.push([base.slice(0, -3) + "ة", "dual"]);
       if (base.endsWith("ات") && base.length > 4) tries.push([base.slice(0, -2) + "ة", "fem_pl"], [base.slice(0, -2), "fem_pl"]);
+      const before = found.length;
       for (const [stem, kind] of tries) {
         const hits = (idx.get(stem) ?? []).filter((h) => h.lex.pos === "noun" && (!h.form || h.form.kind === "fem"));
         // look-alikes (رَجُل man / رِجْل leg): keep those whose vowels match the written word
-        const bare = splitLetters(art ? splitLetters(tok.t, [2], 0).stem : tok.t, [], [...base].length - [...stem].length + (stem.endsWith("ة") && !base.endsWith("ة") ? 1 : 0)).stem.replace(/^(.)([\u064B-\u0652]*)/, (_m, a: string, b: string) => a + (art ? b.replace("\u0651", "") : b));
+        const bare = splitLetters(art ? splitLetters(surf, [2], 0).stem : surf, [], [...base].length - [...stem].length + (stem.endsWith("ة") && !base.endsWith("ة") ? 1 : 0)).stem.replace(/^(.)([\u064B-\u0652]*)/, (_m, a: string, b: string) => a + (art ? b.replace("\u0651", "") : b));
         const close = hits.filter((h) => vowelCore(bare, true) === vowelCore((h.form?.ar ?? h.lex.lemma).replace(/ة[\u064B-\u0652]*$/, ""), true));
-        for (const h of close.length ? close : hits) found.push({ hit: { lex: h.lex, form: { ar: tok.t, kind } }, article: art, pre: [], suf: null });
-        if (found.length) break;
+        for (const h of close.length ? close : hits) found.push({ hit: { lex: h.lex, form: { ar: tok.t, kind } }, article: art, pre, suf: null });
+        if (found.length > before) break;
       }
-    }
+    };
+    if (!found.length) inflect(sk, tok.t, []);
     // regular verb conjugations of a known verb: past + person ending, present prefix (+ ending), future سَ
     const conjugated = (word: string): { hits: Hit[]; fut: boolean } => {
       const verbs = (k: string, kind: "past" | "present") => (kind === "past" ? (idx.get(k) ?? []).filter((h) => h.lex.pos === "verb" && !h.form) : (presentTail.get(k) ?? []));
@@ -291,6 +294,7 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
             for (const h of c.hits) found.push({ hit: h, article: false, pre: v.pre, suf: null });
             if (c.fut) futureTok = true;
           }
+          if (found.length === before) inflect(v.sk, splitLetters(tok.t, v.pre.map(() => 1), 0).stem, v.pre);
         }
         for (const S of SUFFIXES) if (v.sk.endsWith(S.sk) && v.sk.length > S.sk.length) {
           const before = found.length;
@@ -308,6 +312,7 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
     }
     if (forced) found = found.filter((f) => f.hit.lex.id === forced);
     found = found.filter((f) => !(f.article && f.hit.lex.pos === "verb")); // a word with al- is never a verb
+    found = found.filter((f) => !(f.article && f.hit.form?.kind === "variant" && [...skeleton(f.hit.form.ar)].length <= 2)); // a two-letter variant (ذِي، ذَا) never takes al-: الَّذِي is not الْ + ذِي
     found = found.filter((f) => !(f.suf?.lex === "suf_ni" && f.hit.lex.pos === "noun")); // ـنِي joins verbs and particles, not nouns
     if (found.some((f) => !f.tiny)) found = found.filter((f) => !f.tiny); // بِهِ only when nothing longer fits
     // letters alone can't tell كِتَاب from كُتَّاب or أَنْتَ from أَنْتِ: break ties on the vowels

@@ -74,7 +74,7 @@ describe("buildCourse", () => {
 
   it("reads -ين as a sound plural or a dual from the written vowel", () => {
     const lx = [...lex, { id: "muslim", lemma: "مُسْلِمٌ", gloss: "a Muslim", pos: "noun" as const, chips: ["sing", "masc"], root: "سلم" }];
-    const out = buildCourse({ ...src([{ ar: "هٰذَا قَلَمٌ الْمُسْلِمِينَ الْمُسْلِمَيْنِ", en: "" }]), lexicon: lx }, null);
+    const out = buildCourse({ ...src([{ ar: "هٰذَا قَلَمٌ الْمُسْلِمِينَ وَالْمُسْلِمَيْنِ", en: "" }]), lexicon: lx }, null);
     expect(out.report.errors).toEqual([]);
     const t = out.lessons[0].reading.sentences[0].tokens.filter((x) => !x.p && x.lex === "muslim");
     expect(t[0].chips).toContain("pl");
