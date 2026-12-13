@@ -14,7 +14,7 @@
  */
 
 import { useEffect } from "react";
-import { startTour, isTourDone } from "@/lib/tour";
+import { startTour, isTourDone, getTour } from "@/lib/tour";
 
 const ONBOARDING_KEY = "tl-onboarding";
 
@@ -25,7 +25,7 @@ function onboardingDone(): boolean {
 
 export default function TutorialOverlay() {
   useEffect(() => {
-    if (isTourDone()) return;
+    if (isTourDone() || getTour()) return;      // done, or already under way (running or paused between parts)
 
     if (onboardingDone()) { startTour(); return; }
 

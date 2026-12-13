@@ -21,7 +21,7 @@ import SettingsMenu from "@/components/SettingsMenu";
 import JoinWorkspaceModal from "@/components/JoinWorkspaceModal";
 import TutorialOverlay from "@/components/TutorialOverlay";
 import TourBubble      from "@/components/TourBubble";
-import { startTour }   from "@/lib/tour";
+import { startTour, pausedTour, setTour, type TourState } from "@/lib/tour";
 import type { MemberRole } from "@/lib/services/workspaces.service";
 import type { RailItem } from "@/lib/services/bookmarks.service";
 import AppSidebar from "@/components/AppSidebar";
@@ -461,6 +461,15 @@ export default function HomeClient({
     if (navTimerRef.current) clearTimeout(navTimerRef.current);
   }, []);
 
+  /* A tour stopped between parts: carry on where it was. Read after mount (localStorage). */
+  const [paused, setPaused] = useState<TourState | null>(null);
+  useEffect(() => { setPaused(pausedTour()); }, [tutKey]);
+  function carryOnTutorial() {
+    if (!paused?.workspaceId || !paused.pageId) { replayTutorial(); return; }
+    setTour({ ...paused, active: true, paused: false, intro: true });
+    navigate(`/workspaces/${paused.workspaceId}/surahs/1/pages/${paused.pageId}`);
+  }
+
   function replayTutorial() {
     localStorage.removeItem("tl-tutorial-done");
     startTour();
@@ -610,9 +619,15 @@ export default function HomeClient({
           <button className="home-join-btn" onClick={() => setJoinOpen(true)}>
             Join a workspace with an invite code
           </button>
-          <button className="home-join-btn" onClick={replayTutorial}>
-            Replay tutorial
-          </button>
+          {paused ? (
+            <button className="home-join-btn" onClick={carryOnTutorial}>
+              Carry on with the tutorial
+            </button>
+          ) : (
+            <button className="home-join-btn" onClick={replayTutorial}>
+              Replay tutorial
+            </button>
+          )}
         </div>
 
       </main>

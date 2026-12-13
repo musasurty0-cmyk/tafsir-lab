@@ -8,13 +8,17 @@ const DONE_KEY = "tl-tutorial-done";
 
 export interface TourState {
   active:       boolean;
-  step:         number;       // 0 on /home, 1 to 13 on the tutorial page, 14 the finale (STEPS in TourBubble)
+  step:         number;       // 0 on /home, then the tutorial page's steps, then the finale (STEPS in TourBubble)
   workspaceId?: string;       // tutorial workspace id
   pageId?:      string;       // tutorial page id
   /** How many of this step's tasks are done. Kept here, not in the bubble,
       because a task can move the visitor to another page (adding one, or
       opening the workspace home), and the bubble there is a new one. */
   done?:        number;
+  /** Showing the card that opens a part, before its first step. */
+  intro?:       boolean;
+  /** Stopped between parts: the tour keeps its place and the dashboard offers to carry on. */
+  paused?:      boolean;
 }
 
 function dispatch() {
@@ -48,6 +52,18 @@ export function clearTour(): void {
 
 export function startTour(workspaceId?: string): void {
   setTour({ active: true, step: 0, workspaceId });
+}
+
+/** Stop between parts: everything comes back, and the place is kept for later. */
+export function pauseTour(): void {
+  const t = getTour();
+  if (t) setTour({ ...t, active: false, paused: true });
+}
+
+/** The paused tour, if there is one to carry on with. */
+export function pausedTour(): TourState | null {
+  const t = getTour();
+  return t?.paused && !t.active ? t : null;
 }
 
 export function isTourDone(): boolean {
