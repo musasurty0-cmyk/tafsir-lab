@@ -630,3 +630,32 @@ details[open] > summary.ac-circle { background: var(--a-card-3); }
 .ac-seg-ctl > a, .ac-seg-ctl > button { font-weight: 400; font-size: 14px; }
 .ac-searchfield input:focus, .ac-searchfield input:focus-visible { outline: none; box-shadow: none; }
 .ac-menu { background: color-mix(in oklab, var(--a-card-2) 94%, transparent); }
+
+/* ── Leaving at once, and a ghost of the next page while it loads ──
+   A tab tap or a pill release sends the current page out immediately. If the
+   next page is not there 120 ms later, a quiet outline of a page slides in from
+   the same side; when the real page commits it fades in over the outline
+   (no second slide), and the outline fades away. */
+.ac-route[data-leaving] { pointer-events: none; animation: ac-leave-x 160ms cubic-bezier(.4,0,.9,.6) forwards; }
+.ac-route[data-leaving="tab-right"] { --leave-x: -60px; }
+.ac-route[data-leaving="tab-left"] { --leave-x: 60px; }
+@keyframes ac-leave-x { to { translate: var(--leave-x) 0; opacity: 0; filter: blur(2px); } }
+.ac-ghost { position: fixed; inset: 0; z-index: 1; pointer-events: none; width: 100%; max-width: 640px; margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 74px) 20px 0; display: grid; align-content: start; gap: 12px;
+  view-transition-name: ac-ghost; animation: ac-ghost-in 770ms linear(0, 0.027, 0.096, 0.193, 0.307, 0.427, 0.546, 0.658, 0.759, 0.846, 0.92, 0.979, 1.024, 1.056, 1.078, 1.09, 1.095, 1.093, 1.087, 1.079, 1.068, 1.057, 1.046, 1.035, 1.025, 1.016, 1.009, 1.003, 0.999, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 0.996, 1) 120ms both; }
+.ac-ghost[data-dir="tab-right"] { --ghost-x: 72px; }
+.ac-ghost[data-dir="tab-left"] { --ghost-x: -72px; }
+@keyframes ac-ghost-in { from { translate: var(--ghost-x) 0; opacity: 0; } }
+.ac-ghost i { display: block; height: 84px; border-radius: 16px; background: var(--a-card); border: 1px solid var(--a-line); animation: ac-ghost-breathe 1.1s ease-in-out 500ms infinite alternate; }
+.ac-ghost .ac-ghost__title { width: 48%; height: 30px; border-radius: 9px; border: 0; background: var(--a-card-2); }
+.ac-ghost .ac-ghost__sub { width: 32%; height: 12px; border-radius: 6px; border: 0; background: var(--a-card-2); margin: -4px 0 8px; }
+.ac-ghost .ac-ghost__card:first-of-type { height: 150px; }
+.ac-ghost[data-to="/arabic/bank"] { padding-top: calc(env(safe-area-inset-top) + 8px + 66px); }
+@keyframes ac-ghost-breathe { to { opacity: .55; } }
+::view-transition-group(ac-ghost) { animation: none; }
+::view-transition-old(ac-ghost) { animation: ac-vt-fade-out 200ms ease-in both; }
+::view-transition-new(ac-ghost) { animation: none; }
+/* the ghost already slid in: the real page simply settles in over it */
+html[data-ac-ghost]::view-transition-new(.ac-vt-right), html[data-ac-ghost]::view-transition-new(.ac-vt-left) { animation: ac-vt-fade-in 240ms ease-out both, ac-vt-settle 770ms linear(0, 0.027, 0.096, 0.193, 0.307, 0.427, 0.546, 0.658, 0.759, 0.846, 0.92, 0.979, 1.024, 1.056, 1.078, 1.09, 1.095, 1.093, 1.087, 1.079, 1.068, 1.057, 1.046, 1.035, 1.025, 1.016, 1.009, 1.003, 0.999, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 0.996, 1) both; }
+html[data-ac-ghost]::view-transition-old(.ac-vt-right), html[data-ac-ghost]::view-transition-old(.ac-vt-left) { animation: none; opacity: 0; }
+@keyframes ac-vt-settle { from { translate: 0 10px; } }

@@ -129,6 +129,31 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
 
   // ── drag the pill across the bar ──
   const router = useRouter();
+
+  // ── the old page leaves the moment you choose, not when the next one arrives ──
+  type Dir = "tab-left" | "tab-right";
+  const [leaving, setLeaving] = useState<{ from: string; dir: Dir; to: string } | null>(null);
+  useEffect(() => {
+    setLeaving(null);
+    // the ghost flag decides how the arriving page animates; drop it once that animation has begun
+    const t = setTimeout(() => document.documentElement.removeAttribute("data-ac-ghost"), 900);
+    return () => clearTimeout(t);
+  }, [path]);
+  useEffect(() => {                                   // never strand a blank page if a navigation dies
+    if (!leaving) return;
+    const t = setTimeout(() => setLeaving(null), 6000);
+    return () => clearTimeout(t);
+  }, [leaving]);
+  const dirTo = (i: number): Dir => (i > (active < 0 ? 0 : active) ? "tab-right" : "tab-left");
+  const leave = (to: string, dir: Dir) => { if (to !== path) setLeaving({ from: path, dir, to }); };
+  // start fetching on touch-down: a tap's own 100 ms or so is a head start on the network
+  const warm = (href: string) => { try { router.prefetch(href); } catch { /* prefetch is best-effort */ } };
+  useEffect(() => {                                   // back from the background: refresh the tabs once
+    const on = () => { if (document.visibilityState === "visible") [...TABS.map((t) => t.href), DICT].forEach(warm); };
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const bar = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x0: number; left: number; width: number; moved: boolean; id: number } | null>(null);
   const swallow = useRef(false);
@@ -138,12 +163,15 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
   const go = (i: number) => {
     if (i === active || i < 0) return;
     setPending(i);
-    router.push(TABS[i].href, { transitionTypes: [i > (active < 0 ? 0 : active) ? "tab-right" : "tab-left"] });
+    leave(TABS[i].href, dirTo(i));
+    router.push(TABS[i].href, { transitionTypes: [dirTo(i)] });
   };
   const onDown = (e: RPointerEvent<HTMLDivElement>) => {
     if (search || e.button !== 0 || !bar.current) return;
     const r = bar.current.getBoundingClientRect();
     drag.current = { x0: e.clientX, left: r.left, width: r.width, moved: false, id: e.pointerId };
+    const i = slotAt(e.clientX - r.left, r.width);
+    if (i !== active) warm(TABS[i].href);
   };
   const onMove = (e: RPointerEvent<HTMLDivElement>) => {
     const d = drag.current; if (!d) return;
@@ -167,8 +195,15 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
       <ViewTransition key={path} default="none"
         enter={{ "tab-right": "ac-vt-right", "tab-left": "ac-vt-left", "nav-back": "ac-vt-back", default: "ac-vt-push" }}
         exit={{ "tab-right": "ac-vt-right", "tab-left": "ac-vt-left", "nav-back": "ac-vt-back", default: "ac-vt-push" }}>
-        <div className="ac-route">{children}</div>
+        <div className="ac-route" data-leaving={leaving && leaving.from === path ? leaving.dir : undefined}>{children}</div>
       </ViewTransition>
+      {leaving && leaving.from === path && (
+        <div className="ac-ghost" data-dir={leaving.dir} data-to={leaving.to} aria-hidden="true"
+          onAnimationStart={(e) => { if (e.animationName === "ac-ghost-in") document.documentElement.setAttribute("data-ac-ghost", ""); }}>
+          <i className="ac-ghost__title" /><i className="ac-ghost__sub" />
+          <i className="ac-ghost__card" /><i className="ac-ghost__card" /><i className="ac-ghost__card" />
+        </div>
+      )}
       {DOCKED(path) && (
         <nav className={`ac-dock${search ? " is-search" : ""}`} aria-label="Arabic">
           <div ref={bar} className={`ac-dock__bar ac-glass${lens !== null ? " is-dragging" : ""}`}
@@ -180,16 +215,17 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
             </span>
             {TABS.map(({ href, label, Icon }, i) => (
               <Link key={href} href={href} prefetch draggable={false} className="ac-dock__item" aria-label={label} title={label}
-                transitionTypes={[i > (active < 0 ? 0 : active) ? "tab-right" : "tab-left"]}
+                transitionTypes={[dirTo(i)]}
                 aria-current={active === i ? "page" : undefined} tabIndex={search && i > 0 ? -1 : undefined}
-                onClick={() => { if (i !== active) setPending(i); }}>
+                onClick={() => { if (i !== active) { setPending(i); leave(href, dirTo(i)); } }}>
                 <Icon on={lit === i} />
               </Link>
             ))}
           </div>
           <div className="ac-dock__search ac-glass">
             <span className="ac-dock__glyph"><SearchIc /></span>
-            {!search && <Link href={DICT} prefetch transitionTypes={["tab-right"]} className="ac-dock__hit" aria-label="Dictionary search" title="Dictionary" onClick={() => setPending("search")} />}
+            {!search && <Link href={DICT} prefetch transitionTypes={["tab-right"]} className="ac-dock__hit" aria-label="Dictionary search" title="Dictionary"
+              onPointerDown={() => warm(DICT)} onClick={() => { setPending("search"); leave(DICT, "tab-right"); }} />}
             <div id="ac-dock-field" className="ac-dock__field" />
           </div>
         </nav>
