@@ -39,3 +39,77 @@ export function wrapWords(html: string): { html: string; words: string[] } {
 export function cleanBookHtml(html: string): string {
   return html.split(/(<[^>]*>)/).filter((t) => !t.startsWith("<") || TAG_OK.test(t)).join("");
 }
+
+export type Block = { kind: "h4" | "p" | "fn"; html: string };
+
+/** The passage's top-level blocks (heading, paragraph, notes), each with its inner HTML. */
+export function splitBlocks(html: string): Block[] {
+  const out: Block[] = [];
+  let depth = 0, cur: Block | null = null;
+  for (const tok of html.split(/(<[^>]*>)/)) {
+    if (!tok) continue;
+    const m = /^<(\/?)(p|h4|div|span)\b[^>]*>$/.exec(tok);
+    if (m) {
+      if (m[1]) {
+        depth--;
+        if (depth === 0) { if (cur) out.push(cur); cur = null; continue; }
+      } else {
+        depth++;
+        if (depth === 1) { cur = { kind: m[2] === "h4" ? "h4" : m[2] === "div" ? "fn" : "p", html: "" }; if (m[2] === "span") cur.html += tok; continue; }
+      }
+    }
+    if (cur) cur.html += tok;
+    else if (tok.trim()) out.push({ kind: "p", html: tok });
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+/** A paragraph for translation: its text with each quoted āyah replaced by ⟦n⟧, and the āyāt in order. */
+export function forTranslation(inner: string): { text: string; quotes: string[] } {
+  const quotes: string[] = [];
+  const text = inner
+    .replace(/<span class="q[^"]*">([\s\S]*?)<\/span>/g, (_, q: string) => { quotes.push(unescape(q.replace(/<[^>]+>/g, ""))); return ` ⟦${quotes.length}⟧ `; })
+    .replace(/<[^>]+>/g, "");
+  return { text: unescape(text).replace(/\s+/g, " ").trim(), quotes };
+}
+
+/** Paragraphs grouped into translation requests of about 1,500 characters: the same for every reader, so the CDN serves repeats. */
+export function chunkParas(lengths: number[], budget = 1500, most = 8): [number, number][] {
+  const out: [number, number][] = [];
+  let a = 0, size = 0;
+  lengths.forEach((n, i) => {
+    if (i > a && (size + n > budget || i - a >= most)) { out.push([a, i - 1]); a = i; size = 0; }
+    size += n;
+  });
+  if (lengths.length) out.push([a, lengths.length - 1]);
+  return out;
+}
+
+/** al-Muḥarrar's section headings, in English. */
+const HEADS: Record<string, string> = {
+  "مناسبة الآية لما قبلها": "How it follows on from what came before",
+  "مناسبة الآيات لما قبلها": "How it follows on from what came before",
+  "مناسبة الآيتين لما قبلهما": "How it follows on from what came before",
+  "المعنى الإجمالي": "The overall meaning",
+  "الفوائد العلمية واللطائف": "Points of knowledge and subtleties",
+  "الفوائد التربوية": "Lessons for the soul",
+  "غريب الكلمات": "Uncommon words",
+  "تفسير الآيات": "Explanation of the āyāt",
+  "تفسير الآيتين": "Explanation of the two āyāt",
+  "تفسير الآية": "Explanation of the āyah",
+  "بلاغة الآيات": "Rhetoric of the āyāt",
+  "بلاغة الآيتين": "Rhetoric of the two āyāt",
+  "بلاغة الآية": "Rhetoric of the āyah",
+  "مشكل الإعراب": "Difficult points of grammar",
+  "القراءات ذات الأثر في التفسير": "Readings that bear on the meaning",
+  "مقاصد السورة": "The aims of the sūrah",
+  "أسماء السورة": "Names of the sūrah",
+  "بيان المكي والمدني": "Makkan or Madinan",
+  "موضوعات السورة": "Topics of the sūrah",
+  "فضائل السورة وخصائصها": "Virtues and features of the sūrah",
+};
+export function headingInEnglish(inner: string): string | null {
+  const t = unescape(inner.replace(/<[^>]+>/g, "")).replace(/[ً-ٰٟ:：]/g, "").replace(/\s+/g, " ").trim();
+  return HEADS[t] ?? null;
+}

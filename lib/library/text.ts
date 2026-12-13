@@ -70,13 +70,36 @@ const MEDIA = (() => {
   return `https://${h && !/^(localhost|127\.0\.0\.1)(:|$)/.test(h) ? h : "tafsir-lab-realtime.tafsir-lab.workers.dev"}/media/library`;
 })();
 
+type StoredGroup = { from: number; to: number; html: string };
+const storedCache = new Map<string, Promise<StoredGroup[]>>();
+
+/**
+ * A stored book's sūrah from R2, its markup cleaned, kept in memory a while
+ * (al-Baqarah is too big for the fetch cache). Only the allowed tags travel; the
+ * browser numbers the words (lib/library/wrap.ts), which keeps al-Baqarah's
+ * response well under the function size limit.
+ */
+export function storedGroups(id: string, surah: number): Promise<StoredGroup[]> {
+  const k = `${id}/${surah}`;
+  let p = storedCache.get(k);
+  if (!p) {
+    p = fetch(`${MEDIA}/${id}/text/${String(surah).padStart(3, "0")}.json`, { cache: "no-store", signal: AbortSignal.timeout(15000) })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`No text for ${id} ${surah} (${res.status})`);
+        const data = await res.json() as { groups?: StoredGroup[] };
+        // «-1قوله» was printed «1- قوله»
+        return (data.groups ?? []).map((g) => ({ from: g.from, to: g.to, html: cleanBookHtml(String(g.html ?? "")).replace(/<p>-(\d{1,3})\s*/g, "<p>$1- ") }));
+      });
+    p.catch(() => storedCache.delete(k));
+    if (storedCache.size >= 24) storedCache.delete(storedCache.keys().next().value!);
+    storedCache.set(k, p);
+  }
+  return p;
+}
+
 async function storedSurah(id: string, surah: number): Promise<LibrarySurah> {
-  const [res, qpc] = await Promise.all([
-    fetch(`${MEDIA}/${id}/text/${String(surah).padStart(3, "0")}.json`, { next: { revalidate: 60 * 60 * 24 * 30 } }),
-    fetchQpcSurah(surah),
-  ]);
-  if (!res.ok) throw new Error(`No text for ${id} ${surah} (${res.status})`);
-  const data = await res.json() as { groups?: { from: number; to: number; html: string }[] };
+  const [stored, qpc] = await Promise.all([storedGroups(id, surah), fetchQpcSurah(surah)]);
+  const data = { groups: stored };
   const n = ayahCount(surah);
   const ayat = [""];
   for (let a = 1; a <= n; a++) ayat.push(qpc[`${surah}:${a}`] ?? "");
@@ -88,9 +111,7 @@ async function storedSurah(id: string, surah: number): Promise<LibrarySurah> {
     const from = Math.max(g.from, next), to = Math.min(g.to, n);
     if (to < from) continue;
     if (from > next) groups.push({ from: next, to: from - 1, paras: [] });
-    // only the allowed tags travel; the browser numbers the words (lib/library/wrap.ts), which keeps
-    // al-Baqarah's response well under the function size limit
-    groups.push({ from, to, paras: [], html: cleanBookHtml(String(g.html ?? "")).replace(/<p>-(\d{1,3})\s*/g, "<p>$1- ") });   // «-1قوله» was printed «1- قوله»
+    groups.push({ from, to, paras: [], html: g.html });
     next = to + 1;
   }
   if (next <= n) groups.push({ from: next, to: n, paras: [] });

@@ -20,14 +20,14 @@
  * "tl:embed-tafsir" event the page editor answers.
  */
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Plus, Check, RotateCcw, RotateCw, Search, X, Captions, BookOpen,
 } from "lucide-react";
 import { bookById } from "@/lib/library/books";
 import { readPlace, writePlace } from "@/lib/library/place";
 import type { LibraryGroup, LibrarySurah } from "@/lib/library/text";
-import { wrapWords } from "@/lib/library/wrap";
+import { chunkParas, forTranslation, headingInEnglish, splitBlocks, wrapWords } from "@/lib/library/wrap";
 import { PARTYKIT_HOST } from "@/lib/collab/config";
 
 export interface ChapterLite { id: number; name: string; arabic: string; meaning: string; ayat: number }
@@ -182,6 +182,14 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
   }, [book, bookId, surah, parts.length]);
 
   const [subs, setSubs] = useState<Subtitles | null>(null);
+  /* A book with no recording (so no subtitles) can show a machine translation under each paragraph. */
+  const [english, setEnglish] = useState(true);
+  useEffect(() => { try { setEnglish(localStorage.getItem("tl-library-english") !== "off"); } catch { /* default on */ } }, []);
+  const toggleEnglish = () => {
+    const on = !english; setEnglish(on);
+    try { localStorage.setItem("tl-library-english", on ? "on" : "off"); } catch { /* none */ }
+  };
+
   const [capsOn, setCapsOn] = useState(true);
   useEffect(() => { try { setCapsOn(localStorage.getItem("tl-library-captions") !== "off"); } catch { /* default on */ } }, []);
   useEffect(() => {
@@ -505,6 +513,12 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
             <span>{chapter ? `${surah}. ${chapter.name}` : `Sūrah ${surah}`}</span>
             <ChevronDown size={16} strokeWidth={2.2} aria-hidden />
           </button>
+          {book.stored && (
+            <button type="button" className="lr-en-toggle" aria-pressed={english} onClick={toggleEnglish}
+              title={english ? "Hide the English" : "Show a machine translation under each paragraph"}>
+              English
+            </button>
+          )}
           {actions}
         </div>
       </header>
@@ -550,6 +564,7 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
               onSeek={onSeekStable}
               onEmbed={onEmbedStable}
               onWord={onWord}
+              english={!!book.stored && english ? bookId : null}
             />
           ))}
 
@@ -565,7 +580,7 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
           )}
           {book.publisher && (
             <p className="lr-credit">
-              Published by <a href={book.publisher.url} target="_blank" rel="noreferrer">{book.publisher.name}</a>, {book.publisher.licence.toLowerCase()}. Text taken from the printed edition; a quoted āyah that could not be read back shows as ﴿…﴾.
+              Published by <a href={book.publisher.url} target="_blank" rel="noreferrer">{book.publisher.name}</a>, {book.publisher.licence.toLowerCase()}. Text taken from the printed edition; a quoted āyah that could not be read back shows as ﴿…﴾. The English under each paragraph is a machine translation; the āyāt are left in Arabic.
             </p>
           )}
           {book.audio && (
@@ -714,9 +729,11 @@ function SurahPicker({ chapters, current, onPick, onClose, hasAudio, audioBook }
 }
 
 /** One passage: its āyāt, its reference (and Embed), its commentary. */
-const Passage = memo(function Passage({ g, i, surah, ayat, active, timed, word, start, embed, done, onSeek, onEmbed, onWord }: {
+const Passage = memo(function Passage({ g, i, surah, ayat, active, timed, word, start, embed, done, onSeek, onEmbed, onWord, english }: {
   g: LibraryGroup; i: number; surah: number; ayat: string[]; active: boolean; timed: boolean; word: number; start: number | null;
   embed: boolean; done: boolean; onSeek: (t: number) => void; onEmbed: (i: number) => void; onWord: (el: HTMLElement) => void;
+  /** The book id when English is shown under a stored book's paragraphs. */
+  english: string | null;
 }) {
   const playable = start !== null;
   return (
@@ -750,8 +767,7 @@ const Passage = memo(function Passage({ g, i, surah, ayat, active, timed, word, 
         <div className="lr-ref">{g.from === g.to ? `${surah}:${g.from}` : `${surah}:${g.from}–${g.to}`}</div>
       </div>
       {g.html ? (
-        // our own edition's markup, already limited to p / h4 / quote and note spans by lib/library/text.ts
-        <div className="lr-comm lr-comm--book" lang="ar" dir="rtl" dangerouslySetInnerHTML={{ __html: g.html }} />
+        <BookText html={g.html} surah={surah} from={g.from} english={english} />
       ) : g.paras.length > 0 && (
         <div className="lr-comm" lang="ar" dir="rtl" data-reading={active && word >= 0 ? "true" : "false"}>
           <TimedParas paras={g.paras} word={timed ? word : -1} />
@@ -760,6 +776,101 @@ const Passage = memo(function Passage({ g, i, surah, ayat, active, timed, word, 
     </section>
   );
 });
+
+/**
+ * A stored book's passage: its own markup (already limited to p / h4 / quote and
+ * note spans by lib/library/wrap.ts), block by block, with the English under each
+ * paragraph when it is on.
+ */
+function BookText({ html, surah, from, english }: { html: string; surah: number; from: number; english: string | null }) {
+  const blocks = useMemo(() => {
+    let n = 0;
+    return splitBlocks(html).map((b) => ({ ...b, p: b.kind === "p" ? n++ : -1, t: b.kind === "p" ? forTranslation(b.html) : null }));
+  }, [html]);
+  const chunks = useMemo(() => chunkParas(blocks.filter((b) => b.t).map((b) => b.t!.text.length)), [blocks]);
+  const urlOf = (p: number) => {
+    const c = chunks.find(([a, b]) => p >= a && p <= b)!;
+    return { url: `/api/library/english?b=${english}&s=${surah}&g=${from}&p=${c[0]}-${c[1]}`, at: p - c[0] };
+  };
+  return (
+    <div className="lr-comm lr-comm--book" lang="ar" dir="rtl">
+      {blocks.map((b, k) => (
+        b.kind === "h4" ? (
+          <Fragment key={k}>
+            <h4 dangerouslySetInnerHTML={{ __html: b.html }} />
+            {english && headingInEnglish(b.html) && <p className="lr-en lr-en--head" dir="ltr" lang="en">{headingInEnglish(b.html)}</p>}
+          </Fragment>
+        ) : b.kind === "fn" ? (
+          <div key={k} className="fn" dangerouslySetInnerHTML={{ __html: b.html }} />
+        ) : (
+          <Fragment key={k}>
+            <p dangerouslySetInnerHTML={{ __html: b.html }} />
+            {english && b.t && /[\u0621-\u064A]/.test(b.t.text.replace(/⟦\d+⟧/g, "")) && <EnglishLine {...urlOf(b.p)} quotes={b.t.quotes} />}
+          </Fragment>
+        )
+      ))}
+    </div>
+  );
+}
+
+/* English for stored books: one request per group of paragraphs, made when its first line comes near the screen,
+   two at a time, shared by every line in the group. Busy answers are retried a few times. */
+type EnState = { en?: string[]; failed?: boolean };
+const enStore = new Map<string, EnState>();
+const enListeners = new Set<() => void>();
+const enQueue: string[] = [];
+let enActive = 0;
+const enEmit = () => enListeners.forEach((f) => f());
+function enRequest(url: string, attempt = 0) {
+  if (attempt === 0) { if (enStore.has(url)) return; enStore.set(url, {}); }
+  enQueue.push(url + "\u0000" + attempt);
+  enPump();
+}
+function enPump() {
+  while (enActive < 2 && enQueue.length) {
+    const [url, a] = enQueue.shift()!.split("\u0000");
+    const attempt = Number(a);
+    enActive++;
+    fetch(url)
+      .then(async (r) => {
+        if (r.ok) { const j = await r.json(); enStore.set(url, { en: j.en }); return; }
+        if ((r.status === 503 || r.status === 502) && attempt < 4) { setTimeout(() => enRequest(url, attempt + 1), 4000 * (attempt + 1)); return; }
+        enStore.set(url, { failed: true });
+      })
+      .catch(() => enStore.set(url, { failed: true }))
+      .finally(() => { enActive--; enEmit(); enPump(); });
+  }
+}
+const enSubscribe = (f: () => void) => { enListeners.add(f); return () => { enListeners.delete(f); }; };
+
+/** The full āyah is in the Arabic just above: in the English, a long one keeps its opening words. */
+function shortQuote(q: string): string {
+  const words = q.replace(/[﴿﴾]/g, "").trim().split(/\s+/);
+  return words.length > 6 ? `﴿${words.slice(0, 4).join(" ")} …﴾` : q;
+}
+
+function EnglishLine({ url, at, quotes }: { url: string; at: number; quotes: string[] }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const state = useSyncExternalStore(enSubscribe, () => enStore.get(url), () => undefined);
+  useEffect(() => {
+    if (state || !ref.current) return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); enRequest(url); } }, { rootMargin: "800px 0px" });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [url, state]);
+  const text = state?.en?.[at];
+  if (state?.failed || (state?.en && !text)) return null;
+  return (
+    <p ref={ref} className="lr-en" dir="ltr" lang="en" data-wait={text ? undefined : "true"}>
+      {text
+        ? text.split(/(⟦\d+⟧)/).map((part, k) => {
+            const m = /^⟦(\d+)⟧$/.exec(part);
+            return m ? <span key={k} className="q" lang="ar" dir="rtl">{shortQuote(quotes[Number(m[1]) - 1] ?? "")}</span> : part;
+          })
+        : "Translating…"}
+    </p>
+  );
+}
 
 /** The commentary as words, numbered as the pipeline numbers them (whitespace, across paragraphs), the one being said lit. */
 function TimedParas({ paras, word }: { paras: string[]; word: number }) {

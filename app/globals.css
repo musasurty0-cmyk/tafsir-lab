@@ -17086,6 +17086,13 @@ body {
 .lr-comm--book .q-missing { color: var(--ink-3); }
 .lr-comm--book .fn { margin-top: 1.2em; font-size: 0.72em; line-height: 1.8; color: var(--ink-3); }
 .lr-comm--book .fn p { margin: 0 0 0.3em; }
+/* English under a stored book's paragraphs (machine translation, labelled in the credit line) */
+.lr-comm--book .lr-en { margin: -0.2em 0 1em; direction: ltr; text-align: left; font: 400 15.5px/1.6 var(--font-sans, Inter, system-ui, sans-serif); letter-spacing: -0.005em; color: var(--ink-3); }
+.lr-comm--book .lr-en[data-wait="true"] { opacity: 0.55; }
+.lr-comm--book .lr-en .q { font-family: var(--font-uthmanic); font-size: 1.15em; color: var(--ink-2); unicode-bidi: isolate; }
+.lr-comm--book .lr-en--head { margin: -0.1em 0 0.4em; font-weight: 600; font-size: 13px; color: var(--ink-3); }
+.lr-en-toggle { height: 34px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--hover); color: var(--ink-2); font: 500 13.5px/1 var(--font-sans, Inter, system-ui, sans-serif); cursor: pointer; }
+.lr-en-toggle[aria-pressed="true"] { background: color-mix(in oklch, var(--accent) 14%, transparent); color: var(--accent); }
 .lr-loading { display: flex; flex-direction: column; gap: 14px; }
 .lr-ghost { height: 150px; border-radius: 18px; background: var(--panel); animation: qr-pulse 1.4s ease-in-out infinite alternate; }
 .lr-state { text-align: center; padding: 40px 0; color: var(--ink-3); font: 400 15px/1.5 var(--font-sans); }

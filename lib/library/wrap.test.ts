@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanBookHtml, wrapWords } from "./wrap";
+import { chunkParas, cleanBookHtml, forTranslation, headingInEnglish, splitBlocks, wrapWords } from "./wrap";
 
 describe("wrapWords (stored Library books)", () => {
   it("numbers commentary words in order and leaves quoted āyāt and notes alone", () => {
@@ -26,5 +26,25 @@ describe("wrapWords (stored Library books)", () => {
   it("gives the gloss the unescaped word", () => {
     const { words } = wrapWords("<p>أ&amp;ب</p>");
     expect(words).toEqual(["أ&ب"]);
+  });
+
+  it("splits a passage into its top-level blocks", () => {
+    const b = splitBlocks('<h4>غريب الكلمات</h4><p>أ <span class="q">﴿ق﴾</span> ب</p><div class="fn"><p>يُنظر</p></div>');
+    expect(b.map((x) => x.kind)).toEqual(["h4", "p", "fn"]);
+    expect(b[1].html).toBe('أ <span class="q">﴿ق﴾</span> ب');
+    expect(b[2].html).toBe("<p>يُنظر</p>");
+    expect(headingInEnglish(b[0].html)).toBe("Uncommon words");
+  });
+
+  it("takes the āyāt out of a paragraph before it is translated", () => {
+    const t = forTranslation('قال تعالى: <span class="q">﴿ٱللَّهُ ٱلصَّمَدُ﴾</span> أي: <span class="lr-w" data-w="3">السيد</span>');
+    expect(t.text).toBe("قال تعالى: ⟦1⟧ أي: السيد");
+    expect(t.quotes).toEqual(["﴿ٱللَّهُ ٱلصَّمَدُ﴾"]);
+  });
+
+  it("groups paragraphs into requests the same way every time", () => {
+    expect(chunkParas([200, 300, 1200, 50, 50])).toEqual([[0, 1], [2, 4]]);
+    expect(chunkParas([2000, 10])).toEqual([[0, 0], [1, 1]]);
+    expect(chunkParas(new Array(10).fill(10))).toEqual([[0, 7], [8, 9]]);
   });
 });
