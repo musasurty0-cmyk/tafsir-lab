@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { index, type Curriculum, type Objective } from "./curriculum";
 import { mastery, masteryMap, type Evidence } from "./mastery";
 import { EMPTY_SCHOOL, asSchool, nextUnits, objectiveStatus, unitStatus, type School, type Teacher } from "./school";
-import { candidates, plan, DEFAULT_PREFS, type Prefs } from "./scheduler";
+import { candidates, keepsTopic, plan, DEFAULT_PREFS, type Prefs } from "./scheduler";
 import type { Resource } from "./resources";
 
 const DAY = 86_400_000;
@@ -154,6 +154,17 @@ describe("scheduler", () => {
     const t = candidates(run(s, [], { unit: "c3", mode: "catch_up" }));
     expect(t.length).toBeGreaterThan(0);
     expect(t.every((x) => x.unit === "c3")).toBe(true);
+  });
+  it("a topic session offers no flashcards or reviews, even with one due in the topic", () => {
+    const s = school({ teachers: { chemistry: [T("c3")], maths: [T("m2")] }, units: {} });
+    const e = [ev("c1a", 0.9, 30), ev("c1a", 0.9, 29)];             // c1a due a review, c1b not started
+    expect(candidates(run(s, e, {})).some((x) => x.kind === "review" && x.unit === "c1")).toBe(true);
+    const all = candidates(run(s, e, { unit: "c1" }));
+    const kept = all.filter((x) => keepsTopic(x, { unit: "c1" }));
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.every((x) => x.unit === "c1")).toBe(true);
+    expect(kept.some((x) => x.kind === "review" || x.kind === "cards")).toBe(false);
+    expect(keepsTopic({ kind: "cards" }, { unit: null })).toBe(true); // a plain session still gets them
   });
   it("checks taught-but-unchecked work with a paper, not by reteaching it", () => {
     const s = school({ teachers: { chemistry: [T("c3")], maths: [T("m1")] }, units: { c1: "taught", c2: "taught" } });

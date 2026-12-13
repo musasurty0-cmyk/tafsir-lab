@@ -109,6 +109,11 @@ const WHY: Record<Reason, (name: string) => string> = {
   setup: () => "Tell me where each class has got to, and I can plan from there.",
 };
 
+/** In a session on one topic, Next keeps to the work you chose: no flashcards or reviews slipped in. */
+export function keepsTopic(t: { kind: TaskKind }, prefs: Pick<Prefs, "unit">): boolean {
+  return !prefs.unit || (t.kind !== "cards" && t.kind !== "review");
+}
+
 /** How many objectives still to catch up on before getting ahead is offered. */
 export const BACKLOG_LIMIT = 6;
 /** Share of the plan kept for reviews. */
@@ -116,14 +121,14 @@ export const REVIEW_SHARE = 0.2;
 
 interface Candidate { id: string; reason: Reason; kind: TaskKind; why?: string }
 
-/** A session on one unit: everything in it not yet secure, in order, whatever school says. */
+/** A session on one unit: everything in it not yet secure, in order, whatever school says. No reviews. */
 function unitCandidates(inp: Input, unitId: string): Candidate[] {
   const m = (id: string) => inp.mastery.get(id) ?? EMPTY;
   const out: Candidate[] = [];
   for (const o of inp.ix.inUnit.get(unitId) ?? []) {
     const mm = m(o.id);
-    if (mm.review) out.push({ id: o.id, reason: "review", kind: "review" });
-    else if (!isSecure(mm.state)) out.push({ id: o.id, reason: "current", kind: mm.state === "unassessed" && !mm.exposed ? "learn" : "practise", why: "Part of the topic you chose." });
+    // reviews (flashcard-style recall) wait for a normal session; here it's the work on the topic itself
+    if (!isSecure(mm.state)) out.push({ id: o.id, reason: "current", kind: mm.state === "unassessed" && !mm.exposed ? "learn" : "practise", why: "Part of the topic you chose." });
   }
   return out;
 }

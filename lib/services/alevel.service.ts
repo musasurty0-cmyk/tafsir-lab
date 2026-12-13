@@ -13,7 +13,7 @@ import { getWorkspaceWithRole } from "@/lib/services/workspaces.service";
 import { asCurriculum, index, objectiveName, type Index, type SubjectId } from "@/lib/alevel/curriculum";
 import { masteryMap, EMPTY, isSecure, type Dimension, type Evidence, type Mastery, type State } from "@/lib/alevel/mastery";
 import { asSchool, objectiveStatus, unitStatus, hasPosition, teachersOf, type School, type SchoolStatus, type Teacher, type Assessment } from "@/lib/alevel/school";
-import { candidates, plan, BASE, DEFAULT_PREFS, type Energy, type Mode, type Prefs, type Task } from "@/lib/alevel/scheduler";
+import { candidates, keepsTopic, plan, BASE, DEFAULT_PREFS, type Energy, type Mode, type Prefs, type Task } from "@/lib/alevel/scheduler";
 import { NEW_PER_DAY } from "@/lib/alevel/cards";
 import { LAB, labFor } from "@/lib/alevel/lab";
 import { pageKeyOf, specOf } from "@/lib/alevel/spec";
@@ -198,7 +198,10 @@ const spent = (log: LogEntry[]) => log.filter((e) => e.status === "done").reduce
 
 /** The next task for a session: worked out fresh, for the time that is left. */
 function nextTask(c: Ctx, prefs: Prefs, log: LogEntry[], minutes: number | null): Task | null {
-  if (!log.some((e) => e.task.kind === "cards")) {
+  /* A topic session stays on the topic and on the work you chose: no flashcards, no reviews slipped in.
+     They wait in the plan for a session you start without picking a topic. */
+  const topic = !!prefs.unit;
+  if (!topic && !log.some((e) => e.task.kind === "cards")) {
     const ct = cardsTask(c.cards, c.now);
     if (ct) return ct;
   }
@@ -206,7 +209,7 @@ function nextTask(c: Ctx, prefs: Prefs, log: LogEntry[], minutes: number | null)
   const usedRes = new Set(log.map((e) => e.task.resource).filter(Boolean) as string[]);
   const left = minutes == null ? null : Math.max(0, minutes - spent(log));
   if (left != null && left < 5) return null;
-  const all = candidates(inputFor(c, { ...prefs, minutes: left }, skip)).filter((t) => t.kind !== "setup" && !(t.resource && usedRes.has(t.resource)));
+  const all = candidates(inputFor(c, { ...prefs, minutes: left }, skip)).filter((t) => t.kind !== "setup" && !(t.resource && usedRes.has(t.resource)) && keepsTopic(t, prefs));
   const fits = left == null ? all : all.filter((t) => t.minutes[0] <= left + 10);
   /* Keep the subjects turning: lean away from the one just studied. */
   const last = log.at(-1)?.task.subject;
@@ -227,8 +230,10 @@ export async function startSession(workspaceId: string, userId: string, body: un
   if (!first) first = cardsTask(c.cards, c.now) ?? plan(inputFor(c, prefs)).tasks[0] ?? null;
   if (!first || first.kind === "setup") throw new ALevelError("Tell me where your classes are first.", "INVALID");
   const log: LogEntry[] = [{ task: first, status: "doing", startedAt: new Date().toISOString() }];
+  /* Picking a task (not flashcards, not catching up) makes this a session on that task's topic: Next keeps to it. */
+  const chosen = typeof b.task === "string" && first.key === b.task && first.kind !== "cards" && first.unit && prefs.mode !== "catch_up";
   const s = await db.alSession.create({
-    data: { workspaceId, userId, minutes: prefs.minutes, energy: prefs.energy, mode: prefs.mode, tasks: log as object[] },
+    data: { workspaceId, userId, minutes: prefs.minutes, energy: prefs.energy, mode: chosen ? `${UNIT_SCOPE}${first.unit}` : prefs.mode, tasks: log as object[] },
   });
   return { id: s.id };
 }
