@@ -225,7 +225,9 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
       const art = sk.startsWith("ال") && sk.length > 4;
       const base = art ? sk.slice(2) : sk;
       const tries: [string, FormKind][] = [];
-      for (const [suf, kind] of [["ان", "dual"], ["ين", "dual"], ["ون", "masc_pl"]] as [string, FormKind][]) if (base.endsWith(suf) && base.length > suf.length + 2) tries.push([base.slice(0, -suf.length), kind]);
+      // -ين is dual (ـَيْنِ) or a sound plural (ـِينَ): the written vowel before the yāʾ decides; unvowelled, dual is tried first
+      const plYa = /\u0650\u064A\u0646[\u064E]?$/.test(tok.t);
+      for (const [suf, kind] of [["ان", "dual"], ["ين", "dual"], ["ون", "masc_pl"]] as [string, FormKind][]) if (base.endsWith(suf) && base.length > suf.length + 2 && !(plYa && suf === "ين")) tries.push([base.slice(0, -suf.length), kind]);
       if (base.endsWith("ين") && base.length > 4) tries.push([base.slice(0, -2), "masc_pl"]);
       if (base.endsWith("تان") || base.endsWith("تين")) tries.push([base.slice(0, -3) + "ة", "dual"]);
       if (base.endsWith("ات") && base.length > 4) tries.push([base.slice(0, -2) + "ة", "fem_pl"], [base.slice(0, -2), "fem_pl"]);
