@@ -15,7 +15,7 @@ export default async function InTheQuran({ params, searchParams }: { params: Pro
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href={`/arabic/dictionary/words/${encodeURIComponent(itemId)}`} className="ac-circle" aria-label="Back to the word"><ChevronLeft /></Link>
+        <Link transitionTypes={["nav-back"]} href={`/arabic/dictionary/words/${encodeURIComponent(itemId)}`} className="ac-circle" aria-label="Back to the word"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>In the Quran</b></div><span />
       </header>
       <div style={{ textAlign: "center", marginBottom: 10 }}>
@@ -35,7 +35,7 @@ export default async function InTheQuran({ params, searchParams }: { params: Pro
       ))}
       {o.pages > 1 && (
         <div className="ac-rnav">
-          {o.page > 1 ? <Link href={`${base}?p=${o.page - 1}`} aria-label="Previous" className="ac-circle"><ChevronLeft /></Link> : <span />}
+          {o.page > 1 ? <Link transitionTypes={["nav-back"]} href={`${base}?p=${o.page - 1}`} aria-label="Previous" className="ac-circle"><ChevronLeft /></Link> : <span />}
           <span>{o.page} / {o.pages}</span>
           {o.page < o.pages ? <Link href={`${base}?p=${o.page + 1}`} aria-label="Next" className="ac-circle"><ChevronRight /></Link> : <span />}
         </div>

@@ -34,7 +34,7 @@ export default function SettingsForm({ initial, bookmarks }: { initial: Settings
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href="/arabic" className="ac-circle" aria-label="Back"><ChevronLeft /></Link>
+        <Link transitionTypes={["nav-back"]} href="/arabic" className="ac-circle" aria-label="Back"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>Settings</b><small aria-live="polite">{state === "saving" ? "Saving…" : state === "saved" ? "Saved" : state === "error" ? "Not saved: try again" : ""}</small></div><span />
       </header>
       <div className="ac-eyebrow">Course</div>

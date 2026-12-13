@@ -7,7 +7,7 @@ export default async function QuranIndex() {
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href="/arabic/books" className="ac-circle" aria-label="Back"><ChevronLeft /></Link>
+        <Link transitionTypes={["nav-back"]} href="/arabic/books" className="ac-circle" aria-label="Back"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>The Quran</b><small>Tap any word for its iʿrāb and ṣarf</small></div><span />
       </header>
       <div className="ac-stack" style={{ gap: 8 }}>

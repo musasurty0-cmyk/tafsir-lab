@@ -11,7 +11,7 @@ export default async function Bookshelf() {
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href="/arabic" className="ac-circle" aria-label="Back"><ChevronLeft /></Link>
+        <Link transitionTypes={["nav-back"]} href="/arabic" className="ac-circle" aria-label="Back"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>Bookshelf</b></div><span />
       </header>
       <Link href="/arabic/quran" className="ac-card ac-card--link ac-row" style={{ padding: "14px 16px" }}>

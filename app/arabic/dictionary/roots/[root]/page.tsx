@@ -28,7 +28,7 @@ export default async function RootPage({ params }: { params: Promise<{ root: str
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href="/arabic/dictionary" className="ac-circle" aria-label="Back"><ChevronLeft /></Link>
+        <Link transitionTypes={["nav-back"]} href="/arabic/dictionary" className="ac-circle" aria-label="Back"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>Word family</b></div><span />
       </header>
       <div style={{ textAlign: "center", margin: "10px 0 6px" }}>

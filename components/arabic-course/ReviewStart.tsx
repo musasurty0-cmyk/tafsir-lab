@@ -28,14 +28,14 @@ export default function ReviewStart({ due, total, bookmarked, direction, size, n
   };
   if (total === 0) return (
     <div className="ac-page">
-      <header className="ac-top"><Link href="/arabic/bank" className="ac-circle" aria-label="Back"><ChevronLeft /></Link><div className="ac-top__title"><b>Review</b></div><span /></header>
+      <header className="ac-top"><Link transitionTypes={["nav-back"]} href="/arabic/bank" className="ac-circle" aria-label="Back"><ChevronLeft /></Link><div className="ac-top__title"><b>Review</b></div><span /></header>
       <div className="ac-empty"><h2>No words to review yet.</h2><p>Words join your reviews when you finish a lesson, or when you tap + on a word while reading.</p>
         {nextLesson && <Link className="ac-btn" href={`/arabic/lessons/${nextLesson}`}>Go to your next lesson</Link>}</div>
     </div>
   );
   return (
     <div className="ac-page">
-      <header className="ac-top"><Link href="/arabic/bank" className="ac-circle" aria-label="Back"><ChevronLeft /></Link><div className="ac-top__title"><b>Review</b></div><span /></header>
+      <header className="ac-top"><Link transitionTypes={["nav-back"]} href="/arabic/bank" className="ac-circle" aria-label="Back"><ChevronLeft /></Link><div className="ac-top__title"><b>Review</b></div><span /></header>
       <h1 className="ac-h1">{due > 0 ? `${due} ${due === 1 ? "word is" : "words are"} due` : "You are up to date"}</h1>
       <p className="ac-sub">{due > 0 ? "Oldest first, in batches. Each grade sets when the word comes back (FSRS)." : "Nothing is due right now. You can still practise; practice does not change the schedule."}</p>
 

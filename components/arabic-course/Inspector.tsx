@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Plus } from "lucide-react";
+
 import Chips from "./Chips";
 import { api } from "./hooks";
 import type { Segment } from "@/lib/arabic-course/types";
@@ -55,14 +55,18 @@ export default function Inspector({ word, stagesDone, teaching, advanced, inVoca
     return () => { window.removeEventListener("keydown", key); (opener.current as HTMLElement | null)?.focus?.(); };
   }, [onClose]);
 
+  // the tick draws the moment you tap; it undoes itself if the save fails
+  const [optimistic, setOptimistic] = useState<boolean | null>(null);
+  const saved = optimistic ?? inVocab;
   const toggle = async () => {
-    if (!word.itemId) return;
-    setBusy(true); setErr(null);
+    if (!word.itemId || busy) return;
+    const next = !saved;
+    setOptimistic(next); setBusy(true); setErr(null);
     try {
-      const r = await api<{ inVocab: boolean }>("words", { action: inVocab ? "remove" : "add", itemId: word.itemId });
+      const r = await api<{ inVocab: boolean }>("words", { action: next ? "add" : "remove", itemId: word.itemId });
       onVocabChange?.(word.itemId, r.inVocab);
     } catch (e) { setErr((e as Error).message); }
-    setBusy(false);
+    setOptimistic(null); setBusy(false);
   };
 
   const openRule = (n: number) => { window.location.href = `/arabic/bank/grammar/rules/r${n}`; };
@@ -86,9 +90,14 @@ export default function Inspector({ word, stagesDone, teaching, advanced, inVoca
         {/* the handle is the way to the details, as on iOS: tap it or pull the sheet up */}
         <button type="button" className="ac-sheet__handle" onClick={() => setMore((m) => !m)} aria-expanded={more} aria-label={more ? "Show less" : "Show more about this word"} />
         {word.itemId && (
-          <button type="button" className="ac-sheet__action" data-on={inVocab} onClick={toggle} disabled={busy}
-            aria-label={inVocab ? "In your vocabulary. Remove the word you saved" : "Add to your vocabulary"} title={inVocab ? "In vocabulary" : "Add to vocabulary"}>
-            {inVocab ? <Check /> : <Plus />}
+          <button type="button" className="ac-sheet__action" data-on={saved} onClick={toggle} aria-busy={busy}
+            aria-label={saved ? "In your vocabulary. Remove the word you saved" : "Add to your vocabulary"} title={saved ? "In vocabulary" : "Add to vocabulary"}>
+            {/* one drawing: the plus folds away as the tick draws itself in */}
+            <svg viewBox="0 0 24 24" className="ac-addtick" aria-hidden="true">
+              <path className="ac-addtick__v" d="M12 5.5v13" />
+              <path className="ac-addtick__h" d="M5.5 12h13" />
+              <path className="ac-addtick__ok" d="M5.5 12.6l4.3 4.3 8.7-9.4" pathLength={1} />
+            </svg>
           </button>
         )}
         {!(word.seg && word.seg.length > 1) && <Chips ids={word.chips} stagesDone={stagesDone} ctx={{ teaching, advanced }} onOpen={openRule} />}
@@ -110,7 +119,7 @@ export default function Inspector({ word, stagesDone, teaching, advanced, inVoca
           </div>
         )}
         <div className="ac-sheet__meta">
-          {inVocab && word.itemId && <span className="ac-muted" style={{ fontSize: 13 }}>In your vocabulary</span>}
+          {word.itemId && <span className="ac-muted ac-saved-note" data-shown={saved} aria-hidden={!saved} style={{ fontSize: 13 }}>In your vocabulary</span>}
         </div>
         {err && <p className="ac-error" role="alert" style={{ marginTop: 10 }}>{err}</p>}
         {(word.lemma || word.root || word.senses?.length || word.quranCount) && (

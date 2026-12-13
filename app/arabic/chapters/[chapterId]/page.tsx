@@ -15,7 +15,7 @@ export default async function ChapterPage({ params }: { params: Promise<{ chapte
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href={`/arabic/chapters?level=${ch.levelId}`} className="ac-circle" aria-label="Back to chapters"><ChevronLeft /></Link>
+        <Link transitionTypes={["nav-back"]} href={`/arabic/chapters?level=${ch.levelId}`} className="ac-circle" aria-label="Back to chapters"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>{ch.titleEn}</b></div>
         <span />
       </header>

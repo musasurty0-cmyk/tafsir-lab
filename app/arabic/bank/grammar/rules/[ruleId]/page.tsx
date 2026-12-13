@@ -25,7 +25,7 @@ export default async function RulePage({ params }: { params: Promise<{ ruleId: s
   return (
     <div className="ac-page" id="top" style={{ paddingBottom: 170 }}>
       <header className="ac-top">
-        <Link href={`/arabic/bank/grammar/${meta.levelId}`} className="ac-circle" aria-label="Back to the level"><ChevronLeft /></Link>
+        <Link transitionTypes={["nav-back"]} href={`/arabic/bank/grammar/${meta.levelId}`} className="ac-circle" aria-label="Back to the level"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>{rule.titleEn}</b></div><span />
       </header>
       {!intro && (

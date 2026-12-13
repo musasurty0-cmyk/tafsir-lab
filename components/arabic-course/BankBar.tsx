@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ListFilter, Search } from "lucide-react";
+import { Check, ListFilter, Search } from "lucide-react";
 
 const FILTERS = [["all", "All rules"], ["introduced", "Introduced"], ["progress", "In progress"], ["practised", "Practised"]] as const;
 
@@ -33,9 +33,12 @@ export default function BankBar() {
           {grammar ? (
             <details style={{ position: "relative" }}>
               <summary className="ac-circle" style={{ listStyle: "none", width: 47, height: 47 }} aria-label="Filter rules"><ListFilter /></summary>
-              <div className="ac-card ac-pop" style={{ position: "absolute", right: 0, top: 54, zIndex: 10, display: "grid", gap: 8, minWidth: 200 }}>
+              <div className="ac-menu" role="menu">
                 {FILTERS.map(([k, l]) => (
-                  <Link key={k} href={`/arabic/bank?tab=grammar${k === "all" ? "" : `&filter=${k}`}`} className="ac-link" aria-current={filt === k ? "true" : undefined}>{filt === k ? "✓ " : ""}{l}</Link>
+                  <Link key={k} role="menuitemradio" aria-checked={filt === k} href={`/arabic/bank?tab=grammar${k === "all" ? "" : `&filter=${k}`}`} replace scroll={false}
+                    onClick={(e) => (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open")}>
+                    <span>{l}</span>{filt === k && <Check size={17} aria-hidden="true" />}
+                  </Link>
                 ))}
               </div>
             </details>

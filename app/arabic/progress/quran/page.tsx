@@ -25,7 +25,7 @@ export default async function QuranWords({ searchParams }: { searchParams: Promi
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href="/arabic/progress" className="ac-circle" aria-label="Back to progress"><ChevronLeft /></Link>
+        <Link transitionTypes={["nav-back"]} href="/arabic/progress" className="ac-circle" aria-label="Back to progress"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>Quranic Words</b></div><span />
       </header>
       {!cov.available ? <div className="ac-empty"><h2>Coverage unavailable</h2><p>The Qurʾān word data could not be loaded.</p></div> : (

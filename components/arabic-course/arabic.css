@@ -282,7 +282,7 @@ button.ac-chip:hover { filter: brightness(1.08); }
 .ac-sheet__handle::after { content: ""; position: absolute; inset: -14px -30px; } /* a finger-sized target */
 .ac-sheet__action { position: absolute; top: 40px; right: 18px; width: 40px; height: 40px; border-radius: 50%; background: var(--a-card-3); display: grid; place-items: center; }
 .ac-sheet__action svg { width: 20px; height: 20px; }
-.ac-sheet__action[data-on="true"] { color: var(--a-green); }
+
 .ac-sheet__close { position: absolute; top: 18px; left: 18px; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: var(--a-ink-3); }
 .ac-sheet__word { font-family: var(--font-arabic); direction: rtl; font-size: calc(40px * var(--ar-scale)); line-height: 1.6; margin: 6px 0 0; }
 .ac-sheet__gloss { font-size: 18px; font-weight: 500; }
@@ -542,7 +542,7 @@ button.ac-chip:hover { filter: brightness(1.08); }
 @supports not (transition-timing-function: linear(0, 1)) {
   .ac-app { --spring: cubic-bezier(.34,1.56,.64,1); --spring-d: 520ms; --spring-pill: cubic-bezier(.3,1.35,.5,1); --spring-pill-d: 520ms; --spring-soft: cubic-bezier(.25,1.2,.5,1); --spring-soft-d: 520ms; }
 }
-.ac-opt[aria-checked="true"], .ac-opt[data-result], .ac-toktap button[aria-pressed="true"], .ac-sheet__action[data-on="true"] svg { animation: ac-pop var(--spring-d) var(--spring) both; }
+.ac-opt[aria-checked="true"], .ac-opt[data-result], .ac-toktap button[aria-pressed="true"] { animation: ac-pop var(--spring-d) var(--spring) both; }
 @keyframes ac-pop { from { transform: scale(.94); } }
 .ac-flash__ar, .ac-flash__en, .ac-rcard__gloss, .ac-sheet__more, .ac-feedback { animation: ac-pop-in var(--spring-pill-d) var(--spring-pill) both; }
 @keyframes ac-pop-in { from { opacity: 0; transform: scale(.9) translateY(6px); } }
@@ -550,3 +550,83 @@ button.ac-chip:hover { filter: brightness(1.08); }
 .ac-toast { animation: ac-toast-in var(--spring-pill-d) var(--spring-pill) both; }
 @keyframes ac-toast-in { from { opacity: 0; transform: translateX(-50%) translateY(24px) scale(.92); } }
 .ac-chip { transition: filter .15s; }
+
+/* ── Page transitions (React <ViewTransition>, typed by Shell and the back buttons) ──
+   The view-transition pseudo-elements live on the document, outside .ac-app,
+   so the springs are written out here. The dock is anchored: it never slides. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+.ac-dock { view-transition-name: ac-dock; }
+::view-transition-group(ac-dock) { animation: none; z-index: 100; }
+::view-transition-old(ac-dock) { display: none; }
+::view-transition-new(ac-dock) { animation: none; }
+::view-transition-group(.ac-vt-right), ::view-transition-group(.ac-vt-left), ::view-transition-group(.ac-vt-back), ::view-transition-group(.ac-vt-push) { animation-duration: 770ms; }
+::view-transition-old(.ac-vt-right) { animation: ac-vt-fade-out 180ms ease-in both, ac-vt-x-out 770ms linear(0, 0.027, 0.096, 0.193, 0.307, 0.427, 0.546, 0.658, 0.759, 0.846, 0.92, 0.979, 1.024, 1.056, 1.078, 1.09, 1.095, 1.093, 1.087, 1.079, 1.068, 1.057, 1.046, 1.035, 1.025, 1.016, 1.009, 1.003, 0.999, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 0.996, 1) both; --vt-x: -64px; }
+::view-transition-new(.ac-vt-right) { animation: ac-vt-fade-in 240ms ease-out 40ms both, ac-vt-x-in 770ms linear(0, 0.027, 0.096, 0.193, 0.307, 0.427, 0.546, 0.658, 0.759, 0.846, 0.92, 0.979, 1.024, 1.056, 1.078, 1.09, 1.095, 1.093, 1.087, 1.079, 1.068, 1.057, 1.046, 1.035, 1.025, 1.016, 1.009, 1.003, 0.999, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 0.996, 1) both; --vt-x: 72px; }
+::view-transition-old(.ac-vt-left) { animation: ac-vt-fade-out 180ms ease-in both, ac-vt-x-out 770ms linear(0, 0.027, 0.096, 0.193, 0.307, 0.427, 0.546, 0.658, 0.759, 0.846, 0.92, 0.979, 1.024, 1.056, 1.078, 1.09, 1.095, 1.093, 1.087, 1.079, 1.068, 1.057, 1.046, 1.035, 1.025, 1.016, 1.009, 1.003, 0.999, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 0.996, 1) both; --vt-x: 64px; }
+::view-transition-new(.ac-vt-left) { animation: ac-vt-fade-in 240ms ease-out 40ms both, ac-vt-x-in 770ms linear(0, 0.027, 0.096, 0.193, 0.307, 0.427, 0.546, 0.658, 0.759, 0.846, 0.92, 0.979, 1.024, 1.056, 1.078, 1.09, 1.095, 1.093, 1.087, 1.079, 1.068, 1.057, 1.046, 1.035, 1.025, 1.016, 1.009, 1.003, 0.999, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 0.996, 1) both; --vt-x: -72px; }
+::view-transition-old(.ac-vt-back) { animation: ac-vt-fade-out 200ms ease-in both, ac-vt-x-out 770ms linear(0, 0.027, 0.096, 0.193, 0.307, 0.427, 0.546, 0.658, 0.759, 0.846, 0.92, 0.979, 1.024, 1.056, 1.078, 1.09, 1.095, 1.093, 1.087, 1.079, 1.068, 1.057, 1.046, 1.035, 1.025, 1.016, 1.009, 1.003, 0.999, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 0.996, 1) both; --vt-x: 90px; }
+::view-transition-new(.ac-vt-back) { animation: ac-vt-fade-in 260ms ease-out 30ms both, ac-vt-x-in 770ms linear(0, 0.027, 0.096, 0.193, 0.307, 0.427, 0.546, 0.658, 0.759, 0.846, 0.92, 0.979, 1.024, 1.056, 1.078, 1.09, 1.095, 1.093, 1.087, 1.079, 1.068, 1.057, 1.046, 1.035, 1.025, 1.016, 1.009, 1.003, 0.999, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 0.996, 1) both; --vt-x: -90px; }
+::view-transition-old(.ac-vt-push) { animation: ac-vt-fade-out 170ms ease-in both, ac-vt-sink 260ms ease-in both; }
+::view-transition-new(.ac-vt-push) { animation: ac-vt-fade-in 230ms ease-out 50ms both, ac-vt-rise 770ms linear(0, 0.027, 0.096, 0.193, 0.307, 0.427, 0.546, 0.658, 0.759, 0.846, 0.92, 0.979, 1.024, 1.056, 1.078, 1.09, 1.095, 1.093, 1.087, 1.079, 1.068, 1.057, 1.046, 1.035, 1.025, 1.016, 1.009, 1.003, 0.999, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 0.996, 1) both; }
+@keyframes ac-vt-fade-out { to { opacity: 0; filter: blur(2px); } }
+@keyframes ac-vt-fade-in { from { opacity: 0; filter: blur(2px); } }
+@keyframes ac-vt-x-out { to { translate: var(--vt-x) 0; } }
+@keyframes ac-vt-x-in { from { translate: var(--vt-x) 0; } }
+@keyframes ac-vt-sink { to { scale: .97; } }
+@keyframes ac-vt-rise { from { translate: 0 34px; scale: .97; } }
+
+/* ── The pill as a lens you can drag ── */
+.ac-dock__bar { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ac-dock__bar a, .ac-dock__bar svg { -webkit-user-drag: none; user-drag: none; }
+.ac-dock__pill.is-lens { transform: translateX(calc(var(--lens) - var(--edge) - var(--slot) / 2)); transition: transform 90ms cubic-bezier(.2,.8,.3,1), opacity .2s; z-index: 2; }
+.ac-dock__pill > i { transition: transform 777ms linear(0, 0.038, 0.137, 0.273, 0.428, 0.585, 0.733, 0.863, 0.97, 1.053, 1.11, 1.146, 1.161, 1.161, 1.15, 1.13, 1.106, 1.08, 1.055, 1.032, 1.013, 0.997, 0.986, 0.979, 0.975, 0.973, 0.974, 0.977, 0.981, 0.985, 0.989, 0.993, 0.996, 0.999, 1.001, 1.003, 1.004, 1.004, 1.004, 1.004, 1), background-color .25s, box-shadow .25s; }
+.ac-dock__pill.is-lens > i { transform: scale(1.16, 1.12); background: rgba(255,255,255,.17);
+  box-shadow: 0 8px 22px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.32), inset 0 -1px 0 rgba(255,255,255,.08), inset 0 0 0 1px rgba(255,255,255,.14);
+  backdrop-filter: blur(2px) saturate(160%) brightness(1.15); -webkit-backdrop-filter: blur(2px) saturate(160%) brightness(1.15); }
+:root:not([data-theme="dark"]) .ac-dock__pill.is-lens > i { background: rgba(255,255,255,.55); box-shadow: 0 8px 22px rgba(20,20,24,.18), inset 0 1px 0 #fff, inset 0 0 0 1px rgba(0,0,0,.06); }
+.ac-dock__bar.is-dragging .ac-dock__item svg { transition: width var(--spring-soft-d) var(--spring-soft), height var(--spring-soft-d) var(--spring-soft), transform 777ms linear(0, 0.038, 0.137, 0.273, 0.428, 0.585, 0.733, 0.863, 0.97, 1.053, 1.11, 1.146, 1.161, 1.161, 1.15, 1.13, 1.106, 1.08, 1.055, 1.032, 1.013, 0.997, 0.986, 0.979, 0.975, 0.973, 0.974, 0.977, 0.981, 0.985, 0.989, 0.993, 0.996, 0.999, 1.001, 1.003, 1.004, 1.004, 1.004, 1.004, 1); }
+.ac-dock__bar.is-dragging .ac-dock__item[aria-current="page"] svg { animation: none; }
+
+/* ── Add to vocabulary: the plus folds away and the tick draws in ── */
+.ac-sheet__action { transition: background-color .3s ease, color .3s ease, box-shadow .3s ease; }
+.ac-sheet__action[data-on="true"] { background: color-mix(in oklab, var(--a-green) 20%, var(--a-card-3)); color: var(--a-green); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--a-green) 45%, transparent); animation: ac-pop 777ms linear(0, 0.038, 0.137, 0.273, 0.428, 0.585, 0.733, 0.863, 0.97, 1.053, 1.11, 1.146, 1.161, 1.161, 1.15, 1.13, 1.106, 1.08, 1.055, 1.032, 1.013, 0.997, 0.986, 0.979, 0.975, 0.973, 0.974, 0.977, 0.981, 0.985, 0.989, 0.993, 0.996, 0.999, 1.001, 1.003, 1.004, 1.004, 1.004, 1.004, 1) both; }
+.ac-addtick { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.ac-addtick__v, .ac-addtick__h { transform-origin: 12px 12px; transition: transform 770ms linear(0, 0.027, 0.096, 0.193, 0.307, 0.427, 0.546, 0.658, 0.759, 0.846, 0.92, 0.979, 1.024, 1.056, 1.078, 1.09, 1.095, 1.093, 1.087, 1.079, 1.068, 1.057, 1.046, 1.035, 1.025, 1.016, 1.009, 1.003, 0.999, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 0.996, 1), opacity .18s ease; }
+.ac-addtick__ok { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset 340ms cubic-bezier(.3,.7,.2,1), opacity .1s; }
+.ac-sheet__action[data-on="true"] .ac-addtick__v { transform: rotate(90deg) scale(0); opacity: 0; }
+.ac-sheet__action[data-on="true"] .ac-addtick__h { transform: rotate(90deg) scale(0); opacity: 0; }
+.ac-sheet__action[data-on="true"] .ac-addtick__ok { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset 380ms cubic-bezier(.3,.7,.2,1) 120ms, opacity .05s 120ms; }
+/* the line is always there, so the sheet never changes height when a word is saved */
+.ac-saved-note { opacity: 0; transform: translateY(4px) scale(.94); transition: opacity .2s ease, transform var(--spring-pill-d) var(--spring-pill); }
+.ac-saved-note[data-shown="true"] { opacity: 1; transform: none; transition-delay: .12s; }
+
+/* ── Filters and menus (bank) ── */
+.ac-filters { margin-top: 14px; display: grid; gap: 10px; animation: ac-pop-in var(--spring-pill-d) var(--spring-pill) both; transform-origin: top center; }
+.ac-searchfield { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 6px 0 15px; border-radius: 999px; background: var(--a-card-2); border: 1px solid var(--a-line-2); color: var(--a-ink-2); }
+.ac-searchfield:focus-within { border-color: var(--a-ink-3); }
+.ac-searchfield input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--a-ink); font: inherit; font-size: 16px; }
+.ac-searchfield input::placeholder { color: var(--a-ink-3); }
+.ac-searchfield button { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--a-card-3); color: var(--a-ink-2); }
+.ac-chiprow { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 0 20px 2px; }
+.ac-chiprow::-webkit-scrollbar { display: none; }
+.ac-menu-pill { position: relative; flex: none; display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 13px; border-radius: 999px; background: var(--a-card-2); border: 1px solid var(--a-line-2); color: var(--a-ink); font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .2s, border-color .2s, color .2s; }
+.ac-menu-pill svg { color: var(--a-ink-3); }
+.ac-menu-pill[data-on="true"] { background: var(--a-ink); border-color: var(--a-ink); color: var(--a-bg); }
+.ac-menu-pill[data-on="true"] svg { color: inherit; }
+.ac-menu-pill select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.ac-menu { position: absolute; right: 0; top: 54px; z-index: 30; min-width: 220px; padding: 6px; border-radius: 16px; background: var(--a-glass);
+  backdrop-filter: blur(24px) saturate(185%); -webkit-backdrop-filter: blur(24px) saturate(185%); box-shadow: var(--a-glass-shadow), inset 0 0 0 1px rgba(255,255,255,.08);
+  transform-origin: top right; animation: ac-menu-in var(--spring-pill-d) var(--spring-pill) both; }
+@keyframes ac-menu-in { from { opacity: 0; transform: scale(.6); } }
+.ac-menu a { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 42px; padding: 0 12px; border-radius: 10px; font-size: 16px; color: var(--a-ink); }
+.ac-menu a + a { box-shadow: 0 -1px 0 var(--a-line); }
+.ac-menu a:hover { background: var(--a-card-3); box-shadow: none; }
+.ac-menu a[aria-checked="true"] { font-weight: 600; }
+details[open] > summary.ac-circle { background: var(--a-card-3); }
+.ac-empty.ac-card { margin-top: 18px; padding: 26px 20px; display: grid; justify-items: center; gap: 6px; }
+.ac-empty.ac-card h2 { font-size: 18px; margin: 0; }
+.ac-empty.ac-card p { margin: 0 0 10px; font-size: 14px; max-width: 32ch; }
+.ac-seg-ctl > a, .ac-seg-ctl > button { font-weight: 400; font-size: 14px; }
+.ac-searchfield input:focus, .ac-searchfield input:focus-visible { outline: none; box-shadow: none; }
+.ac-menu { background: color-mix(in oklab, var(--a-card-2) 94%, transparent); }

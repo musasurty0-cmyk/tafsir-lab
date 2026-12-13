@@ -22,7 +22,7 @@ export default async function GrammarLevel({ params }: { params: Promise<{ level
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href="/arabic/bank?tab=grammar" className="ac-circle" aria-label="Back to grammar"><ChevronLeft /></Link>
+        <Link transitionTypes={["nav-back"]} href="/arabic/bank?tab=grammar" className="ac-circle" aria-label="Back to grammar"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>Level {lv.id.slice(1)} · {lv.titleEn}</b></div><span />
       </header>
       {rules.length === 0 && <div className="ac-empty"><h2>No rules published for this level yet.</h2><p>{lv.description}</p></div>}

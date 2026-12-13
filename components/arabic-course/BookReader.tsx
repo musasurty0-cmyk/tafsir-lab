@@ -38,7 +38,7 @@ export default function BookReader({ book, chapter, next, words, status, stagesD
   return (
     <div className="ac-page" style={{ paddingBottom: 170 }}>
       <header className="ac-top">
-        <Link href={`/arabic/books/${book.id}`} className="ac-circle" aria-label="Back to the book"><ChevronLeft /></Link>
+        <Link transitionTypes={["nav-back"]} href={`/arabic/books/${book.id}`} className="ac-circle" aria-label="Back to the book"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>{book.titleEn}</b><small>{chapter.titleEn}</small></div><span />
       </header>
       <div style={{ textAlign: "center", margin: "4px 0 14px" }}>

@@ -7,10 +7,16 @@
  * tapped (before the next page has arrived), the four tabs are prefetched in
  * full so the switch itself is instant, and on the dictionary the bar folds
  * into a home circle while the search circle opens into the field (screen 29).
+ *
+ * The pill can also be dragged: it lifts into a larger glass lens that follows
+ * the finger, lights the tab beneath it, and springs into the nearest slot on
+ * release. Pages change with a view transition: sideways in the direction the
+ * pill travelled, back the other way, and a spring rise for anything opened
+ * from a page. The dock itself never moves.
  */
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, ViewTransition, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 
 type Ic = (p: { on: boolean }) => ReactNode;
 const svg = (children: ReactNode) => (
@@ -121,26 +127,69 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
   const search = pending === "search" || (pending === null && path === DICT);
   const active = search ? -1 : typeof pending === "number" ? pending : current;
 
+  // ── drag the pill across the bar ──
+  const router = useRouter();
+  const bar = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x0: number; left: number; width: number; moved: boolean; id: number } | null>(null);
+  const swallow = useRef(false);
+  const [lens, setLens] = useState<number | null>(null);        // pill centre in px from the bar's left edge
+  const geo = (width: number) => { const edge = 7.5, slot = (width - edge * 2) / TABS.length; return { edge, slot }; };
+  const slotAt = (x: number, width: number) => { const { edge, slot } = geo(width); return Math.max(0, Math.min(TABS.length - 1, Math.round((x - edge - slot / 2) / slot))); };
+  const go = (i: number) => {
+    if (i === active || i < 0) return;
+    setPending(i);
+    router.push(TABS[i].href, { transitionTypes: [i > (active < 0 ? 0 : active) ? "tab-right" : "tab-left"] });
+  };
+  const onDown = (e: RPointerEvent<HTMLDivElement>) => {
+    if (search || e.button !== 0 || !bar.current) return;
+    const r = bar.current.getBoundingClientRect();
+    drag.current = { x0: e.clientX, left: r.left, width: r.width, moved: false, id: e.pointerId };
+  };
+  const onMove = (e: RPointerEvent<HTMLDivElement>) => {
+    const d = drag.current; if (!d) return;
+    if (!d.moved) { if (Math.abs(e.clientX - d.x0) < 7) return; d.moved = true; bar.current?.setPointerCapture(d.id); }
+    const { edge, slot } = geo(d.width);
+    setLens(Math.max(edge + slot / 2, Math.min(d.width - edge - slot / 2, e.clientX - d.left)));
+  };
+  const onUp = (e: RPointerEvent<HTMLDivElement>) => {
+    const d = drag.current; drag.current = null;
+    if (!d?.moved) return;
+    swallow.current = true; setTimeout(() => { swallow.current = false; }, 0);
+    const i = slotAt(e.clientX - d.left, d.width);
+    setLens(null);
+    go(i);
+  };
+  const lensSlot = lens !== null && bar.current ? slotAt(lens, bar.current.getBoundingClientRect().width) : null;
+  const lit = lensSlot ?? active;
+
   return (
     <div className="ac-app" style={{ "--ar-scale": fontScale, "--ar-lh": lineHeight } as CSSProperties}>
-      {children}
+      <ViewTransition key={path} default="none"
+        enter={{ "tab-right": "ac-vt-right", "tab-left": "ac-vt-left", "nav-back": "ac-vt-back", default: "ac-vt-push" }}
+        exit={{ "tab-right": "ac-vt-right", "tab-left": "ac-vt-left", "nav-back": "ac-vt-back", default: "ac-vt-push" }}>
+        <div className="ac-route">{children}</div>
+      </ViewTransition>
       {DOCKED(path) && (
         <nav className={`ac-dock${search ? " is-search" : ""}`} aria-label="Arabic">
-          <div className="ac-dock__bar ac-glass">
-            <span className="ac-dock__pill" style={{ "--i": Math.max(0, active), opacity: active < 0 ? 0 : 1 } as CSSProperties} aria-hidden="true">
+          <div ref={bar} className={`ac-dock__bar ac-glass${lens !== null ? " is-dragging" : ""}`}
+            onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; setLens(null); }}
+            onClickCapture={(e) => { if (swallow.current) { e.preventDefault(); e.stopPropagation(); } }}>
+            <span className={`ac-dock__pill${lens !== null ? " is-lens" : ""}`} aria-hidden="true"
+              style={{ "--i": Math.max(0, active), "--lens": lens !== null ? `${lens}px` : undefined, opacity: active < 0 && lens === null ? 0 : 1 } as CSSProperties}>
               <i key={active} />
             </span>
             {TABS.map(({ href, label, Icon }, i) => (
-              <Link key={href} href={href} prefetch className="ac-dock__item" aria-label={label} title={label}
+              <Link key={href} href={href} prefetch draggable={false} className="ac-dock__item" aria-label={label} title={label}
+                transitionTypes={[i > (active < 0 ? 0 : active) ? "tab-right" : "tab-left"]}
                 aria-current={active === i ? "page" : undefined} tabIndex={search && i > 0 ? -1 : undefined}
                 onClick={() => { if (i !== active) setPending(i); }}>
-                <Icon on={active === i} />
+                <Icon on={lit === i} />
               </Link>
             ))}
           </div>
           <div className="ac-dock__search ac-glass">
             <span className="ac-dock__glyph"><SearchIc /></span>
-            {!search && <Link href={DICT} prefetch className="ac-dock__hit" aria-label="Dictionary search" title="Dictionary" onClick={() => setPending("search")} />}
+            {!search && <Link href={DICT} prefetch transitionTypes={["tab-right"]} className="ac-dock__hit" aria-label="Dictionary search" title="Dictionary" onClick={() => setPending("search")} />}
             <div id="ac-dock-field" className="ac-dock__field" />
           </div>
         </nav>

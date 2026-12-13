@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Copy, Dices, X } from "lucide-react";
+import { ChevronDown, Copy, Dices, Search, X } from "lucide-react";
 import { Donut, StatusList, STATUS_TEXT, WordRow } from "./bits";
 import type { WordRow as W } from "@/lib/services/arabic-course/learner";
 import type { WordStatus } from "@/lib/arabic-course/fsrs";
@@ -13,6 +13,8 @@ import { searchKey } from "@/lib/arabic-course/arabic";
 
 const ORDER: WordStatus[] = ["new", "needs_practice", "learning", "mastered"];
 type Sort = "status" | "due" | "alpha" | "recent" | "freq";
+
+const SORT_TEXT: Record<Sort, string> = { status: "By status", due: "Due soonest", alpha: "Alphabetical", recent: "Recently added", freq: "Most in the Qurʾān" };
 
 export default function VocabBank({ words, counts, searching, onCloseSearch }: { words: W[]; counts: Record<WordStatus, number> & { total: number }; searching: boolean; onCloseSearch: () => void }) {
   const [q, setQ] = useState("");
@@ -53,29 +55,41 @@ export default function VocabBank({ words, counts, searching, onCloseSearch }: {
         <Link href="/arabic/review?custom=1" className="ac-circle" style={{ width: 51, height: 51 }} aria-label="Custom review: choose words, size and direction"><Dices /></Link>
       </div>
       {searching && (
-        <div className="ac-card" style={{ marginTop: 14, display: "grid", gap: 10 }}>
-          <div className="ac-row" style={{ gap: 8 }}>
-            <input autoFocus className="ac-type" style={{ minHeight: 46, fontSize: 17, fontFamily: "var(--font-sans)", direction: "ltr", textAlign: "left" }} placeholder="Search your words: Arabic, English or Latin letters" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search your words" />
-            <button className="ac-circle" aria-label="Close search and filters" onClick={() => { setQ(""); setStatus("all"); setTopic(0); setOnlyQuran(false); setOnlyBm(false); setOnlyDue(false); setSort("status"); onCloseSearch(); }}><X /></button>
+        <div className="ac-filters">
+          <div className="ac-searchfield">
+            <Search size={18} aria-hidden="true" />
+            <input autoFocus placeholder="Arabic, English or Latin letters" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search your words" enterKeyHint="search" />
+            <button type="button" aria-label="Close search and filters" onClick={() => { setQ(""); setStatus("all"); setTopic(0); setOnlyQuran(false); setOnlyBm(false); setOnlyDue(false); setSort("status"); onCloseSearch(); }}><X size={16} /></button>
           </div>
-          <div className="ac-row" style={{ flexWrap: "wrap", gap: 8 }}>
-            <select className="ac-select" style={{ height: 40, fontSize: 14 }} value={status} onChange={(e) => setStatus(e.target.value as WordStatus | "all")} aria-label="Status">
-              <option value="all">Any status</option>{ORDER.map((s) => <option key={s} value={s}>{STATUS_TEXT[s]}</option>)}
-            </select>
-            {topics.length > 0 && <select className="ac-select" style={{ height: 40, fontSize: 14 }} value={topic} onChange={(e) => setTopic(Number(e.target.value))} aria-label="Topic">
-              <option value={0}>Any topic</option>{topics.map((t) => <option key={t} value={t}>Topic {t}</option>)}
-            </select>}
-            <select className="ac-select" style={{ height: 40, fontSize: 14 }} value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort">
-              <option value="status">By status</option><option value="due">Due soonest</option><option value="alpha">Alphabetical</option><option value="recent">Recently added</option><option value="freq">Most frequent in the Qurʾān</option>
-            </select>
-            <label className="ac-row" style={{ gap: 6, fontSize: 14 }}><input type="checkbox" checked={onlyDue} onChange={(e) => setOnlyDue(e.target.checked)} /> Due today</label>
-            <label className="ac-row" style={{ gap: 6, fontSize: 14 }}><input type="checkbox" checked={onlyQuran} onChange={(e) => setOnlyQuran(e.target.checked)} /> In the Qurʾān</label>
-            <label className="ac-row" style={{ gap: 6, fontSize: 14 }}><input type="checkbox" checked={onlyBm} onChange={(e) => setOnlyBm(e.target.checked)} /> Bookmarked</label>
+          <div className="ac-chiprow">
+            <label className="ac-menu-pill" data-on={status !== "all"}>
+              <span>{status === "all" ? "Status" : STATUS_TEXT[status][0].toUpperCase() + STATUS_TEXT[status].slice(1)}</span><ChevronDown size={14} aria-hidden="true" />
+              <select value={status} onChange={(e) => setStatus(e.target.value as WordStatus | "all")} aria-label="Status">
+                <option value="all">Any status</option>{ORDER.map((s) => <option key={s} value={s}>{STATUS_TEXT[s]}</option>)}
+              </select>
+            </label>
+            {topics.length > 0 && (
+              <label className="ac-menu-pill" data-on={topic !== 0}>
+                <span>{topic ? `Topic ${topic}` : "Topic"}</span><ChevronDown size={14} aria-hidden="true" />
+                <select value={topic} onChange={(e) => setTopic(Number(e.target.value))} aria-label="Topic">
+                  <option value={0}>Any topic</option>{topics.map((t) => <option key={t} value={t}>Topic {t}</option>)}
+                </select>
+              </label>
+            )}
+            <label className="ac-menu-pill" data-on={sort !== "status"}>
+              <span>{SORT_TEXT[sort]}</span><ChevronDown size={14} aria-hidden="true" />
+              <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort">
+                {(Object.keys(SORT_TEXT) as Sort[]).map((k) => <option key={k} value={k}>{SORT_TEXT[k]}</option>)}
+              </select>
+            </label>
+            <button type="button" className="ac-menu-pill" aria-pressed={onlyDue} data-on={onlyDue} onClick={() => setOnlyDue((v) => !v)}>Due today</button>
+            <button type="button" className="ac-menu-pill" aria-pressed={onlyQuran} data-on={onlyQuran} onClick={() => setOnlyQuran((v) => !v)}>In the Qurʾān</button>
+            <button type="button" className="ac-menu-pill" aria-pressed={onlyBm} data-on={onlyBm} onClick={() => setOnlyBm((v) => !v)}>Bookmarked</button>
           </div>
         </div>
       )}
       <p className="sr-only" aria-live="polite">{list.length} words</p>
-      {words.length === 0 && <div className="ac-empty"><h2>Your vocabulary is empty.</h2><p>Finish your first lesson and its words appear here, ready to review.</p><Link className="ac-btn" href="/arabic">Go to your lesson</Link></div>}
+      {words.length === 0 && <div className="ac-empty ac-card"><h2>Your vocabulary is empty.</h2><p>Finish your first lesson and its words appear here, ready to review.</p><Link className="ac-btn ac-btn--sm" href="/arabic">Go to your lesson</Link></div>}
       {words.length > 0 && list.length === 0 && <div className="ac-empty"><h2>No words match.</h2><p>{filtered ? "Clear a filter or search for something else. To look up any word, use the dictionary." : ""}</p><Link className="ac-link" href={`/arabic/dictionary${q ? `?q=${encodeURIComponent(q)}` : ""}`}>Search the dictionary ›</Link></div>}
       {groups.map((g) => (
         <section key={g.s ?? "all"}>

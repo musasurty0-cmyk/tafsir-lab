@@ -26,7 +26,7 @@ export default async function WordPage({ params }: { params: Promise<{ itemId: s
   return (
     <div className="ac-page">
       <header className="ac-top">
-        <Link href="/arabic/bank" className="ac-circle" aria-label="Back to vocabulary"><ChevronLeft /></Link>
+        <Link transitionTypes={["nav-back"]} href="/arabic/bank" className="ac-circle" aria-label="Back to vocabulary"><ChevronLeft /></Link>
         <div className="ac-top__title"><b>Word</b></div><span />
       </header>
       <div className="ac-card" style={{ textAlign: "center" }}>

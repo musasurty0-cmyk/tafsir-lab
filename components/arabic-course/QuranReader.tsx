@@ -132,7 +132,7 @@ export default function QuranReader({ chapter, firstPage, lastPage, startPage, j
   return (
     <div className="ac-page ac-page--wide" style={{ maxWidth: 820, paddingBottom: 120 }}>
       <header className="ac-top">
-        <Link href="/arabic/quran" className="ac-circle" aria-label="All sūrahs"><ChevronLeft /></Link>
+        <Link transitionTypes={["nav-back"]} href="/arabic/quran" className="ac-circle" aria-label="All sūrahs"><ChevronLeft /></Link>
         <div className="ac-top__title">
           <b>{chapter.name_simple} <span className="ac-ar" lang="ar" style={{ fontWeight: 400 }}>{chapter.name_arabic}</span></b>
           <small>Page {page}{juz ? `, Juzʾ ${juz}` : ""}</small>
