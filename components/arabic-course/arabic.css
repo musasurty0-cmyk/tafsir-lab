@@ -162,7 +162,7 @@ button.ac-chip:hover { filter: brightness(1.08); }
   transition: width var(--spring-soft-d) var(--spring-soft), height var(--spring-soft-d) var(--spring-soft), padding var(--spring-soft-d) var(--spring-soft); }
 .ac-dock__pill { position: absolute; z-index: 0; top: 5px; bottom: 5px; left: calc(var(--edge) + var(--slot) / 2 - var(--pill) / 2); width: var(--pill);
   transform: translateX(calc(var(--i) * var(--slot)));
-  transition: transform 420ms cubic-bezier(.32,.72,0,1), opacity .2s; pointer-events: none; }
+  transition: transform 380ms cubic-bezier(.4,0,.2,1), opacity .2s; pointer-events: none; }
 .ac-dock__pill > i { display: block; height: 100%; border-radius: 999px; background: var(--a-glass-pill);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.10), inset 0 -1px 0 rgba(0,0,0,.12);
 }
@@ -591,8 +591,8 @@ button.ac-chip:hover { filter: brightness(1.08); }
 /* held: the bar swells ~6 px a side and its glass lightens (fill ~22 -> ~36 in the recording) */
 .ac-dock__bar.is-dragging { scale: 1.04; background: rgba(255,255,255,.09); }
 :root:not([data-theme="dark"]) .ac-dock__bar.is-dragging { background: rgba(255,255,255,.82); }
-/* tap, timed at 60 fps: the pill clears into the lens in place, glides to the tab in ~100 ms (no overshoot),
-   holds, then the rim fades as the grey fill grows back at pill size. Drag: it follows the finger 1:1 */
+/* held: the pill clears into the lens where it is and glides under the finger; drag: it follows 1:1.
+   A plain tap never gets here: the pill just slides (380 ms, ease in and out) */
 .ac-dock__pill.is-lens { z-index: 2; transform: translateX(calc(var(--lens) - var(--edge) - var(--slot) / 2));
   transition: transform 240ms cubic-bezier(.32,.72,0,1), opacity .2s; }
 .ac-dock__pill.is-lens.is-follow { transition: transform 60ms linear, opacity .2s; }

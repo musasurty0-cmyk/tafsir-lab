@@ -8,13 +8,12 @@
  * full so the switch itself is instant, and on the dictionary the bar folds
  * into a home circle while the search circle opens into the field (screen 29).
  *
- * Touching the bar lifts the pill into a clear glass lens (measured from the
- * reference recording: about 92×71 over a 75×52 pill, so it spills past the
- * bar's edges, which swell a few px while held). The lens magnifies the icon
- * under it and glides into the nearest slot on release (no colour fringe or
- * shadow: the reference lens is clear with a thin rim). A tap shows the same
- * lens gliding to the tapped tab before it settles. No overshoot, no squash:
- * the owner asked for the reference's simple, smooth motion. A tab switch is instant, as in a native tab bar (the old page goes
+ * A tap slides the pill to the new tab: one smooth glide, nothing grows or
+ * swells (the owner: "it needs to slide, not bounce around"). Holding or
+ * dragging lifts the pill into a clear glass lens (measured from the reference
+ * recording: about 92×71 over a 75×52 pill, spilling past the bar, which swells
+ * a few px while held); the lens magnifies the icon under it and glides into
+ * the nearest slot on release. No overshoot, no squash. A tab switch is instant, as in a native tab bar (the old page goes
  * on tap, the new one fades in); anything opened from a page slides in from the
  * right and back out the same way. Transforms and opacity only, so it holds the
  * frame rate on a phone. The dock itself never moves.
@@ -159,9 +158,10 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
   const swallow = useRef(false);
   // the lens: centre in px from the bar's left edge, and whether it follows the finger
   const [lens, setLensState] = useState<{ x: number; follow: boolean } | null>(null);
-  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const setLens = (v: { x: number; follow: boolean } | null) => { if (settle.current) { clearTimeout(settle.current); settle.current = null; } setLensState(v); };
-  useEffect(() => () => { if (settle.current) clearTimeout(settle.current); }, []);
+  const hold = useRef<ReturnType<typeof setTimeout> | null>(null);   // a press becomes a lens only once held
+  const unhold = () => { if (hold.current) { clearTimeout(hold.current); hold.current = null; } };
+  const setLens = (v: { x: number; follow: boolean } | null) => { unhold(); setLensState(v); };
+  useEffect(() => unhold, []);
   const geo = (width: number) => { const edge = 7.5, slot = (width - edge * 2) / TABS.length; return { edge, slot }; };
   const slotAt = (x: number, width: number) => { const { edge, slot } = geo(width); return Math.max(0, Math.min(TABS.length - 1, Math.round((x - edge - slot / 2) / slot))); };
   const go = (i: number) => {
@@ -177,7 +177,8 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
     const i = slotAt(e.clientX - r.left, r.width);
     if (i !== active) warm(TABS[i].href);
     const { edge, slot } = geo(r.width);
-    setLens({ x: edge + slot * i + slot / 2, follow: false });   // the lens forms under the finger at once
+    unhold();
+    hold.current = setTimeout(() => { hold.current = null; setLensState({ x: edge + slot * i + slot / 2, follow: false }); }, 220);
   };
   const onMove = (e: RPointerEvent<HTMLDivElement>) => {
     const d = drag.current; if (!d) return;
@@ -188,10 +189,7 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
   const onUp = (e: RPointerEvent<HTMLDivElement>) => {
     const d = drag.current; drag.current = null;
     if (!d) return;
-    if (!d.moved) {                                   // a tap: let the lens finish its flight, then become the pill
-      settle.current = setTimeout(() => { settle.current = null; setLensState(null); }, 200);
-      return;
-    }
+    if (!d.moved && lens === null) { unhold(); return; }   // a tap: the link navigates, the pill slides
     swallow.current = true; setTimeout(() => { swallow.current = false; }, 0);
     const i = slotAt(e.clientX - d.left, d.width);
     setLens(null);
@@ -220,7 +218,7 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
             onClickCapture={(e) => { if (swallow.current) { e.preventDefault(); e.stopPropagation(); } }}>
             <span className={`ac-dock__pill${lens !== null ? " is-lens" : ""}${lens?.follow ? " is-follow" : ""}`} aria-hidden="true"
               style={{ "--i": Math.max(0, active), "--lens": lens !== null ? `${lens.x}px` : undefined, opacity: active < 0 && lens === null ? 0 : 1 } as CSSProperties}>
-              <i key={active} />
+              <i />
             </span>
             {TABS.map(({ href, label, Icon }, i) => (
               <Link key={href} href={href} prefetch draggable={false} className="ac-dock__item" aria-label={label} title={label}
