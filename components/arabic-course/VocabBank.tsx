@@ -3,6 +3,7 @@
  * The vocabulary bank (screen 25): every word introduced or saved, grouped by
  * status, with search, filters and sorting kept on this device.
  */
+import TabIntro from "./TabIntro";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Copy, Dices, Search, X } from "lucide-react";
@@ -46,12 +47,15 @@ export default function VocabBank({ words, counts, searching, onCloseSearch }: {
   const filtered = q || status !== "all" || topic || onlyQuran || onlyBm || onlyDue;
   return (
     <>
+      <TabIntro id="bank" title="Revision" icon={<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M7.5 3.6h9" fill="none" /><path d="M5.8 6.6h12.4" fill="none" /><rect x="4" y="9.6" width="16" height="11" rx="2.6" /></svg>}>
+        Words from your lessons come back here when they are due. A few minutes a day keeps them for good.
+      </TabIntro>
       <div className="ac-row" style={{ gap: 20, marginTop: 16 }}>
         <Donut counts={counts} />
         <StatusList counts={counts} />
       </div>
       <div className="ac-row" style={{ marginTop: 18 }}>
-        <Link href="/arabic/review" className="ac-btn ac-btn--quiet ac-grow" style={{ justifyContent: "flex-start", borderRadius: 14, height: 51, gap: 12, paddingLeft: 18 }}><Copy size={18} /> Review Flashcards</Link>
+        <Link href="/arabic/review?start=1" className="ac-btn ac-btn--quiet ac-grow" style={{ justifyContent: "flex-start", borderRadius: 14, height: 51, gap: 12, paddingLeft: 18 }}><Copy size={18} /> Review Flashcards</Link>
         <Link href="/arabic/review?custom=1" className="ac-circle" style={{ width: 51, height: 51 }} aria-label="Custom review: choose words, size and direction"><Dices /></Link>
       </div>
       {searching && (

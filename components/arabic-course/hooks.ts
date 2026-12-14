@@ -104,3 +104,23 @@ export function useDebouncedSave<T>(save: (v: T) => Promise<unknown>, delay = 80
   }, [run]);
   return { push, flush: run, state };
 }
+
+/**
+ * Turn a card over in 3D, as the reference's flashcards do (about 0.3 s, edge-on at the middle):
+ * a quarter turn away, the content swaps, a quarter turn back. With reduced motion it just swaps.
+ */
+export function flipCard(el: HTMLElement | null, swap: () => void) {
+  if (!el || typeof el.animate !== "function" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { swap(); return; }
+  el.getAnimations().forEach((a) => a.cancel());
+  const out = el.animate([{ transform: "perspective(900px) rotateY(0deg)" }, { transform: "perspective(900px) rotateY(90deg)" }], { duration: 140, easing: "cubic-bezier(.4,0,1,1)" });
+  // the swap must happen even if the first half never reports finishing (a hidden tab, an interrupted animation)
+  let done = false;
+  const half = () => {
+    if (done) return;
+    done = true;
+    swap();
+    el.animate([{ transform: "perspective(900px) rotateY(-90deg)" }, { transform: "perspective(900px) rotateY(0deg)" }], { duration: 170, easing: "cubic-bezier(0,0,.2,1)" });
+  };
+  out.onfinish = half;
+  setTimeout(half, 180);
+}

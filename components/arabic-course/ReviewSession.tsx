@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bookmark, BookmarkCheck, Check, ChevronLeft, ChevronRight, Hand, Minus, Share, Volume2, X, MessageSquareWarning } from "lucide-react";
 import Chips from "./Chips";
-import { api, useActiveTime, useArabicVoice } from "./hooks";
+import { api, flipCard, useActiveTime, useArabicVoice } from "./hooks";
 import type { Form } from "@/lib/arabic-course/types";
 
 interface Item {
@@ -87,7 +87,7 @@ export default function ReviewSession({ data, bookmarked: bm0 }: { data: Session
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest("input,textarea,[contenteditable]")) return;
-      if (e.key === " " || e.key === "Enter") { if ((e.target as HTMLElement)?.closest("button,a") && !(e.target as HTMLElement).classList.contains("ac-rcard")) return; e.preventDefault(); setRevealed((r) => !r); }
+      if (e.key === " " || e.key === "Enter") { if ((e.target as HTMLElement)?.closest("button,a") && !(e.target as HTMLElement).classList.contains("ac-rcard")) return; e.preventDefault(); flipCard(cardRef.current, () => setRevealed((r) => !r)); }
       else if (revealed && ["1", "2", "3"].includes(e.key)) grade(Number(e.key) as 1 | 2 | 3);
       else if (e.key === "ArrowRight") move(cur + 1);
       else if (e.key === "ArrowLeft") move(cur - 1);
@@ -112,7 +112,7 @@ export default function ReviewSession({ data, bookmarked: bm0 }: { data: Session
     if (!s) return;
     const dx = e.clientX - s.x, dt = Math.max(1, Date.now() - s.t);
     const fast = Math.abs(dx) / dt > 0.9 && Math.abs(dx) > 50;
-    if (Math.abs(dx) < 6) { setRevealed((r) => !r); setDrag(0); return; }
+    if (Math.abs(dx) < 6) { setDrag(0); flipCard(cardRef.current, () => setRevealed((r) => !r)); return; }
     if (Math.abs(dx) >= threshold || fast) grade(dx < 0 ? 1 : 3); else setDrag(0);
   };
 

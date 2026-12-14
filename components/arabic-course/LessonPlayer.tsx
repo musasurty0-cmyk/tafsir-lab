@@ -21,7 +21,7 @@ import Reader, { StatusLegend } from "./Reader";
 import { highlight } from "./highlight";
 import Inspector, { type InspectWord } from "./Inspector";
 import QuestionView from "./Questions";
-import { api, useActiveTime, useArabicVoice, useDebouncedSave } from "./hooks";
+import { api, flipCard, useActiveTime, useArabicVoice, useDebouncedSave } from "./hooks";
 
 interface Draft { stage: string; card: number; seen: number[]; answers: Record<string, Answer>; attempt: string; version: number; active: number }
 interface WordInfo { id: string; lemma: string; gloss: string; senses: string[]; tr: string; pos: string; chips: string[]; forms: Form[]; root: string | null; pattern: string | null; quranCount: number | null }
@@ -200,7 +200,7 @@ export default function LessonPlayer(p: LessonPlayerProps) {
               <div
                 role="button" tabIndex={0} className="ac-flash"
                 aria-label={flipped ? `${card.gloss}. Tap to show the Arabic` : `${card.lemma}. Tap to reveal the meaning`}
-                onClick={() => { setFlipped((f) => !f); if (!draft.seen.includes(draft.card)) update({ seen: [...draft.seen, draft.card] }); }}
+                onClick={(e) => { flipCard(e.currentTarget as HTMLElement, () => setFlipped((f) => !f)); if (!draft.seen.includes(draft.card)) update({ seen: [...draft.seen, draft.card] }); }}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); (e.currentTarget as HTMLElement).click(); } }}
               >
                 <Chips ids={card.chips} stagesDone={stagesDone} ctx={{ teaching: lesson.stages, advanced: p.prefs.advancedChips }} />

@@ -543,7 +543,7 @@ button.ac-chip:hover { filter: brightness(1.08); }
 }
 .ac-opt, .ac-mitem, .ac-slot, .ac-wchip { transition: background-color .22s ease, color .22s ease, border-color .22s ease, box-shadow .22s ease; }
 @keyframes ac-pop { from { transform: scale(.94); } }
-.ac-flash__ar, .ac-flash__en, .ac-rcard__gloss, .ac-sheet__more, .ac-feedback { animation: ac-pop-in var(--spring-pill-d) var(--spring-pill) both; }
+.ac-sheet__more { animation: ac-pop-in var(--spring-pill-d) var(--spring-pill) both; }
 @keyframes ac-pop-in { from { opacity: 0; transform: scale(.9) translateY(6px); } }
 .ac-pop { transform-origin: top right; animation: ac-pop-in var(--spring-pill-d) var(--spring-pill) both; }
 .ac-toast { animation: ac-toast-in var(--spring-pill-d) var(--spring-pill) both; }
@@ -792,3 +792,14 @@ details[open] > summary.ac-circle { background: var(--a-card-3); }
   box-shadow: inset 0 0 0 .75px rgba(255,255,255,.1), inset 0 1px 0 rgba(255,255,255,.08); }
 :root:not([data-theme="dark"]) .ac-actionbar .ac-btn, :root:not([data-theme="dark"]) .ac-actionbar .ac-btn--go { background: rgba(255,255,255,.7); box-shadow: inset 0 0 0 .75px rgba(0,0,0,.08), 0 6px 20px rgba(20,20,24,.08); }
 .ac-results-sub { text-align: center; color: var(--a-ink-2); font-size: 15px; line-height: 1.45; margin: 8px auto 6px; max-width: 34ch; text-wrap: balance; }
+
+/* one-time tab card (the reference's "Revision" card): floats mid-screen over a light scrim */
+.ac-intro__scrim { position: fixed; inset: 0; z-index: 44; background: rgba(0,0,0,.35); animation: ac-fade-in .2s ease both; }
+.ac-intro { position: fixed; z-index: 45; left: 20px; right: 20px; top: 50%; max-width: 560px; margin: 0 auto; transform: translateY(-50%);
+  background: var(--a-card); border-radius: 22px; padding: 18px 18px 16px; box-shadow: 0 24px 60px rgba(0,0,0,.5), inset 0 0 0 .75px rgba(255,255,255,.08);
+  animation: ac-fade-in .22s ease both; }
+.ac-intro h2 { font-size: 18px; font-weight: 600; margin: 0; }
+.ac-intro p { color: var(--a-ink-2); font-size: 15px; line-height: 1.5; margin: 12px 0 14px; }
+.ac-intro__icon { width: 34px; height: 34px; border-radius: 10px; background: var(--a-card-3); display: grid; place-items: center; color: var(--a-ink); }
+.ac-intro .ac-btn { background: var(--a-card-2); color: var(--a-ink); }
+@keyframes ac-fade-in { from { opacity: 0; } }

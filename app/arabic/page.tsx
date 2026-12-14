@@ -48,7 +48,7 @@ export default async function ArabicHome() {
           <div className="ac-tile__label">Quran</div>
           <div className="ac-tile__value">{h.coverage.available ? `${h.coverage.weighted.toFixed(1)}%` : "–"}{h.coverage.weighted > 0 && <Up />}</div>
         </Link>
-        <Link href="/arabic/review" className="ac-tile ac-card--link">
+        <Link href="/arabic/review?start=1" className="ac-tile ac-card--link">
           <div className="ac-tile__label">Words due</div>
           <div className="ac-tile__value">{h.due}</div>
         </Link>

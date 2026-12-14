@@ -1,13 +1,13 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ChevronLeft } from "lucide-react";
 import { api } from "./hooks";
 
 /** Before a session: how many, which way round, scheduled or practice. */
-export default function ReviewStart({ due, total, bookmarked, direction, size, nextLesson, topics }: {
-  due: number; total: number; bookmarked: number; direction: "ar-en" | "en-ar"; size: number; nextLesson: string | null; topics: { n: number; count: number }[];
+export default function ReviewStart({ due, total, bookmarked, direction, size, nextLesson, topics, autoStart = false }: {
+  autoStart?: boolean; due: number; total: number; bookmarked: number; direction: "ar-en" | "en-ar"; size: number; nextLesson: string | null; topics: { n: number; count: number }[];
 }) {
   const router = useRouter();
   const [dir, setDir] = useState(direction);
@@ -16,16 +16,22 @@ export default function ReviewStart({ due, total, bookmarked, direction, size, n
   const [scope, setScope] = useState<"all" | "bookmarked" | `t${number}`>("all");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const go = async () => {
+  const go = async (): Promise<boolean> => {
     setBusy(true); setErr(null);
     try {
       const r = await api<{ session: { id: string } | null; reason?: string }>("review/start", {
         mode, size: n, direction: dir, ...(scope === "bookmarked" ? { bookmarked: true } : scope.startsWith("t") ? { topic: Number(scope.slice(1)) } : {}),
       });
-      if (!r.session) { setErr(r.reason === "none_due" ? "Nothing in that set is due. Try practice instead." : "No words in that set yet."); setBusy(false); return; }
+      if (!r.session) { setErr(r.reason === "none_due" ? "Nothing in that set is due. Try practice instead." : "No words in that set yet."); setBusy(false); return false; }
       router.refresh();
-    } catch (e) { setErr((e as Error).message); setBusy(false); }
+      return true;
+    } catch (e) { setErr((e as Error).message); setBusy(false); return false; }
   };
+  // "Review Flashcards" goes straight into the cards, as in the reference; the custom button keeps this screen
+  const auto = useRef(autoStart && total > 0);
+  const [starting, setStarting] = useState(autoStart && total > 0);
+  useEffect(() => { if (auto.current) { auto.current = false; void go().then((ok) => { if (!ok) setStarting(false); }); } });
+  if (starting) return <div className="ac-page" aria-busy="true" />;
   if (total === 0) return (
     <div className="ac-page">
       <header className="ac-top"><Link transitionTypes={["nav-back"]} href="/arabic/bank" className="ac-circle" aria-label="Back"><ChevronLeft /></Link><div className="ac-top__title"><b>Review</b></div><span /></header>

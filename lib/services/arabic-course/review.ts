@@ -183,6 +183,9 @@ export async function summary(userId: string, sessionId: string) {
     queued: sess.queue.length,
     again: counts[1], hard: counts[2], good: counts[3],
     minutes: Math.max(0, Math.round((end.getTime() - sess.startedAt.getTime()) / 60000)),
+    seconds: Math.max(0, Math.round((end.getTime() - sess.startedAt.getTime()) / 1000)),
+    queue: sess.queue, direction: sess.direction,
+    nextLesson: (await Learner.course(userId)).state.next,
     trouble: rs.filter((r) => r.rating === 1).map((r) => ({ itemId: r.itemId, ar: lex.get(r.itemId)?.lemma ?? r.itemId, gloss: lex.get(r.itemId)?.gloss ?? "" })),
     remainingDue: await Learner.dueCount(userId),
   };
