@@ -132,7 +132,6 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
        - The particles فِي مِنْ إِلَى عَلَى عَنْ بِ لِ كَ carry the `jarr` chip.
        - All 238 tags were checked; the ones ending in a fatḥa are all diptotes.
      - **Dev aid:** `npx tsx scripts/arabic-course-tokens.mts ../arabic-data/content <lessonPrefix>` prints how every reading word resolved.
-     - **Before L1:** lessons with no new words currently show an empty vocabulary stage; skip it in LessonPlayer.
    - **Readability standard (owner asked 13 Dec: "by the end of each level should you be able to read all of the books in that level?").** Agreed target for each available book at the end of its level:
      - all its grammar is taught by then (or the book moves level);
      - about 80–85% of its word tokens are learnt in lessons;
@@ -155,6 +154,7 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
      | 7 | Endings and definite nouns | 64, 55, 68, 67 |
      | 8 | Verbs | 69, 70, 52 |
 
+     - **Ch 4 DONE (14 Dec):** 4 lessons. Rule 61 (3 stages: إِنْ + jazm, the answer with فَـ, إِذَا and لَوْ); 47:7, sūrat an-Naṣr, Nawawī ḥadīth 19. Watch for id clashes: `idha` and `jaa` were already إِيذَاءٌ and جَاعَ, so the new ones are `idha_c` and `jaa_v`.
      - **Ch 3 DONE (14 Dec):** 5 lessons. Rules 59 (2 stages), 58 (2) and 60; 9:40 and 112:3–4. Matcher: a word with tanwīn is never a verb (وَلَدٍ). LessonPlayer now skips the card stage when a lesson has no new words (needed for L1).
      - **Ch 2 DONE (13 Dec):** 4 lessons. Rules 53 (past, present) and 54; 2:183 and 4:28. A forced lexeme can drop chips that do not fit the form (`{present,-past}`).
      - **Ch 1 DONE (13 Dec):** 5 lessons; 2:153, 2:173, 49:10, and Nawawī ḥadīth 1. Matcher: لَـ with a fatḥa is the lām of emphasis (`la_t`), not لِـ, except before a bare pronoun (لَكُمْ).
