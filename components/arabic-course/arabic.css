@@ -647,3 +647,81 @@ details[open] > summary.ac-circle { background: var(--a-card-3); }
 .ac-ghost .ac-ghost__sub { width: 32%; height: 12px; border-radius: 6px; border: 0; background: var(--a-card-2); margin: -4px 0 8px; }
 .ac-ghost .ac-ghost__card:first-of-type { height: 150px; }
 .ac-ghost[data-to="/arabic/bank"] { padding-top: calc(env(safe-area-inset-top) + 8px + 66px); }
+
+/* ── Liquid glass home (owner, 14 Dec 2026: "everything that shows on the phone should be liquid glass") ──
+   Every surface on the Arabic home is glass: the continue card, the stat tiles, the reading row, the week,
+   the heat map, the review ring card, the buttons and the settings circle. Glass needs something behind it
+   to bend, so the home gets a quiet ambient backdrop the tiles blur and saturate. A rim catches light on the
+   top edge; a specular highlight follows the finger (HomeGlass.tsx sets --mx/--my); a press sinks and springs
+   back. Translated to CSS from Apple's Liquid Glass principles (the skill is SwiftUI-only). */
+.ac-home { position: relative; isolation: isolate;
+  --lg-a1: rgba(76,195,138,.07); --lg-a2: rgba(110,140,255,.06); --lg-a3: rgba(255,190,120,.05);
+  --lg-top: rgba(255,255,255,.62); --lg-bot: rgba(255,255,255,.42); --lg-hover: rgba(255,255,255,.72);
+  --lg-hi: rgba(255,255,255,.95); --lg-lo: rgba(0,0,0,.04); --lg-edge: rgba(0,0,0,.06);
+  --lg-shadow: 0 8px 26px rgba(20,20,24,.09), 0 1px 2px rgba(20,20,24,.06);
+  --lg-rim: linear-gradient(165deg, rgba(255,255,255,1), rgba(255,255,255,.4) 38%, rgba(255,255,255,.15) 62%, rgba(255,255,255,.7));
+  --lg-spec: rgba(255,255,255,.55); --lg-chip: rgba(255,255,255,.5);
+  --lg-btn: rgba(18,18,20,.86); --lg-btn-ink: #fff; }
+[data-theme="dark"] .ac-home {
+  --lg-a1: rgba(76,195,138,.16); --lg-a2: rgba(110,140,255,.11); --lg-a3: rgba(255,190,120,.06);
+  --lg-top: rgba(255,255,255,.085); --lg-bot: rgba(255,255,255,.035); --lg-hover: rgba(255,255,255,.12);
+  --lg-hi: rgba(255,255,255,.2); --lg-lo: rgba(255,255,255,.04); --lg-edge: rgba(255,255,255,.07);
+  --lg-shadow: 0 12px 32px rgba(0,0,0,.42), 0 1px 2px rgba(0,0,0,.35);
+  --lg-rim: linear-gradient(165deg, rgba(255,255,255,.34), rgba(255,255,255,.08) 38%, rgba(255,255,255,.03) 62%, rgba(255,255,255,.16));
+  --lg-spec: rgba(255,255,255,.16); --lg-chip: rgba(255,255,255,.06);
+  --lg-btn: rgba(244,244,246,.9); --lg-btn-ink: #0d0d0f; }
+
+/* the light the glass bends: three soft pools that drift very slowly */
+.ac-home__ambient { position: fixed; inset: -10%; z-index: -1; pointer-events: none;
+  background: radial-gradient(42% 30% at 18% 14%, var(--lg-a1), transparent 72%),
+              radial-gradient(40% 34% at 88% 52%, var(--lg-a2), transparent 72%),
+              radial-gradient(50% 30% at 30% 92%, var(--lg-a3), transparent 72%);
+  animation: lg-drift 36s ease-in-out infinite alternate; }
+@keyframes lg-drift { to { transform: translate3d(2.5%, -3%, 0) scale(1.06); } }
+
+/* the glass itself */
+.ac-home :is(.ac-continue, .ac-tile, .ac-card), .ac-home .ac-week__day, .ac-home .ac-circle, .ac-home .ac-btn {
+  position: relative; isolation: isolate; border: 0;
+  background: linear-gradient(180deg, var(--lg-top), var(--lg-bot));
+  -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-hi), inset 0 -1px 0 var(--lg-lo), inset 0 0 0 .5px var(--lg-edge);
+  transition: transform .5s cubic-bezier(.34,1.56,.64,1), background .25s ease, box-shadow .25s ease; }
+/* rim: light catching the top edge, fading round the sides (same mask as the dock) */
+.ac-home :is(.ac-continue, .ac-tile, .ac-card, .ac-circle, .ac-btn)::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+  background: var(--lg-rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+/* specular highlight where the finger is */
+.ac-home :is(.ac-continue, .ac-tile, .ac-card, .ac-circle, .ac-btn)::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+  background: radial-gradient(160px circle at var(--mx, 50%) var(--my, 0%), var(--lg-spec), transparent 65%);
+  opacity: var(--lg-glow, 0); transition: opacity .35s ease; }
+.ac-home :is(a, button):is(.ac-tile, .ac-card, .ac-circle, .ac-btn):hover, .ac-home .ac-card--link:hover { background: linear-gradient(180deg, var(--lg-hover), var(--lg-bot)); }
+.ac-home :is(a, button):is(.ac-tile, .ac-card, .ac-circle, .ac-btn):active { transform: scale(.965); transition-duration: .12s; }
+.ac-home .ac-continue { border-radius: 22px; }
+.ac-home .ac-tile, .ac-home .ac-card { border-radius: 20px; }
+/* the primary button is tinted glass: the one strong surface on the page */
+.ac-home .ac-btn { background: var(--lg-btn); color: var(--lg-btn-ink); }
+.ac-home .ac-btn:hover { background: var(--lg-btn); filter: brightness(1.05); }
+.ac-home .ac-circle { background: linear-gradient(180deg, var(--lg-top), var(--lg-bot)); }
+/* small glass inside glass: the week and the heat map */
+.ac-home .ac-week__day { border-radius: 10px; background: var(--lg-chip); -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: inset 0 1px 0 var(--lg-hi), inset 0 0 0 .5px var(--lg-edge); }
+.ac-home .ac-week__day[data-done="true"] { box-shadow: inset 0 0 0 1.5px var(--a-ink-2), inset 0 1px 0 var(--lg-hi); }
+.ac-home .ac-heat i { background: var(--lg-chip); box-shadow: inset 0 1px 0 var(--lg-lo); }
+/* the little cover on the reading row stays solid: it is a book, not glass */
+.ac-home .ac-cover-mini { box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+
+/* the compact title that takes over when the large one scrolls away (iOS large-title collapse) */
+.ac-home-bar { position: fixed; z-index: 35; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 52px);
+  padding: env(safe-area-inset-top) max(20px, calc((100% - 640px) / 2 + 20px)) 0; display: flex; align-items: center; justify-content: space-between;
+  -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+  background: color-mix(in oklab, var(--a-bg) 72%, transparent);
+  -webkit-mask: linear-gradient(#000 70%, transparent); mask: linear-gradient(#000 70%, transparent);
+  opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity .22s ease, transform .22s ease; }
+.ac-home-bar[data-on="true"] { opacity: 1; transform: none; pointer-events: auto; }
+.ac-home-bar b { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+
+@media (prefers-reduced-transparency: reduce) {
+  .ac-home :is(.ac-continue, .ac-tile, .ac-card, .ac-circle) { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--a-card); }
+  .ac-home__ambient { display: none; }
+}

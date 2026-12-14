@@ -6,6 +6,7 @@ import * as Learner from "@/lib/services/arabic-course/learner";
 import * as Content from "@/lib/services/arabic-course/content";
 import Onboarding from "@/components/arabic-course/Onboarding";
 import { Donut, Up, Week, StatusList } from "@/components/arabic-course/bits";
+import HomeGlass from "@/components/arabic-course/HomeGlass";
 
 export default async function ArabicHome() {
   const { userId } = await getSession();
@@ -13,13 +14,15 @@ export default async function ArabicHome() {
   const first = (user?.name ?? "").trim().split(/\s+/)[0] || "there";
   if (!h.settings.onboarded) return <Onboarding name={first} hasAlphabet={cat.lessons.some((l) => l.levelId === "L1")} />;
   const max = Math.max(1, ...h.month.map((d) => d.minutes));
+  const subtitle = h.next ? (h.next.started ? "Pick up where you left off" : "Continue learning") : h.courseDone ? "You have finished every published lesson" : "Your course";
   return (
-    <div className="ac-page">
+    <div className="ac-page ac-home">
+      <HomeGlass title={h.next ? "Continue learning" : "Arabic"} />
       <div className="ac-row" style={{ justifyContent: "flex-end" }}>
         <Link href="/arabic/settings" className="ac-circle" aria-label="Arabic settings"><Settings /></Link>
       </div>
-      <h1 className="ac-h1" style={{ marginTop: 22 }}>Marhaba, {first}!</h1>
-      <p className="ac-sub">{h.next ? (h.next.started ? "Pick up where you left off" : "Continue learning") : h.courseDone ? "You have finished every published lesson" : "Your course"}</p>
+      <h1 className="ac-h1" id="ac-home-title" style={{ marginTop: 22 }}>Marhaba, {first}!</h1>
+      <p className="ac-sub">{subtitle}</p>
 
       {h.next ? (
         <section className="ac-continue">
