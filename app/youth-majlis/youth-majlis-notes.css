@@ -172,7 +172,7 @@
   .yn-index {
     top: 48px; z-index: 10; min-width: 0; margin: 0 -22px; padding: 8px 0;
     background: color-mix(in oklch, var(--bg) 86%, transparent);
-    backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
   }
   .yn-index-h { display: none; }
   .yn-index ol { flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: 0 22px; gap: 6px; }

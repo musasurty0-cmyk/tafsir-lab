@@ -1251,7 +1251,7 @@ input, textarea { font: inherit; color: inherit; }
   position: fixed; inset: 0 0 0 auto;
   width: 320px; z-index: 25;
   background: color-mix(in oklch, var(--bg-elev) 92%, transparent);
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   border-left: 1px solid var(--line-strong);
   box-shadow: var(--shadow-lg);
   display: flex; flex-direction: column;
@@ -1761,8 +1761,8 @@ input, textarea { font: inherit; color: inherit; }
   inset:           0;
   z-index:         9990;
   background:      rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   display:         flex;
   align-items:     center;
   justify-content: center;
@@ -16846,7 +16846,7 @@ body {
   position: fixed; inset: 0; z-index: 10000;
   display: grid; place-items: center;
   background: oklch(0.2 0 0 / 0.22);
-  backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1);
   animation: qr-fade var(--dur-slow) var(--ease-flow);
 }
 .qr-sheet {

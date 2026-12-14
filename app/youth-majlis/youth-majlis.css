@@ -131,7 +131,7 @@
 .y-nav {
   position: sticky; top: 0; z-index: 20;
   background: color-mix(in oklch, var(--bg) 78%, transparent);
-  backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
 }
 .y-nav-in {
   width: min(1024px, 100%); margin: 0 auto; height: 48px; padding: 0 22px;

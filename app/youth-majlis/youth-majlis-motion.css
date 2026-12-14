@@ -323,7 +323,7 @@ a.y-tile:hover .y-tile-ar { transform: scale(1.06); }
   position: fixed; inset: 0; z-index: 100;
   display: flex; align-items: center; justify-content: center; padding: 22px;
   background: oklch(0.16 0.006 80 / 0.42);
-  backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
   animation: y-sheet-bg 0.3s ease both;
 }
 @keyframes y-sheet-bg { from { opacity: 0; } }
