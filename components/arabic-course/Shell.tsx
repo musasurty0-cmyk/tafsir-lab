@@ -11,9 +11,9 @@
  * Touching the bar lifts the pill into a clear glass lens (measured from the
  * reference recording: about 92×71 over a 75×52 pill, so it spills past the
  * bar's edges, which swell a few px while held). The lens magnifies the icon
- * under it, fringes colour at its edges like real glass, stretches with the
- * speed of the finger, and springs into the nearest slot on release. A tap
- * shows the same lens flying to the tapped tab before it settles. A tab switch is instant, as in a native tab bar (the old page goes
+ * under it and glides into the nearest slot on release. A tap shows the same
+ * lens gliding to the tapped tab before it settles. No overshoot, no squash:
+ * the owner asked for the reference's simple, smooth motion. A tab switch is instant, as in a native tab bar (the old page goes
  * on tap, the new one fades in); anything opened from a page slides in from the
  * right and back out the same way. Transforms and opacity only, so it holds the
  * frame rate on a phone. The dock itself never moves.
@@ -44,9 +44,8 @@ const TABS: { href: string; label: string; Icon: Ic; match: (p: string) => boole
 ];
 
 /**
- * Every press in the course is elastic: whatever you touch sinks a little
- * (more for small controls, less for wide cards) and springs back with an
- * overshoot when you let go. Driven by the Web Animations API on the `scale`
+ * Every press in the course gives a little: whatever you touch sinks slightly
+ * (a touch more for small controls) and eases back when you let go. Driven by the Web Animations API on the `scale`
  * property, so it composes with any transform a component already uses and
  * never fights its CSS transitions. A tap too quick to see still gets the
  * full squeeze-and-rebound.
@@ -57,9 +56,10 @@ function useElasticPress() {
     const root = document.querySelector(".ac-app");
     if (!root) return;
     const css = getComputedStyle(root as HTMLElement);
-    const spring = css.getPropertyValue("--spring").trim() || "cubic-bezier(.34,1.56,.64,1)";
-    const d = css.getPropertyValue("--spring-d").trim();       // the browser may hand back "0.777s"
-    const springMs = (d.endsWith("ms") ? parseFloat(d) : parseFloat(d) * 1000) || 520;
+    // a calm press: a shallow sink and a smooth return, no overshoot
+    void css;
+    const spring = "cubic-bezier(.32,.72,0,1)";
+    const springMs = 320;
     const PRESS_MS = 110;
 
     const target = (start: EventTarget | null): HTMLElement | SVGElement | null => {
@@ -71,7 +71,7 @@ function useElasticPress() {
     };
     const depth = (el: Element) => {
       const r = el.getBoundingClientRect(); const m = Math.max(r.width, r.height);
-      return m <= 64 ? 0.86 : m <= 140 ? 0.93 : m <= 320 ? 0.965 : 0.982;
+      return m <= 64 ? 0.94 : m <= 140 ? 0.965 : m <= 320 ? 0.98 : 0.99;
     };
     let held: { el: HTMLElement | SVGElement; t: number; s: number; anim: Animation } | null = null;
     const scaleNow = (el: Element) => { const v = parseFloat(getComputedStyle(el).scale); return Number.isFinite(v) ? v : 1; };
@@ -154,14 +154,13 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const bar = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x0: number; left: number; width: number; moved: boolean; id: number; lx: number; lt: number } | null>(null);
+  const drag = useRef<{ x0: number; left: number; width: number; moved: boolean; id: number } | null>(null);
   const swallow = useRef(false);
-  // the lens: centre in px from the bar's left edge, whether it follows the finger, and its stretch
-  const [lens, setLensState] = useState<{ x: number; follow: boolean; s: number } | null>(null);
+  // the lens: centre in px from the bar's left edge, and whether it follows the finger
+  const [lens, setLensState] = useState<{ x: number; follow: boolean } | null>(null);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const relax = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const setLens = (v: { x: number; follow: boolean; s: number } | null) => { if (settle.current) { clearTimeout(settle.current); settle.current = null; } setLensState(v); };
-  useEffect(() => () => { if (settle.current) clearTimeout(settle.current); if (relax.current) clearTimeout(relax.current); }, []);
+  const setLens = (v: { x: number; follow: boolean } | null) => { if (settle.current) { clearTimeout(settle.current); settle.current = null; } setLensState(v); };
+  useEffect(() => () => { if (settle.current) clearTimeout(settle.current); }, []);
   const geo = (width: number) => { const edge = 7.5, slot = (width - edge * 2) / TABS.length; return { edge, slot }; };
   const slotAt = (x: number, width: number) => { const { edge, slot } = geo(width); return Math.max(0, Math.min(TABS.length - 1, Math.round((x - edge - slot / 2) / slot))); };
   const go = (i: number) => {
@@ -173,22 +172,17 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
   const onDown = (e: RPointerEvent<HTMLDivElement>) => {
     if (search || e.button !== 0 || !bar.current) return;
     const r = bar.current.getBoundingClientRect();
-    drag.current = { x0: e.clientX, left: r.left, width: r.width, moved: false, id: e.pointerId, lx: e.clientX, lt: e.timeStamp };
+    drag.current = { x0: e.clientX, left: r.left, width: r.width, moved: false, id: e.pointerId };
     const i = slotAt(e.clientX - r.left, r.width);
     if (i !== active) warm(TABS[i].href);
     const { edge, slot } = geo(r.width);
-    setLens({ x: edge + slot * i + slot / 2, follow: false, s: 1 });   // the lens forms under the finger at once
+    setLens({ x: edge + slot * i + slot / 2, follow: false });   // the lens forms under the finger at once
   };
   const onMove = (e: RPointerEvent<HTMLDivElement>) => {
     const d = drag.current; if (!d) return;
     if (!d.moved) { if (Math.abs(e.clientX - d.x0) < 7) return; d.moved = true; bar.current?.setPointerCapture(d.id); }
     const { edge, slot } = geo(d.width);
-    const v = Math.abs(e.clientX - d.lx) / Math.max(1, e.timeStamp - d.lt);      // px per ms
-    d.lx = e.clientX; d.lt = e.timeStamp;
-    const x = Math.max(edge + slot / 2, Math.min(d.width - edge - slot / 2, e.clientX - d.left));
-    setLens({ x, follow: true, s: 1 + Math.min(0.22, v * 0.2) });
-    if (relax.current) clearTimeout(relax.current);
-    relax.current = setTimeout(() => setLensState((l) => (l && l.follow ? { ...l, s: 1 } : l)), 90);   // stops stretching when the finger rests
+    setLens({ x: Math.max(edge + slot / 2, Math.min(d.width - edge - slot / 2, e.clientX - d.left)), follow: true });
   };
   const onUp = (e: RPointerEvent<HTMLDivElement>) => {
     const d = drag.current; drag.current = null;
@@ -224,7 +218,7 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; setLens(null); }}
             onClickCapture={(e) => { if (swallow.current) { e.preventDefault(); e.stopPropagation(); } }}>
             <span className={`ac-dock__pill${lens !== null ? " is-lens" : ""}${lens?.follow ? " is-follow" : ""}`} aria-hidden="true"
-              style={{ "--i": Math.max(0, active), "--lens": lens !== null ? `${lens.x}px` : undefined, "--stretch": lens?.s ?? 1, opacity: active < 0 && lens === null ? 0 : 1 } as CSSProperties}>
+              style={{ "--i": Math.max(0, active), "--lens": lens !== null ? `${lens.x}px` : undefined, opacity: active < 0 && lens === null ? 0 : 1 } as CSSProperties}>
               <i key={active} />
             </span>
             {TABS.map(({ href, label, Icon }, i) => (
