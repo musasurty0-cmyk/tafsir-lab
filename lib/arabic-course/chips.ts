@@ -52,7 +52,7 @@ export const CHIPS: ChipDef[] = [
   c("ism_marra", "ism marra", "اِسْمُ مَرَّة", "A single time of the action", "nounKind", 85),
   c("ism_jins", "ism jins", "اِسْمُ جِنْس", "A collective noun: trees, fruit", "nounKind", 97),
   c("jamid", "jāmid", "جَامِد", "A noun not formed from a verb", "nounKind", 82),
-  c("mustatir", "mustatir", "مُسْتَتِر", "A pronoun understood inside the verb, not written", "nounKind", 67),
+  c("mustatir", "mustatir", "مُسْتَتِر", "A pronoun understood inside the verb, not written", "nounKind", 67, 2),
   // kinds of particle
   c("jarr", "jarr", "حَرْفُ جَرّ", "A preposition: puts the next noun in majrūr", "particleKind", 28),
   c("atf", "ʿaṭf", "حَرْفُ عَطْف", "A conjunction: and, then, or", "particleKind", 25),

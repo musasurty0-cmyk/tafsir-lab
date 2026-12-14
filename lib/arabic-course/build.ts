@@ -249,12 +249,18 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
     };
     if (!found.length) inflect(sk, tok.t, []);
     // regular verb conjugations of a known verb: past + person ending, present prefix (+ ending), future سَ
-    const conjugated = (word: string): { hits: Hit[]; fut: boolean } => {
+    const conjugated = (word: string, tail = 0): { hits: Hit[]; fut: boolean } => {
       const verbs = (k: string, kind: "past" | "present") => (kind === "past" ? (idx.get(k) ?? []).filter((h) => h.lex.pos === "verb" && !h.form) : (presentTail.get(k) ?? []));
       let rest = word, fut = false;
       if (/^س[أنتي]/.test(rest) && rest.length > 4) { rest = rest.slice(1); fut = true; }
       const out: Hit[] = [];
+      // a doer ending (كَتَبْتُ، كَتَبْنَا) follows a sukūn; after a vowel the same letters are an object pronoun (شَكَرَنَا *he thanked us*)
+      const letters = tok.t.match(/[\u0621-\u064A\u0671](?:[\u064B-\u0652\u0670]*)/g) ?? [];
+      // tail: letters after this word in the token (an object pronoun already split off)
+      const vowelBefore = (k: number) => { const L = letters[letters.length - 1 - k - tail] ?? ""; return /[\u064E-\u0650]/.test(L) && !/\u0652/.test(L); };
       if (!fut) for (const suf of ["تما", "تم", "تن", "نا", "وا", "ت", "ا", "ن"]) {
+        // (not ت: the feminine ـَتْ follows a fatḥa)
+        if (["تما", "تم", "تن", "نا", "ن"].includes(suf) && rest.endsWith(suf) && vowelBefore([...suf].length)) continue;
         if (rest.endsWith(suf) && rest.length > suf.length + 1) out.push(...verbs(rest.slice(0, -suf.length), "past").map((h) => ({ lex: h.lex, form: { ar: tok.t, kind: "past" as FormKind } })));
         if (out.length) break;
       }
@@ -319,7 +325,7 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
           if ([...stemSk].length < 2) { found.splice(before, found.length - before, ...found.slice(before).filter((f) => f.hit.lex.pos === "particle" && (stemSk === "ب" || stemSk === "ل") && f.hit.lex.id !== "la_t" && !v.pre.length).map((f) => ({ ...f, tiny: true }))); continue; }
           if (found.length === before) {
             // a conjugated verb with an object pronoun: نَسَخْتُهَا
-            const c = conjugated(v.sk.slice(0, -S.sk.length));
+            const c = conjugated(v.sk.slice(0, -S.sk.length), [...S.sk].length);
             for (const h of c.hits) found.push({ hit: h, article: false, pre: v.pre, suf: S });
           }
         }

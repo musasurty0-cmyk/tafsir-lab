@@ -115,6 +115,15 @@ describe("buildCourse", () => {
     expect(t[4].seg?.map((g) => g.lex)).toEqual(["li", "suf_kum"]);
   });
 
+  it("tells a doer ending (after a sukūn) from an object pronoun (after a vowel)", () => {
+    const lx = [...lex, { id: "suf_na", lemma: "ـنَا", gloss: "us", pos: "noun" as const, chips: ["damir", "attached"], root: null }];
+    const out = buildCourse({ ...src([{ ar: "هٰذَا قَلَمٌ ذَهَبْنَا ذَهَبَنَا", en: "" }]), lexicon: lx }, null);
+    expect(out.report.errors).toEqual([]);
+    const t = out.lessons[0].reading.sentences[0].tokens.filter((x) => !x.p);
+    expect(t[2].seg).toBeUndefined();
+    expect(t[3].seg?.map((g) => g.lex)).toEqual(["dhahaba", "suf_na"]);
+  });
+
   it("fails on unknown words and on new words that never appear", () => {
     const out = buildCourse(src([{ ar: "هٰذَا زَيْدٌ", en: "" }]), null);
     expect(out.report.errors.some((e) => e.includes("no lexeme matches"))).toBe(true);
