@@ -154,6 +154,7 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
      | 7 | Endings and definite nouns | 64, 55, 68, 67 |
      | 8 | Verbs | 69, 70, 52 |
 
+     - **Ch 6 DONE (14 Dec):** 4 lessons. Rules 66 (one word, sentence) and 65 (number and measure, relation); 4:28, 28:21, 12:4, 19:4. Reuse `halun` (حَالٌ, from L2): a duplicate made every حَالُكَ ambiguous. Check with the content diff (stash the content repo, dump tokens, compare) whenever new lexemes are added.
      - **Ch 5 DONE (14 Dec):** 4 lessons. Rule 57 (3 stages); 2:34, 3:144. Negative مَا is kept out of readings (a separate lexeme would make every مَا in the course ambiguous); لَمْ… إِلَّا teaches the same restriction. A content diff (new lexemes on and off) showed no change to L2–L3.
      - **Ch 4 DONE (14 Dec):** 4 lessons. Rule 61 (3 stages: إِنْ + jazm, the answer with فَـ, إِذَا and لَوْ); 47:7, sūrat an-Naṣr, Nawawī ḥadīth 19. Watch for id clashes: `idha` and `jaa` were already إِيذَاءٌ and جَاعَ, so the new ones are `idha_c` and `jaa_v`.
      - **Ch 3 DONE (14 Dec):** 5 lessons. Rules 59 (2 stages), 58 (2) and 60; 9:40 and 112:3–4. Matcher: a word with tanwīn is never a verb (وَلَدٍ). LessonPlayer now skips the card stage when a lesson has no new words (needed for L1).
