@@ -22,7 +22,7 @@
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-sans); -webkit-font-smoothing: antialiased; font-size: 16px; line-height: 1.5;
 }
 [data-theme="dark"] .ac-app {
-  --a-bg: #0d0d0f; --a-card: #111113; --a-card-2: #18181a; --a-card-3: #242427; --a-line: #212124; --a-line-2: #34343a; --a-card-deep: #0b0b0d;
+  --a-bg: #0f0e11; --a-card: #111113; --a-card-2: #18181a; --a-card-3: #242427; --a-line: #212124; --a-line-2: #34343a; --a-card-deep: #0b0b0d;
   --a-ink: #f4f4f5; --a-ink-2: #a3a3aa; --a-ink-3: #75757c; --a-ink-4: #4c4c52;
   --a-btn: #f2f2f3; --a-btn-ink: #0d0d0f; --a-bar: rgba(22,22,25,.82); --a-glass: rgba(34,34,37,.58); --a-seg: rgba(118,118,128,.55); --a-seg-on: rgba(175,175,185,.62); --a-glass-pill: rgba(255,255,255,.13); --a-glass-shadow: 0 10px 30px rgba(0,0,0,.45), 0 1px 2px rgba(0,0,0,.4); --a-glass-rim: linear-gradient(170deg, rgba(255,255,255,.22), rgba(255,255,255,.06) 40%, rgba(255,255,255,.10)); --a-shadow: 0 12px 34px rgba(0,0,0,.5);
   --a-red: #e5484d; --a-amber: #f0a640; --a-green: #4cc38a; --a-new: #6b6b70; --a-focus: #7aa2ff;
@@ -662,14 +662,23 @@ details[open] > summary.ac-circle { background: var(--a-card-3); }
   --lg-rim: linear-gradient(165deg, rgba(255,255,255,1), rgba(255,255,255,.4) 38%, rgba(255,255,255,.15) 62%, rgba(255,255,255,.7));
   --lg-spec: rgba(255,255,255,.55); --lg-chip: rgba(255,255,255,.5);
   --lg-btn: rgba(18,18,20,.86); --lg-btn-ink: #fff; }
+/* dark values measured from the reference recording (home frame, 384 px wide): page #0f0e11; tile fill +2
+   levels (white ~1%), the continue card 3 levels darker than the page; the shape is carried by a 1 px rim
+   at ~#212024 (white 7-9%), brightest on the top edge; no glow behind, no visible drop shadow */
 [data-theme="dark"] .ac-home {
-  --lg-a1: rgba(76,195,138,.16); --lg-a2: rgba(110,140,255,.11); --lg-a3: rgba(255,190,120,.06);
-  --lg-top: rgba(255,255,255,.085); --lg-bot: rgba(255,255,255,.035); --lg-hover: rgba(255,255,255,.12);
-  --lg-hi: rgba(255,255,255,.2); --lg-lo: rgba(255,255,255,.04); --lg-edge: rgba(255,255,255,.07);
-  --lg-shadow: 0 12px 32px rgba(0,0,0,.42), 0 1px 2px rgba(0,0,0,.35);
-  --lg-rim: linear-gradient(165deg, rgba(255,255,255,.34), rgba(255,255,255,.08) 38%, rgba(255,255,255,.03) 62%, rgba(255,255,255,.16));
-  --lg-spec: rgba(255,255,255,.16); --lg-chip: rgba(255,255,255,.06);
+  --lg-a1: transparent; --lg-a2: transparent; --lg-a3: transparent;
+  --lg-top: rgba(255,255,255,.012); --lg-bot: rgba(255,255,255,.006); --lg-hover: rgba(255,255,255,.035);
+  --lg-hi: rgba(255,255,255,.03); --lg-lo: transparent; --lg-edge: transparent;
+  --lg-shadow: 0 1px 2px rgba(0,0,0,.35);
+  --lg-rim: linear-gradient(180deg, rgba(255,255,255,.095), rgba(255,255,255,.055) 30%, rgba(255,255,255,.045) 70%, rgba(255,255,255,.065));
+  --lg-spec: rgba(255,255,255,.06); --lg-chip: rgba(255,255,255,.022);
   --lg-btn: rgba(244,244,246,.9); --lg-btn-ink: #0d0d0f; }
+[data-theme="dark"] .ac-home .ac-continue { background: rgba(0,0,0,.2); }
+/* measured: week chips white ~4%, heat cells ~6%, today's chip ~8.5% with a ~45% ring */
+[data-theme="dark"] .ac-home .ac-week__day { background: rgba(255,255,255,.042); box-shadow: none; }
+[data-theme="dark"] .ac-home .ac-week__day[data-today="true"] { background: rgba(255,255,255,.085); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.45); color: var(--a-ink); }
+[data-theme="dark"] .ac-home .ac-week__day[data-done="true"] { background: rgba(255,255,255,.085); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.6); }
+[data-theme="dark"] .ac-home .ac-heat i { background: rgba(255,255,255,.058); box-shadow: none; }
 
 /* the light the glass bends: three soft pools that drift very slowly */
 .ac-home__ambient { position: fixed; inset: -10%; z-index: -1; pointer-events: none;
