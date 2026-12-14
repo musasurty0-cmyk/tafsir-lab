@@ -331,6 +331,7 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
     if (!found.length) for (const c of candidates(sk)) if (c.stem.endsWith("ة") && c.stem.length > 3) for (const h of idx.get(c.stem.slice(0, -1)) ?? []) if (!h.form && h.lex.pos === "noun") found.push({ hit: { lex: h.lex, form: { ar: tok.t, kind: "fem" } }, article: c.article, pre: [], suf: null });
     if (forced) found = found.filter((f) => f.hit.lex.id === forced);
     found = found.filter((f) => !(f.article && f.hit.lex.pos === "verb")); // a word with al- is never a verb
+    if (/[\u064B-\u064D]/.test(tok.t)) found = found.filter((f) => f.hit.lex.pos !== "verb"); // nor is a word with tanwīn (وَلَدٍ)
     found = found.filter((f) => !(f.article && f.hit.form?.kind === "variant" && [...skeleton(f.hit.form.ar)].length <= 2)); // a two-letter variant (ذِي، ذَا) never takes al-: الَّذِي is not الْ + ذِي
     found = found.filter((f) => !(f.suf?.lex === "suf_ni" && f.hit.lex.pos === "noun")); // ـنِي joins verbs and particles, not nouns
     if (found.some((f) => !f.tiny)) found = found.filter((f) => !f.tiny); // بِهِ only when nothing longer fits

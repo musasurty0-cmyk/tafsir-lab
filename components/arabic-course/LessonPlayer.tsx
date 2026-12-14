@@ -43,7 +43,9 @@ export default function LessonPlayer(p: LessonPlayerProps) {
   const router = useRouter();
   const { lesson } = p;
   const nConcepts = lesson.concepts.length;
-  const order = useMemo(() => [...lesson.concepts.map((_, i) => `concept-${i}`), "vocab", "reading", "quiz"], [lesson, nConcepts]);
+  // a lesson with no new words (the alphabet, some reading lessons) skips the cards
+  const order = useMemo(() => [...lesson.concepts.map((_, i) => `concept-${i}`), ...(lesson.words.length ? ["vocab"] : []), "reading", "quiz"], [lesson, nConcepts]);
+  const readingIdx = order.indexOf("reading");
   const [draft, setDraft] = useState<Draft>(p.draft.stage === "done" ? { ...p.draft, stage: "quiz" } : p.draft);
   const [flipped, setFlipped] = useState(false);
   const [missing, setMissing] = useState<string[]>([]);
@@ -214,7 +216,7 @@ export default function LessonPlayer(p: LessonPlayerProps) {
             </section>
           )}
 
-          {stageIdx >= nConcepts + 1 && (
+          {stageIdx >= readingIdx && (
             <section id="stage-reading" className="ac-reveal" aria-label="Reading">
               <div className="ac-eyebrow">Reading</div>
               <p className="ac-muted" style={{ margin: "-4px 0 12px" }}>{lesson.reading.title ? `${lesson.reading.title}. ` : ""}Read this text. Tap any word to see its meaning.</p>
@@ -223,7 +225,7 @@ export default function LessonPlayer(p: LessonPlayerProps) {
             </section>
           )}
 
-          {stageIdx >= nConcepts + 2 && (
+          {stageIdx >= readingIdx + 1 && (
             <section id="stage-quiz" className="ac-reveal" aria-label="Quiz">
               <div className="ac-eyebrow">Quiz</div>
               <p className="ac-muted" style={{ margin: "-4px 0 0", fontSize: 13 }}>Answer every question, then submit. You need {70}% to pass.</p>
