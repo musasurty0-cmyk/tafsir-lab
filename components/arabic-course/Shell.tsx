@@ -11,7 +11,8 @@
  * Touching the bar lifts the pill into a clear glass lens (measured from the
  * reference recording: about 92×71 over a 75×52 pill, so it spills past the
  * bar's edges, which swell a few px while held). The lens magnifies the icon
- * under it and glides into the nearest slot on release. A tap shows the same
+ * under it and glides into the nearest slot on release (no colour fringe or
+ * shadow: the reference lens is clear with a thin rim). A tap shows the same
  * lens gliding to the tapped tab before it settles. No overshoot, no squash:
  * the owner asked for the reference's simple, smooth motion. A tab switch is instant, as in a native tab bar (the old page goes
  * on tap, the new one fades in); anything opened from a page slides in from the
@@ -188,7 +189,7 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
     const d = drag.current; drag.current = null;
     if (!d) return;
     if (!d.moved) {                                   // a tap: let the lens finish its flight, then become the pill
-      settle.current = setTimeout(() => { settle.current = null; setLensState(null); }, 260);
+      settle.current = setTimeout(() => { settle.current = null; setLensState(null); }, 200);
       return;
     }
     swallow.current = true; setTimeout(() => { swallow.current = false; }, 0);
