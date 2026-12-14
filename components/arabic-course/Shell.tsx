@@ -8,9 +8,12 @@
  * full so the switch itself is instant, and on the dictionary the bar folds
  * into a home circle while the search circle opens into the field (screen 29).
  *
- * The pill can also be dragged: it lifts into a larger glass lens that follows
- * the finger, lights the tab beneath it, and springs into the nearest slot on
- * release. A tab switch is instant, as in a native tab bar (the old page goes
+ * Touching the bar lifts the pill into a clear glass lens (measured from the
+ * reference recording: about 92×71 over a 75×52 pill, so it spills past the
+ * bar's edges, which swell a few px while held). The lens magnifies the icon
+ * under it, fringes colour at its edges like real glass, stretches with the
+ * speed of the finger, and springs into the nearest slot on release. A tap
+ * shows the same lens flying to the tapped tab before it settles. A tab switch is instant, as in a native tab bar (the old page goes
  * on tap, the new one fades in); anything opened from a page slides in from the
  * right and back out the same way. Transforms and opacity only, so it holds the
  * frame rate on a phone. The dock itself never moves.
@@ -63,7 +66,7 @@ function useElasticPress() {
       const el = (start as Element | null)?.closest?.(PRESSABLE) as HTMLElement | null;
       if (!el || !root.contains(el) || el.closest(".ac-sheet__handle")) return null;
       if (el.matches(".ac-dock__hit")) return el.parentElement;              // the whole search circle
-      if (el.matches(".ac-dock__item")) return el.querySelector("svg") ?? el; // the icon, not the slot
+      if (el.matches(".ac-dock__item")) return null;                          // the dock's lens is its own press
       return el;
     };
     const depth = (el: Element) => {
@@ -151,9 +154,14 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const bar = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x0: number; left: number; width: number; moved: boolean; id: number } | null>(null);
+  const drag = useRef<{ x0: number; left: number; width: number; moved: boolean; id: number; lx: number; lt: number } | null>(null);
   const swallow = useRef(false);
-  const [lens, setLens] = useState<number | null>(null);        // pill centre in px from the bar's left edge
+  // the lens: centre in px from the bar's left edge, whether it follows the finger, and its stretch
+  const [lens, setLensState] = useState<{ x: number; follow: boolean; s: number } | null>(null);
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const relax = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setLens = (v: { x: number; follow: boolean; s: number } | null) => { if (settle.current) { clearTimeout(settle.current); settle.current = null; } setLensState(v); };
+  useEffect(() => () => { if (settle.current) clearTimeout(settle.current); if (relax.current) clearTimeout(relax.current); }, []);
   const geo = (width: number) => { const edge = 7.5, slot = (width - edge * 2) / TABS.length; return { edge, slot }; };
   const slotAt = (x: number, width: number) => { const { edge, slot } = geo(width); return Math.max(0, Math.min(TABS.length - 1, Math.round((x - edge - slot / 2) / slot))); };
   const go = (i: number) => {
@@ -165,25 +173,36 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
   const onDown = (e: RPointerEvent<HTMLDivElement>) => {
     if (search || e.button !== 0 || !bar.current) return;
     const r = bar.current.getBoundingClientRect();
-    drag.current = { x0: e.clientX, left: r.left, width: r.width, moved: false, id: e.pointerId };
+    drag.current = { x0: e.clientX, left: r.left, width: r.width, moved: false, id: e.pointerId, lx: e.clientX, lt: e.timeStamp };
     const i = slotAt(e.clientX - r.left, r.width);
     if (i !== active) warm(TABS[i].href);
+    const { edge, slot } = geo(r.width);
+    setLens({ x: edge + slot * i + slot / 2, follow: false, s: 1 });   // the lens forms under the finger at once
   };
   const onMove = (e: RPointerEvent<HTMLDivElement>) => {
     const d = drag.current; if (!d) return;
     if (!d.moved) { if (Math.abs(e.clientX - d.x0) < 7) return; d.moved = true; bar.current?.setPointerCapture(d.id); }
     const { edge, slot } = geo(d.width);
-    setLens(Math.max(edge + slot / 2, Math.min(d.width - edge - slot / 2, e.clientX - d.left)));
+    const v = Math.abs(e.clientX - d.lx) / Math.max(1, e.timeStamp - d.lt);      // px per ms
+    d.lx = e.clientX; d.lt = e.timeStamp;
+    const x = Math.max(edge + slot / 2, Math.min(d.width - edge - slot / 2, e.clientX - d.left));
+    setLens({ x, follow: true, s: 1 + Math.min(0.22, v * 0.2) });
+    if (relax.current) clearTimeout(relax.current);
+    relax.current = setTimeout(() => setLensState((l) => (l && l.follow ? { ...l, s: 1 } : l)), 90);   // stops stretching when the finger rests
   };
   const onUp = (e: RPointerEvent<HTMLDivElement>) => {
     const d = drag.current; drag.current = null;
-    if (!d?.moved) return;
+    if (!d) return;
+    if (!d.moved) {                                   // a tap: let the lens finish its flight, then become the pill
+      settle.current = setTimeout(() => { settle.current = null; setLensState(null); }, 260);
+      return;
+    }
     swallow.current = true; setTimeout(() => { swallow.current = false; }, 0);
     const i = slotAt(e.clientX - d.left, d.width);
     setLens(null);
     go(i);
   };
-  const lensSlot = lens !== null && bar.current ? slotAt(lens, bar.current.getBoundingClientRect().width) : null;
+  const lensSlot = lens !== null && bar.current ? slotAt(lens.x, bar.current.getBoundingClientRect().width) : null;
   const lit = lensSlot ?? active;
 
   return (
@@ -204,14 +223,14 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
           <div ref={bar} className={`ac-dock__bar ac-glass${lens !== null ? " is-dragging" : ""}`}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; setLens(null); }}
             onClickCapture={(e) => { if (swallow.current) { e.preventDefault(); e.stopPropagation(); } }}>
-            <span className={`ac-dock__pill${lens !== null ? " is-lens" : ""}`} aria-hidden="true"
-              style={{ "--i": Math.max(0, active), "--lens": lens !== null ? `${lens}px` : undefined, opacity: active < 0 && lens === null ? 0 : 1 } as CSSProperties}>
+            <span className={`ac-dock__pill${lens !== null ? " is-lens" : ""}${lens?.follow ? " is-follow" : ""}`} aria-hidden="true"
+              style={{ "--i": Math.max(0, active), "--lens": lens !== null ? `${lens.x}px` : undefined, "--stretch": lens?.s ?? 1, opacity: active < 0 && lens === null ? 0 : 1 } as CSSProperties}>
               <i key={active} />
             </span>
             {TABS.map(({ href, label, Icon }, i) => (
               <Link key={href} href={href} prefetch draggable={false} className="ac-dock__item" aria-label={label} title={label}
                 transitionTypes={[dirTo(i)]}
-                aria-current={active === i ? "page" : undefined} tabIndex={search && i > 0 ? -1 : undefined}
+                aria-current={active === i ? "page" : undefined} data-lit={lit === i || undefined} tabIndex={search && i > 0 ? -1 : undefined}
                 onClick={() => { if (i !== active) { setPending(i); leave(href, dirTo(i)); } }}>
                 <Icon on={lit === i} />
               </Link>

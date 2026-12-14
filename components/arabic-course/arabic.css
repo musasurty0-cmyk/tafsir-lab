@@ -582,13 +582,29 @@ button.ac-chip:hover { filter: brightness(1.08); }
 /* ── The pill as a lens you can drag ── */
 .ac-dock__bar { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ac-dock__bar a, .ac-dock__bar svg { -webkit-user-drag: none; user-drag: none; }
-.ac-dock__pill.is-lens { transform: translateX(calc(var(--lens) - var(--edge) - var(--slot) / 2)); transition: transform 90ms cubic-bezier(.2,.8,.3,1), opacity .2s; z-index: 2; }
-.ac-dock__pill > i { transition: transform 777ms linear(0, 0.038, 0.137, 0.273, 0.428, 0.585, 0.733, 0.863, 0.97, 1.053, 1.11, 1.146, 1.161, 1.161, 1.15, 1.13, 1.106, 1.08, 1.055, 1.032, 1.013, 0.997, 0.986, 0.979, 0.975, 0.973, 0.974, 0.977, 0.981, 0.985, 0.989, 0.993, 0.996, 0.999, 1.001, 1.003, 1.004, 1.004, 1.004, 1.004, 1), background-color .25s, box-shadow .25s; }
-.ac-dock__pill.is-lens > i { transform: scale(1.16, 1.12); background: rgba(255,255,255,.17);
-  box-shadow: 0 8px 22px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.32), inset 0 -1px 0 rgba(255,255,255,.08), inset 0 0 0 1px rgba(255,255,255,.14);
-  backdrop-filter: blur(2px) saturate(160%) brightness(1.15); -webkit-backdrop-filter: blur(2px) saturate(160%) brightness(1.15); }
-:root:not([data-theme="dark"]) .ac-dock__pill.is-lens > i { background: rgba(255,255,255,.55); box-shadow: 0 8px 22px rgba(20,20,24,.18), inset 0 1px 0 #fff, inset 0 0 0 1px rgba(0,0,0,.06); }
-.ac-dock__bar.is-dragging .ac-dock__item svg { transition: width var(--spring-soft-d) var(--spring-soft), height var(--spring-soft-d) var(--spring-soft), transform 777ms linear(0, 0.038, 0.137, 0.273, 0.428, 0.585, 0.733, 0.863, 0.97, 1.053, 1.11, 1.146, 1.161, 1.161, 1.15, 1.13, 1.106, 1.08, 1.055, 1.032, 1.013, 0.997, 0.986, 0.979, 0.975, 0.973, 0.974, 0.977, 0.981, 0.985, 0.989, 0.993, 0.996, 0.999, 1.001, 1.003, 1.004, 1.004, 1.004, 1.004, 1); }
+/* the lens, measured from the reference: ~92×71 over a 75×52 pill (so it spills past the bar), clear glass,
+   a bright 1 px rim, colour fringing where its edges cross the icons, and the icon beneath magnified */
+.ac-dock:not(.is-search) .ac-dock__bar { overflow: visible; }
+.ac-dock__bar { transition: width var(--spring-soft-d) var(--spring-soft), height var(--spring-soft-d) var(--spring-soft), padding var(--spring-soft-d) var(--spring-soft), scale var(--spring-soft-d) var(--spring-soft); }
+.ac-dock__bar.is-dragging { scale: 1.05; }
+/* touch: the lens flies from the current tab to the finger on a spring; drag: it follows almost at once */
+.ac-dock__pill.is-lens { z-index: 2; transform: translateX(calc(var(--lens) - var(--edge) - var(--slot) / 2));
+  transition: transform 460ms var(--spring-pill), opacity .2s; }
+.ac-dock__pill.is-lens.is-follow { transition: transform 70ms cubic-bezier(.2,.8,.3,1), opacity .2s; }
+.ac-dock__pill > i { transition: transform 777ms linear(0, 0.038, 0.137, 0.273, 0.428, 0.585, 0.733, 0.863, 0.97, 1.053, 1.11, 1.146, 1.161, 1.161, 1.15, 1.13, 1.106, 1.08, 1.055, 1.032, 1.013, 0.997, 0.986, 0.979, 0.975, 0.973, 0.974, 0.977, 0.981, 0.985, 0.989, 0.993, 0.996, 0.999, 1.001, 1.003, 1.004, 1.004, 1.004, 1.004, 1), background-color .2s, box-shadow .2s; }
+.ac-dock__pill.is-lens > i { animation: none;
+  transform: scale(calc(1.23 * var(--stretch, 1)), calc(1.36 * (1.5 - var(--stretch, 1) / 2)));
+  background: rgba(255,255,255,.035);
+  box-shadow: inset 0 0 0 .8px rgba(255,255,255,.34), inset 0 1.2px 0 rgba(255,255,255,.42), inset 0 -1px 0 rgba(255,255,255,.12),
+    inset 5px 0 6px -4px rgba(255,150,80,.55), inset -5px 0 6px -4px rgba(90,170,255,.55),
+    inset 0 5px 7px -5px rgba(150,255,220,.22), 0 6px 18px rgba(0,0,0,.32);
+  -webkit-backdrop-filter: saturate(170%) brightness(1.18); backdrop-filter: saturate(170%) brightness(1.18); }
+.ac-dock__pill.is-lens.is-follow > i { transition: transform 120ms cubic-bezier(.2,.8,.3,1), background-color .2s, box-shadow .2s; }
+:root:not([data-theme="dark"]) .ac-dock__pill.is-lens > i { background: rgba(255,255,255,.28);
+  box-shadow: inset 0 0 0 .8px rgba(0,0,0,.10), inset 0 1.2px 0 #fff, inset 5px 0 6px -4px rgba(255,140,70,.45), inset -5px 0 6px -4px rgba(70,150,255,.45), 0 6px 18px rgba(20,20,24,.16); }
+/* the icon under the lens is magnified and drawn filled */
+.ac-dock__item svg { transition: width var(--spring-soft-d) var(--spring-soft), height var(--spring-soft-d) var(--spring-soft), transform 460ms var(--spring-pill); }
+.ac-dock__bar.is-dragging .ac-dock__item[data-lit="true"] svg { transform: scale(1.22); }
 .ac-dock__bar.is-dragging .ac-dock__item[aria-current="page"] svg { animation: none; }
 
 /* ── Add to vocabulary: the plus folds away and the tick draws in ── */
