@@ -5,8 +5,11 @@ import { db } from "@/lib/db";
 import * as Learner from "@/lib/services/arabic-course/learner";
 import * as Content from "@/lib/services/arabic-course/content";
 import Onboarding from "@/components/arabic-course/Onboarding";
-import { Donut, Up, Week, StatusList } from "@/components/arabic-course/bits";
+import { Donut, Up, Week } from "@/components/arabic-course/bits";
 import HomeGlass from "@/components/arabic-course/HomeGlass";
+
+/** The reference labels its levels by CEFR (its Level 2 reads "Student A1"); ours follow the same roadmap. */
+const CEFR: Record<string, string> = { L1: "Pre-A1", L2: "A1", L3: "A2", L4: "B1", L5: "B2", L6: "C1" };
 
 export default async function ArabicHome() {
   const { userId } = await getSession();
@@ -79,7 +82,17 @@ export default async function ArabicHome() {
           <div style={{ display: "grid", placeItems: "center", marginTop: 8 }}><Donut counts={h.words} size={104} center="count" /></div>
         </Link>
       </div>
-      {h.words.total > 0 && <div className="ac-card" style={{ marginTop: 12 }}><StatusList counts={h.words} /></div>}
+      <Link href="/arabic/progress" className="ac-card ac-card--link ac-progress-card" style={{ marginTop: 12 }}>
+        <div className="ac-tile__label">Progress</div>
+        <div className="ac-row" style={{ alignItems: "flex-end", marginTop: 6 }}>
+          <div className="ac-grow">
+            <b className="ac-progress-card__rank">Student{h.level && <small>{CEFR[h.level] ?? ""}</small>}</b>
+            <div className="ac-muted" style={{ fontSize: 13 }}>{h.words.total} {h.words.total === 1 ? "word" : "words"}{h.accuracy !== null ? ` · ${h.accuracy}% accuracy` : ""}</div>
+          </div>
+          <div style={{ textAlign: "right" }}><b className="ac-progress-card__pct">{h.rings.level.pct}%</b><div className="ac-muted" style={{ fontSize: 12 }}>of level</div></div>
+        </div>
+        <div className="ac-progress-card__bar"><i style={{ width: `${h.rings.level.pct}%` }} /></div>
+      </Link>
     </div>
   );
 }

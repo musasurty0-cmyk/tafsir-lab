@@ -210,7 +210,7 @@ export async function heartbeat(userId: string, body: unknown, now = new Date())
 
 export async function home(userId: string, now = new Date()) {
   const c = await course(userId);
-  const [ws, act, due] = await Promise.all([words(userId), activity(userId, c.settings.timeZone, now), dueCount(userId, now)]);
+  const [ws, act, due, acc] = await Promise.all([words(userId), activity(userId, c.settings.timeZone, now), dueCount(userId, now), accuracy(userId)]);
   const nextId = c.state.next;
   const next = nextId ? c.cat.lessons.find((l) => l.id === nextId)! : null;
   const chapter = next ? c.cat.chapters.find((ch) => ch.id === next.chapterId)! : null;
@@ -227,6 +227,9 @@ export async function home(userId: string, now = new Date()) {
     words: statusCounts(ws),
     books: c.cat.books.filter((b) => b.availability !== "unavailable").length,
     rings: rings(c.cat, c.state, nextId),
+    accuracy: acc.pct,
+    // the level being worked on, for the home "Progress" card (the reference's "Student A1")
+    level: (() => { const l = c.cat.lessons.find((x) => x.id === nextId) ?? [...c.cat.lessons].reverse().find((x) => c.state.lessons.get(x.id) === "passed"); return l?.levelId ?? null; })(),
   };
 }
 

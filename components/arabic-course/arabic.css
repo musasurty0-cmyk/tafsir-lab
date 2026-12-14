@@ -803,3 +803,10 @@ details[open] > summary.ac-circle { background: var(--a-card-3); }
 .ac-intro__icon { width: 34px; height: 34px; border-radius: 10px; background: var(--a-card-3); display: grid; place-items: center; color: var(--a-ink); }
 .ac-intro .ac-btn { background: var(--a-card-2); color: var(--a-ink); }
 @keyframes ac-fade-in { from { opacity: 0; } }
+
+/* home Progress card (the reference: "Student A1 · 5 words · 100% accuracy", "0% of level", a thin bar) */
+.ac-progress-card__rank { font-size: 17px; font-weight: 600; display: inline-flex; align-items: baseline; gap: 5px; }
+.ac-progress-card__rank small { font-size: 11px; font-weight: 600; color: var(--a-ink-3); }
+.ac-progress-card__pct { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ac-progress-card__bar { height: 4px; border-radius: 2px; background: var(--a-card-3); margin-top: 12px; overflow: hidden; }
+.ac-progress-card__bar i { display: block; height: 100%; background: var(--a-ink); border-radius: inherit; }
