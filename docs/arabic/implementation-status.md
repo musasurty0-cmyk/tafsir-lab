@@ -154,6 +154,7 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
      | 7 | Endings and definite nouns | 64, 55, 68, 67 |
      | 8 | Verbs | 69, 70, 52 |
 
+     - **Ch 5 DONE (14 Dec):** 4 lessons. Rule 57 (3 stages); 2:34, 3:144. Negative مَا is kept out of readings (a separate lexeme would make every مَا in the course ambiguous); لَمْ… إِلَّا teaches the same restriction. A content diff (new lexemes on and off) showed no change to L2–L3.
      - **Ch 4 DONE (14 Dec):** 4 lessons. Rule 61 (3 stages: إِنْ + jazm, the answer with فَـ, إِذَا and لَوْ); 47:7, sūrat an-Naṣr, Nawawī ḥadīth 19. Watch for id clashes: `idha` and `jaa` were already إِيذَاءٌ and جَاعَ, so the new ones are `idha_c` and `jaa_v`.
      - **Ch 3 DONE (14 Dec):** 5 lessons. Rules 59 (2 stages), 58 (2) and 60; 9:40 and 112:3–4. Matcher: a word with tanwīn is never a verb (وَلَدٍ). LessonPlayer now skips the card stage when a lesson has no new words (needed for L1).
      - **Ch 2 DONE (13 Dec):** 4 lessons. Rules 53 (past, present) and 54; 2:183 and 4:28. A forced lexeme can drop chips that do not fit the form (`{present,-past}`).
