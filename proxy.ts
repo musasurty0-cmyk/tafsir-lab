@@ -25,6 +25,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify }                 from "jose";
 import { db }                        from "@/lib/db";
 import { verifyBetaCookie, BETA_COOKIE } from "@/lib/beta/gate";
+import { arabicCookieValid, ARABIC_COOKIE } from "@/lib/arabic-course/password-gate";
 
 const SESSION_COOKIE = "tl-session";
 
@@ -76,6 +77,14 @@ export async function proxy(req: NextRequest) {
      signed-out visitor types the Youth Majlis password. */
   if (pathname === "/youth-majlis/join") return NextResponse.next();
 
+  /* The Arabic course's password (lib/arabic-course/password-gate.ts): its API
+     answers nothing without the gate cookie. The pages are handled below, after
+     sign-in, by showing the password screen in their place. */
+  if (pathname.startsWith("/api/arabic/") && !arabicCookieValid(req.cookies.get(ARABIC_COOKIE)?.value)) {
+    return NextResponse.json({ error: "The Arabic course is locked." }, { status: 403 });
+  }
+  if (pathname.startsWith("/api/arabic/")) return NextResponse.next();
+
   const AUTH_PATHS = [
     "/home", "/workspaces", "/workspace",
     "/analytics", "/leaderboard", "/friends", "/settings", "/contact", "/explore", "/assistant",
@@ -124,6 +133,11 @@ export async function proxy(req: NextRequest) {
     return NextResponse.rewrite(url);
   }
 
+  // The Arabic course: its password screen, at the same address, until the gate cookie is set.
+  if ((pathname === "/arabic" || pathname.startsWith("/arabic/")) && !arabicCookieValid(req.cookies.get(ARABIC_COOKIE)?.value)) {
+    return NextResponse.rewrite(new URL("/arabic-locked", req.url));
+  }
+
   return NextResponse.next();
 }
 
@@ -133,7 +147,7 @@ export const config = {
     "/home/:path*", "/workspaces/:path*", "/workspace/:path*",
     "/analytics/:path*", "/leaderboard/:path*", "/friends/:path*",
     "/settings/:path*", "/contact/:path*", "/explore/:path*", "/assistant/:path*",
-    "/arabic/:path*",
+    "/arabic/:path*", "/api/arabic/:path*",
     "/youth-majlis/:path*",
   ],
 };

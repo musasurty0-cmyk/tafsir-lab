@@ -1,0 +1,45 @@
+/* The Arabic course's password screen: the same gate as Dunya and Youth Majlis
+   (mark, large tight headline with a full stop, one filled field). */
+.ag {
+  min-height: 100vh; min-height: 100dvh;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 32px 16px; text-align: center;
+  background: var(--bg); color: var(--ink);
+  font-family: "SF Pro Text", -apple-system, BlinkMacSystemFont, var(--font-sans), "Helvetica Neue", Arial, sans-serif;
+  font-size: 17px; line-height: 1.47; letter-spacing: -0.011em;
+}
+.ag :where(h1, p) { margin: 0; }
+.ag-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ag-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 64px; height: 64px; border-radius: 16px;
+  background: var(--ink); color: var(--bg);
+  font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 36px; line-height: 1;
+}
+.ag h1 {
+  margin-top: 28px;
+  font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, var(--font-sans), "Helvetica Neue", Arial, sans-serif;
+  font-weight: 700; font-size: 56px; line-height: 1.05; letter-spacing: -0.04em;
+}
+.ag-sub { margin-top: 8px; font-size: 21px; color: var(--ink-3); letter-spacing: -0.015em; }
+.ag-field { position: relative; margin-top: 36px; width: min(340px, 100%); }
+.ag-field input {
+  width: 100%; height: 54px; padding: 0 58px 0 20px; border-radius: 14px; border: 0;
+  background: oklch(0.955 0.004 80); color: var(--ink); font: inherit; font-size: 17px;
+  transition: box-shadow 160ms ease;
+}
+[data-theme="dark"] .ag-field input { background: oklch(0.255 0 0); }
+.ag-field input:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent) inset; }
+.ag-field[data-error] input { box-shadow: 0 0 0 1px var(--danger) inset; animation: ag-shake 320ms ease; }
+.ag-field button {
+  position: absolute; right: 8px; top: 8px; width: 38px; height: 38px; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; cursor: pointer; background: var(--accent); color: #fff;
+  transition: opacity 160ms ease, transform 120ms ease;
+}
+.ag-field button:disabled { opacity: 0.35; cursor: default; }
+.ag-field button:not(:disabled):active { transform: scale(0.94); }
+.ag-field button:focus-visible, .ag-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.ag-err { min-height: 22px; margin-top: 12px; font-size: 15px; color: var(--danger); }
+.ag-back { margin-top: 40px; font-size: 15px; color: var(--accent); text-decoration: none; }
+@keyframes ag-shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
