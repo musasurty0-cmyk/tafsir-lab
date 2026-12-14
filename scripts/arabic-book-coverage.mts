@@ -1,6 +1,6 @@
 // How much of each available book a learner can read at the end of its level: the share of word tokens
 // whose lexeme is taught by a lesson at or before that level, and the commonest words that are not.
-//   npx tsx scripts/arabic-book-coverage.mts <contentDir>
+//   npx tsx scripts/arabic-book-coverage.mts <contentDir> [--curve] [--at=L4]
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -13,7 +13,9 @@ const taughtBy = new Map<string, number>(); // lexeme → level index where firs
 for (const l of out.lessons) for (const w of l.words) if (!taughtBy.has(w)) taughtBy.set(w, order.indexOf(l.levelId));
 const chapters = out.rows.filter((r) => r.kind === "bookch").map((r) => r.data as BuiltBookChapter);
 for (const b of src.books.filter((x) => x.availability !== "unavailable")) {
-  const lv = order.indexOf(b.levelId);
+  // --at=L4 measures every book at the end of a later level instead of its own
+  const at = process.argv.find((x) => x.startsWith("--at="))?.slice(5);
+  const lv = at ? Math.max(order.indexOf(at), order.indexOf(b.levelId)) : order.indexOf(b.levelId);
   let total = 0, known = 0; const miss = new Map<string, number>();
   for (const c of chapters.filter((c) => c.bookId === b.id)) for (const s of c.sentences) for (const t of s.tokens) {
     if (t.p) continue; total++;

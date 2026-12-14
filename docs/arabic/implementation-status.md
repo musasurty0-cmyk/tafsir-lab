@@ -141,7 +141,7 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
      - Teaching the top 100 items would take Short Hadith to 97%. Nawawī's tail is long (639 items; the top 200 only reach 84%).
      - 778 book words still have no lexicon entry.
      - **TODO after L4:** a reading lesson at the end of L2, a short final L3 chapter on reading ḥadīth, and glosses for all book words.
-   - **Level 4 (iʿrāb II, rules 52–70), in progress.** Planned chapters:
+   - **Level 4 (iʿrāb II, rules 52–70) COMPLETE (14 Dec):** 8 chapters, 35 lessons, all 19 rules. Course v29+: 183 lessons, 70 rules (124 of 124 stages taught), 1,045 quiz questions, 891 words. Chapters:
 
      | Ch | Theme | Rules |
      |---|---|---|
@@ -154,6 +154,8 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
      | 7 | Endings and definite nouns | 64, 55, 68, 67 |
      | 8 | Verbs | 69, 70, 52 |
 
+     - **Ch 8 DONE (14 Dec):** 4 lessons. Rules 69 (past; command and nūn an-niswa), 70 and 52; 8:40, 17:8, 2:175; a Level 4 checklist. Fixed an old L2 mislabel: نِعَمِ (blessings) had been read as نَعَمْ (yes); added `nima_b` نِعْمَةٌ.
+     - **Book coverage after L4** (`--at=L4`): Short Hadith 67%, Nawawī 62%. إِلَّا and كُلٌّ were used everywhere but listed in no lesson, so they now belong to L4 lessons. The remaining gap is the ḥadīth formulas: do the reading lessons next.
      - **Ch 7 DONE (14 Dec):** 5 lessons. Rules 64 (maqṣūr; manqūṣ and mamdūd), 55, 68 and 67 (places; hidden pronouns, so the `mustatir` chip is at r67@2); 20:18. Matcher: a doer ending (نَا، تُمْ، نَ) must follow a sukūn, so شَكَرَنَا and زَارَنَا are now verb + object pronoun.
      - **Ch 6 DONE (14 Dec):** 4 lessons. Rules 66 (one word, sentence) and 65 (number and measure, relation); 4:28, 28:21, 12:4, 19:4. Reuse `halun` (حَالٌ, from L2): a duplicate made every حَالُكَ ambiguous. Check with the content diff (stash the content repo, dump tokens, compare) whenever new lexemes are added.
      - **Ch 5 DONE (14 Dec):** 4 lessons. Rule 57 (3 stages); 2:34, 3:144. Negative مَا is kept out of readings (a separate lexeme would make every مَا in the course ambiguous); لَمْ… إِلَّا teaches the same restriction. A content diff (new lexemes on and off) showed no change to L2–L3.
@@ -161,7 +163,7 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
      - **Ch 3 DONE (14 Dec):** 5 lessons. Rules 59 (2 stages), 58 (2) and 60; 9:40 and 112:3–4. Matcher: a word with tanwīn is never a verb (وَلَدٍ). LessonPlayer now skips the card stage when a lesson has no new words (needed for L1).
      - **Ch 2 DONE (13 Dec):** 4 lessons. Rules 53 (past, present) and 54; 2:183 and 4:28. A forced lexeme can drop chips that do not fit the form (`{present,-past}`).
      - **Ch 1 DONE (13 Dec):** 5 lessons; 2:153, 2:173, 49:10, and Nawawī ḥadīth 1. Matcher: لَـ with a fatḥa is the lām of emphasis (`la_t`), not لِـ, except before a bare pronoun (لَكُمْ).
-   - Then L5 (ṣarf, 71–97) and L6 (98–110), and finally L1.
+   - **Next:** the ḥadīth reading lessons (end of L2 and L3), then L5 (ṣarf, 71–97) and L6 (98–110), and finally L1.
    - More books.
 2. **Phase F:**
    - Light theme, desktop, 393px, keyboard and reduced motion.
