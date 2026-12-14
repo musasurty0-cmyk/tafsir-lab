@@ -262,6 +262,11 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
         // (not ت: the feminine ـَتْ follows a fatḥa)
         if (["تما", "تم", "تن", "نا", "ن"].includes(suf) && rest.endsWith(suf) && vowelBefore([...suf].length)) continue;
         if (rest.endsWith(suf) && rest.length > suf.length + 1) out.push(...verbs(rest.slice(0, -suf.length), "past").map((h) => ({ lex: h.lex, form: { ar: tok.t, kind: "past" as FormKind } })));
+        // a hollow verb drops its middle alif before a consonant ending: قَالَ → قُلْتُ، كَانَ → كُنَّا
+        if (!out.length && ["تما", "تم", "تن", "نا", "ت", "ن"].includes(suf) && rest.endsWith(suf) && [...rest.slice(0, -suf.length)].length === 2) {
+          const st = rest.slice(0, -suf.length);
+          out.push(...verbs(st[0] + "ا" + st[1], "past").map((h) => ({ lex: h.lex, form: { ar: tok.t, kind: "past" as FormKind } })));
+        }
         if (out.length) break;
       }
       if (!out.length && /^[أنتي]/.test(rest)) {
@@ -317,6 +322,8 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
           const stemSk = v.sk.slice(0, -S.sk.length);
           tryStem(stemSk, v.pre, S);
           // a final ى is written ي before a pronoun: عَلَيْهِ، إِلَيْكَ (particles only)
+          // and a final ى is written ا before a pronoun: رَوَى → رَوَاهُ، مَوْلًى → مَوْلَانَا (any word)
+          if (found.length === before && stemSk.endsWith("ا") && [...stemSk].length > 2) tryStem(stemSk.slice(0, -1) + "ى", v.pre, S);
           if (found.length === before && stemSk.endsWith("ي")) {
             tryStem(stemSk.slice(0, -1) + "ى", v.pre, S);
             found.splice(before, found.length - before, ...found.slice(before).filter((f) => f.hit.lex.pos === "particle"));

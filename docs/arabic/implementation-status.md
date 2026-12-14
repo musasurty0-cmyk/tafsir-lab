@@ -163,7 +163,12 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
      - **Ch 3 DONE (14 Dec):** 5 lessons. Rules 59 (2 stages), 58 (2) and 60; 9:40 and 112:3–4. Matcher: a word with tanwīn is never a verb (وَلَدٍ). LessonPlayer now skips the card stage when a lesson has no new words (needed for L1).
      - **Ch 2 DONE (13 Dec):** 4 lessons. Rules 53 (past, present) and 54; 2:183 and 4:28. A forced lexeme can drop chips that do not fit the form (`{present,-past}`).
      - **Ch 1 DONE (13 Dec):** 5 lessons; 2:153, 2:173, 49:10, and Nawawī ḥadīth 1. Matcher: لَـ with a fatḥa is the lām of emphasis (`la_t`), not لِـ, except before a bare pronoun (لَكُمْ).
-   - **Next:** the ḥadīth reading lessons (end of L2 and L3), then L5 (ṣarf, 71–97) and L6 (98–110), and finally L1.
+   - **Reading chapters DONE (14 Dec):** `l2.c14` "Reading Ḥadīth" teaches the formulas (رَضِيَ اللَّهُ عَنْهُ، رَوَاهُ، بْنُ، ﷺ…). `l3.c09` "Reading the Forty" teaches the Forty's commonest words. Words are in `content/lexicon/reading.ts`.
+     - Short Hadith at the end of L2 went 54% → 66%; Nawawī at the end of L3 went 58% → 70%.
+     - Nawawī's remaining gap is mostly L4 grammar words, plus unvowelled hamza spellings (إنَّ، ابْنِ، شَيْئًا) and كُلُّ, which the lenient book matcher leaves ambiguous.
+     - Matcher: hollow verbs drop their alif before a consonant ending (قُلْتُ، كُنَّا), and ى is written ا before a pronoun (رَوَاهُ).
+     - `abu` (أَبُو) has no forms on purpose: أَبِي is "my father" unless a reading forces `=abu`.
+   - **Next:** L5 (ṣarf, 71–97) and L6 (98–110), then L1. Also the owner's 14 Dec request: liquid-glass home buttons, to match the Marhaba reference video.
    - More books.
 2. **Phase F:**
    - Light theme, desktop, 393px, keyboard and reduced motion.
