@@ -76,7 +76,7 @@ export default async function ArabicHome() {
         </Link>
         <Link href="/arabic/bank" className="ac-tile ac-card--link">
           <div className="ac-tile__label">Review words</div>
-          <div style={{ display: "grid", placeItems: "center", marginTop: 8 }}><Donut counts={h.words} size={104} /></div>
+          <div style={{ display: "grid", placeItems: "center", marginTop: 8 }}><Donut counts={h.words} size={104} center="count" /></div>
         </Link>
       </div>
       {h.words.total > 0 && <div className="ac-card" style={{ marginTop: 12 }}><StatusList counts={h.words} /></div>}

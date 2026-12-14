@@ -6,7 +6,7 @@
  * so a re-render never reshuffles.
  */
 import { useMemo, useRef, useState } from "react";
-import { RotateCcw, Keyboard } from "lucide-react";
+import { RotateCcw, Keyboard, Check, X } from "lucide-react";
 import type { Question } from "@/lib/arabic-course/types";
 import { stableOrder, type Answer, type QuestionResult } from "@/lib/arabic-course/grade";
 import { tokenize } from "@/lib/arabic-course/arabic";
@@ -44,6 +44,7 @@ export default function QuestionView(p: Props) {
 }
 
 function Feedback({ r }: { r: QuestionResult }) {
+  if (r.correct) return <div className="ac-correct" role="status"><i aria-hidden="true"><Check size={11} strokeWidth={3.4} /></i>Correct</div>;
   return (
     <div className={`ac-feedback ${r.correct ? "ac-feedback--right" : "ac-feedback--wrong"}`} role="status">
       <b>{r.correct ? "Correct" : r.earned > 0 ? `Partly right (${Math.round((100 * r.earned) / r.possible)}%)` : "Not quite"}</b>
@@ -65,6 +66,8 @@ function Choice({ q, seed, answer, onChange, result, locked }: Props & { q: Extr
           <button key={i} type="button" role="radio" aria-checked={checked} className="ac-opt" data-result={res} disabled={locked}
             onClick={() => onChange(i)}>
             <span style={{ flex: 1 }}><Rich text={q.options[i]} /></span>
+            {res === "right" && checked && <i className="ac-opt__mark" aria-hidden="true"><Check size={13} strokeWidth={3.4} /></i>}
+            {res === "wrong" && <i className="ac-opt__mark ac-opt__mark--wrong" aria-hidden="true"><X size={13} strokeWidth={3.4} /></i>}
           </button>
         );
       })}
@@ -72,7 +75,7 @@ function Choice({ q, seed, answer, onChange, result, locked }: Props & { q: Extr
   );
 }
 
-function Blanks({ q, seed, answer, onChange, locked }: Props & { q: Extract<Question, { type: "blanks" }> }) {
+function Blanks({ q, seed, answer, onChange, locked, result }: Props & { q: Extract<Question, { type: "blanks" }> }) {
   const filled: string[] = Array.isArray(answer) ? (answer as string[]) : [];
   const chipOrder = useMemo(() => stableOrder(q.chips.length, `${seed}:${q.id}`), [q, seed]);
   const parts = q.text.split("___");
@@ -94,6 +97,7 @@ function Blanks({ q, seed, answer, onChange, locked }: Props & { q: Extract<Ques
             {t.trim() && <span>{t.trim()}</span>}
             {k < parts.length - 1 && (
               <button type="button" className="ac-slot" data-filled={!!filled[k]} disabled={locked}
+                data-result={result ? (result.parts?.[k] ? "right" : "wrong") : undefined}
                 aria-label={filled[k] ? `Blank ${k + 1}: ${filled[k]}. Tap to clear` : `Blank ${k + 1}, empty`}
                 onClick={() => filled[k] && clear(k)}>{filled[k] || ""}</button>
             )}
@@ -110,7 +114,7 @@ function Blanks({ q, seed, answer, onChange, locked }: Props & { q: Extract<Ques
   );
 }
 
-function Build({ q, seed, answer, onChange, locked }: Props & { q: Extract<Question, { type: "build" }> }) {
+function Build({ q, seed, answer, onChange, locked, result }: Props & { q: Extract<Question, { type: "build" }> }) {
   const all = useMemo(() => [...q.words, ...(q.extra ?? [])], [q]);
   const order = useMemo(() => stableOrder(all.length, `${seed}:${q.id}`), [all, seed, q.id]);
   // built: indexes into `all`, kept locally so identical words stay distinct; the answer is their text in order
@@ -122,7 +126,7 @@ function Build({ q, seed, answer, onChange, locked }: Props & { q: Extract<Quest
   const set = (b: number[]) => { setBuilt(b); onChange(b.map((i) => all[i])); };
   return (
     <>
-      <div className="ac-buildbox" aria-label="Your sentence">
+      <div className="ac-buildbox" aria-label="Your sentence" data-result={result ? (result.correct ? "right" : "wrong") : undefined}>
         {built.length === 0 && <span className="ac-buildbox__ph">Tap the words in order</span>}
         {built.map((i, k) => (
           <button key={`${i}-${k}`} type="button" className="ac-wchip" lang="ar" disabled={locked} aria-label={`${all[i]}, word ${k + 1}. Tap to remove`}
@@ -137,7 +141,7 @@ function Build({ q, seed, answer, onChange, locked }: Props & { q: Extract<Quest
   );
 }
 
-function Match({ q, seed, answer, onChange, locked }: Props & { q: Extract<Question, { type: "match" }> }) {
+function Match({ q, seed, answer, onChange, locked, result }: Props & { q: Extract<Question, { type: "match" }> }) {
   const left = useMemo(() => stableOrder(q.pairs.length, `${seed}:${q.id}:l`), [q, seed]);
   const right = useMemo(() => stableOrder(q.pairs.length, `${seed}:${q.id}:r`), [q, seed]);
   const pairs: number[] = Array.isArray(answer) && (answer as number[]).length === q.pairs.length ? (answer as number[]) : q.pairs.map(() => -1);
@@ -169,6 +173,7 @@ function Match({ q, seed, answer, onChange, locked }: Props & { q: Extract<Quest
       <div className="ac-match__col" role="group" aria-label="Arabic">
         {left.map((l) => (
           <button key={l} type="button" className="ac-mitem ac-mitem--ar" lang="ar" data-pair={pairs[l] >= 0 ? colour(l) : undefined}
+            data-result={result ? (result.parts?.[l] ? "right" : "wrong") : undefined}
             aria-pressed={sel?.side === "l" && sel.i === l} aria-label={`${q.pairs[l][0]}${pairs[l] >= 0 ? `, matched with ${q.pairs[pairs[l]][1]}` : ""}`}
             onClick={() => tapL(l)}>{q.pairs[l][0]}</button>
         ))}
@@ -178,6 +183,7 @@ function Match({ q, seed, answer, onChange, locked }: Props & { q: Extract<Quest
           const owner = pairs.indexOf(r);
           return (
             <button key={r} type="button" className="ac-mitem" data-pair={owner >= 0 ? colour(owner) : undefined}
+              data-result={result ? (owner >= 0 && result.parts?.[owner] ? "right" : "wrong") : undefined}
               aria-pressed={sel?.side === "r" && sel.i === r} aria-label={`${q.pairs[r][1]}${owner >= 0 ? `, matched with ${q.pairs[owner][0]}` : ""}`}
               onClick={() => tapR(r)}>{q.pairs[r][1]}</button>
           );

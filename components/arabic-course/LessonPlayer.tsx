@@ -1,17 +1,19 @@
 "use client";
 /**
- * A lesson (spec §9): one continuous scroll in which each stage opens below the
- * last. Earlier content stays readable above; the bar at the foot changes with
- * the stage (Next → Got it → Next card → Continue to quiz → Submit). Every
- * step is saved as a draft, so a reload lands where the learner was.
+ * A lesson (spec §9), as in the owner's recording of the reference: one continuous
+ * scroll in which each stage opens below the last. It opens on the objective alone
+ * ("Start lesson ⌄"); the bar then reads Next → Got it → Next card → Next → Start
+ * quiz → Submit. Submit marks the quiz where it stands (green answers, "Correct"
+ * under each, "You passed · 6/6 correct" at the top) and the bar becomes
+ * "Complete", which opens the results. Every step is saved as a draft.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, Check, Lightbulb, Lock, Volume2, ChevronLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, Check, ChevronDown, Lightbulb, Lock, Volume2, ChevronLeft } from "lucide-react";
 import type { BuiltLesson, ConceptPart, Form, Sentence, Token } from "@/lib/arabic-course/types";
 import type { WordStatus } from "@/lib/arabic-course/fsrs";
-import { unanswered, type Answer } from "@/lib/arabic-course/grade";
+import { grade, unanswered, PASS_MARK, type Answer, type GradeResult } from "@/lib/arabic-course/grade";
 import Rich from "./Rich";
 import Tree from "./Tree";
 import Chips from "./Chips";
@@ -44,13 +46,15 @@ export default function LessonPlayer(p: LessonPlayerProps) {
   const { lesson } = p;
   const nConcepts = lesson.concepts.length;
   // a lesson with no new words (the alphabet, some reading lessons) skips the cards
-  const order = useMemo(() => [...lesson.concepts.map((_, i) => `concept-${i}`), ...(lesson.words.length ? ["vocab"] : []), "reading", "quiz"], [lesson, nConcepts]);
+  const order = useMemo(() => ["start", ...lesson.concepts.map((_, i) => `concept-${i}`), ...(lesson.words.length ? ["vocab"] : []), "reading", "quiz"], [lesson, nConcepts]);
   const readingIdx = order.indexOf("reading");
   const [draft, setDraft] = useState<Draft>(p.draft.stage === "done" ? { ...p.draft, stage: "quiz" } : p.draft);
   const [flipped, setFlipped] = useState(false);
   const [missing, setMissing] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // marked in place after Submit: the results, and where Complete goes
+  const [marked, setMarked] = useState<{ g: GradeResult; href: string } | null>(null);
   const [pick, setPick] = useState<{ s: string; i: number; word: InspectWord } | null>(null);
   const [added, setAdded] = useState<Record<string, boolean>>({});
   const [bookmarked, setBookmarked] = useState(p.bookmarked);
@@ -99,8 +103,12 @@ export default function LessonPlayer(p: LessonPlayerProps) {
     setSubmitting(true); setError(null);
     try {
       await saver.flush();
-      const r = await api<{ attemptId: string }>(`lessons/${lesson.id}/submit`, { answers: draft.answers, idemKey: `lesson:${lesson.id}:${draft.attempt}`, active: draft.active + Math.floor(active.current) });
-      router.push(`/arabic/lessons/${lesson.id}/results?a=${r.attemptId}`);
+      const r = await api<{ attemptId: string }>(`lessons/${lesson.id}/submit`, { answers: draft.answers, idemKey: `lesson:${lesson.id}:${draft.attempt}:${fingerprint(draft.answers)}`, active: draft.active + Math.floor(active.current) });
+      const href = `/arabic/lessons/${lesson.id}/results?a=${r.attemptId}`;
+      router.prefetch(href);
+      setMarked({ g: grade(lesson.quiz, draft.answers), href });
+      setSubmitting(false);
+      requestAnimationFrame(() => document.getElementById("stage-quiz")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (e) { setError((e as Error).message); setSubmitting(false); }
   };
 
@@ -123,17 +131,19 @@ export default function LessonPlayer(p: LessonPlayerProps) {
   const bar = (() => {
     if (p.locked) return null;
     const st = order[stageIdx];
+    if (st === "start") return <button className="ac-btn" onClick={advance}>Start lesson <ChevronDown size={20} /></button>;
     if (st.startsWith("concept-")) {
-      const last = stageIdx === nConcepts - 1;
+      const last = st === `concept-${nConcepts - 1}`;
       return <button className="ac-btn" onClick={advance}>{last ? <>Got it <Check size={20} /></> : <>Next <ArrowRight size={20} /></>}</button>;
     }
     if (st === "vocab") {
       const lastCard = draft.card >= vocab.length - 1;
       return <button className="ac-btn" onClick={() => { if (lastCard) advance(); else { setFlipped(false); update({ card: draft.card + 1 }); } }}>
-        {lastCard ? <>Read it <ArrowRight size={20} /></> : <>Next card <ArrowRight size={20} /></>}
+        {lastCard ? <>Next <ArrowRight size={20} /></> : <>Next card <ArrowRight size={20} /></>}
       </button>;
     }
-    if (st === "reading") return <button className="ac-btn" onClick={advance}>Continue to quiz <ArrowRight size={20} /></button>;
+    if (st === "reading") return <button className="ac-btn" onClick={advance}>Start quiz <ArrowRight size={20} /></button>;
+    if (marked) return <button className="ac-btn" onClick={() => router.push(marked.href)}>{marked.g.score >= PASS_MARK ? "Complete" : "See results"} <Check size={20} /></button>;
     return (
       <>
         {missing.length > 0 && <p className="ac-actionbar__note" role="alert">Answer every question first: {missing.length} left.</p>}
@@ -173,8 +183,8 @@ export default function LessonPlayer(p: LessonPlayerProps) {
           <Link className="ac-btn ac-btn--quiet" href={`/arabic/chapters/${p.chapter.id}`}>Back to the chapter</Link></div>
       ) : (
         <>
-          <div className="ac-eyebrow">New concepts</div>
-          {lesson.concepts.slice(0, Math.min(nConcepts, stageIdx + 1)).map((c, i) => (
+          {stageIdx >= 1 && nConcepts > 0 && <div className="ac-eyebrow">New concepts</div>}
+          {lesson.concepts.slice(0, Math.min(nConcepts, stageIdx)).map((c, i) => (
             <section key={c.id} id={`stage-concept-${i}`} className="ac-card ac-concept ac-reveal" aria-labelledby={`c-${c.id}`}>
               <h3 id={`c-${c.id}`}><Rich text={c.title} /></h3>
               {c.tree && <Tree tree={c.tree} />}
@@ -183,7 +193,7 @@ export default function LessonPlayer(p: LessonPlayerProps) {
             </section>
           ))}
 
-          {stageIdx >= nConcepts && vocab.length > 0 && card && (
+          {stageIdx >= nConcepts + 1 && vocab.length > 0 && card && (
             <section id="stage-vocab" className="ac-reveal" aria-label="Vocabulary">
               <div className="ac-eyebrow">Vocabulary</div>
               <div className="ac-counter" aria-live="polite">{Math.min(draft.card, vocab.length - 1) + 1} of {vocab.length}</div>
@@ -212,7 +222,7 @@ export default function LessonPlayer(p: LessonPlayerProps) {
                 )}
               </div>
               <p className="ac-flash__hint">{flipped ? "tap to flip back" : "tap to reveal"}</p>
-              {draft.card > 0 && stageIdx === nConcepts && <button className="ac-link" onClick={() => { setFlipped(false); update({ card: draft.card - 1 }); }}><ArrowLeft size={16} /> Previous card</button>}
+              {draft.card > 0 && stageIdx === nConcepts + 1 && <button className="ac-link" onClick={() => { setFlipped(false); update({ card: draft.card - 1 }); }}><ArrowLeft size={16} /> Previous card</button>}
             </section>
           )}
 
@@ -228,10 +238,15 @@ export default function LessonPlayer(p: LessonPlayerProps) {
           {stageIdx >= readingIdx + 1 && (
             <section id="stage-quiz" className="ac-reveal" aria-label="Quiz">
               <div className="ac-eyebrow">Quiz</div>
-              <p className="ac-muted" style={{ margin: "-4px 0 0", fontSize: 13 }}>Answer every question, then submit. You need {70}% to pass.</p>
+              <p className="ac-muted" style={{ margin: "-4px 0 0", fontSize: 13 }}>{marked
+                ? (marked.g.score >= PASS_MARK
+                  ? `You passed · ${marked.g.results.filter((x) => x.correct).length}/${marked.g.results.length} correct.`
+                  : `${marked.g.results.filter((x) => x.correct).length}/${marked.g.results.length} correct. You need ${PASS_MARK}% to pass.`)
+                : "Answer every question, then submit."}</p>
               {lesson.quiz.map((q, i) => (
                 <QuestionView key={`${draft.attempt}-${q.id}`} q={q} n={i + 1} seed={draft.attempt} answer={draft.answers[q.id]} missing={missing.includes(q.id)}
-                  onChange={(a) => { update({ answers: { ...draft.answers, [q.id]: a } }); if (missing.includes(q.id)) setMissing((m) => m.filter((x) => x !== q.id)); }} />
+                  result={marked?.g.results[i]} locked={!!marked}
+                  onChange={(a) => { update({ answers: { ...latest.current.answers, [q.id]: a } }); if (missing.includes(q.id)) setMissing((m) => m.filter((x) => x !== q.id)); }} />
               ))}
             </section>
           )}
@@ -279,3 +294,12 @@ function Part({ part }: { part: ConceptPart }) {
 }
 
 export { highlight } from "./highlight";
+
+/** A short fingerprint of the answers, so the same answers submitted twice count once while a
+ *  retake with different answers can never be mistaken for the earlier submission. */
+function fingerprint(answers: Record<string, Answer>): string {
+  const t = JSON.stringify(Object.keys(answers).sort().map((k) => [k, answers[k]]));
+  let h = 5381;
+  for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}

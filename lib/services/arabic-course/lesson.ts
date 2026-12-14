@@ -13,7 +13,7 @@ import * as Content from "./content";
 import * as Learner from "./learner";
 
 export interface Draft {
-  stage: string;                 // "concept-<n>" | "vocab" | "reading" | "quiz" | "done"
+  stage: string;                 // "start" | "concept-<n>" | "vocab" | "reading" | "quiz" | "done"
   card: number;                  // vocabulary card index
   seen: number[];                // vocabulary cards revealed
   answers: Record<string, Answer>;
@@ -23,7 +23,7 @@ export interface Draft {
   checked?: boolean;             // practice mode: answers already checked
 }
 
-const blankDraft = (version: number): Draft => ({ stage: "concept-0", card: 0, seen: [], answers: {}, attempt: crypto.randomUUID(), version, active: 0 });
+const blankDraft = (version: number): Draft => ({ stage: "start", card: 0, seen: [], answers: {}, attempt: crypto.randomUUID(), version, active: 0 });
 
 export async function open(userId: string, lessonId: string) {
   const c = await Learner.course(userId);
@@ -36,6 +36,8 @@ export async function open(userId: string, lessonId: string) {
   const stale = !!draft && draft.version !== lesson.version;
   // a finished attempt reopens as a fresh one (a retake); its result is kept in ArAttempt
   if (!draft || !draft.attempt || draft.stage === "done") draft = blankDraft(lesson.version);
+  // ... and so does a draft whose attempt was submitted but saved back afterwards (see saveDraft)
+  else if (await db.arAttempt.findFirst({ where: { userId, ref: lessonId, idemKey: { startsWith: `${userId}:lesson:${lessonId}:${draft.attempt}` } }, select: { id: true } })) draft = blankDraft(lesson.version);
   const chapter = c.cat.chapters.find((ch) => ch.id === lesson.chapterId)!;
   const ws = await Learner.words(userId);
   // the dictionary details for every word the lesson shows, and nothing more
@@ -77,8 +79,15 @@ export async function saveDraft(userId: string, lessonId: string, body: unknown)
   if (!st || st === "locked") throw new Learner.LearnerError("INVALID", "This lesson is not open yet");
   const lesson = await Content.lesson(lessonId);
   const b = (body ?? {}) as Partial<Draft> & { restart?: boolean };
+  // A page that closes after Submit still flushes its last draft (same attempt, stage "quiz").
+  // Saving it would bring the finished attempt back, and the retake's Submit would then be
+  // taken for a duplicate of it and dropped. A submitted attempt's drafts are ignored.
+  if (!b.restart && typeof b.attempt === "string" && b.attempt) {
+    const done = await db.arAttempt.findFirst({ where: { userId, ref: lessonId, idemKey: { startsWith: `${userId}:lesson:${lessonId}:${b.attempt}` } }, select: { id: true } });
+    if (done) return { draft: null, ignored: true };
+  }
   const draft: Draft = b.restart ? blankDraft(lesson.version) : {
-    stage: typeof b.stage === "string" && /^(concept-\d+|vocab|reading|quiz|done)$/.test(b.stage) ? b.stage : "concept-0",
+    stage: typeof b.stage === "string" && /^(start|concept-\d+|vocab|reading|quiz|done)$/.test(b.stage) ? b.stage : "start",
     card: typeof b.card === "number" ? Math.max(0, Math.min(lesson.words.length, Math.floor(b.card))) : 0,
     seen: Array.isArray(b.seen) ? [...new Set(b.seen.filter((x): x is number => Number.isInteger(x) && x >= 0 && x < lesson.words.length))] : [],
     answers: b.answers && typeof b.answers === "object" ? pickAnswers(b.answers, lesson.quiz.map((q) => q.id)) : {},

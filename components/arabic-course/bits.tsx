@@ -12,11 +12,10 @@ export const STATUS_TEXT: Record<WordStatus, string> = { needs_practice: "needs 
 const STATUS_VAR: Record<WordStatus, string> = { needs_practice: "var(--a-red)", learning: "var(--a-amber)", mastered: "var(--a-green)", new: "var(--a-new)" };
 
 /**
- * Donut of word statuses, with how many words you have in the centre (as the
- * reference does). It used to show mastered ÷ total, which sat at 0% for the
- * first weeks of anyone's course: mastered needs 21+ days of spaced reviews.
+ * Donut of word statuses. The centre is either the share mastered (the bank, as the reference's
+ * "33%") or how many words you have (the home card, as the reference's "15").
  */
-export function Donut({ counts, size = 93, label }: { counts: Record<WordStatus, number>; size?: number; label?: string }) {
+export function Donut({ counts, size = 93, label, center = "pct" }: { counts: Record<WordStatus, number>; size?: number; label?: string; center?: "pct" | "count" }) {
   const total = STATUS_ORDER.reduce((s, k) => s + counts[k], 0);
   const r = size / 2 - 6, c = 2 * Math.PI * r;
   let off = 0;
@@ -34,7 +33,7 @@ export function Donut({ counts, size = 93, label }: { counts: Record<WordStatus,
           return el;
         })}
       </svg>
-      <b>{total}</b>
+      <b>{center === "count" ? total : `${total ? Math.round((100 * counts.mastered) / total) : 0}%`}</b>
     </div>
   );
 }

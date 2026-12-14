@@ -82,17 +82,22 @@ export const isDue = (c: { due: Date }, now: Date) => c.due.getTime() <= now.get
 export type WordStatus = "new" | "needs_practice" | "learning" | "mastered";
 export const MASTER_STABILITY = 21;
 
+/**
+ * A word's status is its latest grade, as in the reference app (owner's recording, 14 Dec 2026:
+ * ten Good answers gave "10 Mastered" in one session). Good = mastered, Hard = learning,
+ * Again = needs practice, never graded = new. When a word comes back is still FSRS's schedule;
+ * only the label follows the last answer.
+ */
 export function statusOf(c: Pick<CardState, "reps" | "state" | "lastRating" | "stability" | "goodDates"> | null): WordStatus {
   if (!c || c.reps === 0) return "new";
-  if (c.state === State.Relearning || c.lastRating === 1) return "needs_practice";
-  if (c.state === State.Review && c.stability >= MASTER_STABILITY && c.goodDates.length >= 2) return "mastered";
-  return "learning";
+  if (c.lastRating === 1) return "needs_practice";
+  if (c.lastRating === 2) return "learning";
+  return "mastered";
 }
 
 /**
- * The 0–100 "learning score" on word rows. It is not a probability and not
- * "percent known": 0 until first rated, rising with FSRS stability toward the
- * 21-day mastered mark, capped at 95 until mastered, 100 once mastered.
+ * The 0–100 bar on word rows: 0 when new, 100 once the last answer was Good (the reference's
+ * rows read 0% then 100%), and in between it follows FSRS stability toward three weeks.
  */
 export function learningScore(c: Parameters<typeof statusOf>[0]): number {
   const st = statusOf(c);

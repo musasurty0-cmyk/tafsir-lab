@@ -5,6 +5,7 @@ import { getSession } from "@/lib/session";
 import * as Lesson from "@/lib/services/arabic-course/lesson";
 import { Up, Week, WordRow, minutesLabel, type RowWord, STATUS_ORDER, STATUS_TEXT } from "@/components/arabic-course/bits";
 import Rich from "@/components/arabic-course/Rich";
+import CountUp from "@/components/arabic-course/CountUp";
 import type { QuestionResult } from "@/lib/arabic-course/grade";
 
 export default async function ResultsPage({ params, searchParams }: { params: Promise<{ lessonId: string }>; searchParams: Promise<{ a?: string }> }) {
@@ -24,7 +25,14 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
   return (
     <div className="ac-page" style={{ paddingBottom: 190 }}>
       <h1 className="ac-hero">{heading}</h1>
-      {attempt.passed ? (
+      {attempt.passed && (
+        <p className="ac-results-sub">{!meta?.firstPass
+          ? "Retaking a lesson does not change your words or reviews."
+          : (meta.newWords.length > 0 && meta.totalWords === meta.newWords.length
+            ? "You just read your first Arabic sentences. Your words are in your vocabulary, ready to review."
+            : meta.newWords.length > 0 ? "Your new words are in your vocabulary, ready to review." : "Well done. On to the next one.")}</p>
+      )}
+      {attempt.passed ? (streak.firstDay && streak.today && (
         <>
           <div className="ac-tile">
             <div className="ac-tile__label">Day streak</div>
@@ -32,10 +40,9 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
             <div className="ac-tile__note">Best: {streak.best} {streak.best === 1 ? "day" : "days"}</div>
           </div>
           <div style={{ marginTop: 12 }}><Week days={r.week} today={today} /></div>
-          <p className="ac-center-note">{streak.current > 1 ? `${streak.current} days in a row.` : "Come back tomorrow to keep it going."}</p>
-          {meta?.firstPass && meta.newWords.length > 0 && <p className="ac-center-note">{meta.newWords.length} new {meta.newWords.length === 1 ? "word is" : "words are"} in your vocabulary, ready to review.</p>}
+          <p className="ac-center-note">Come back tomorrow to keep it going.</p>
         </>
-      ) : (
+      )) : (
         <p className="ac-center-note">You scored {attempt.score}%. You need 70% to pass and open the next lesson. Your answers are below with the corrections.</p>
       )}
 
@@ -43,21 +50,21 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
       <div className="ac-grid2">
         <div className="ac-tile">
           <div className="ac-tile__label">New words</div>
-          <div className="ac-tile__value">{meta?.newWords.length ?? 0}{(meta?.newWords.length ?? 0) > 0 && <Up />}</div>
+          <div className="ac-tile__value"><CountUp to={meta?.newWords.length ?? 0} />{(meta?.newWords.length ?? 0) > 0 && <Up />}</div>
           <div className="ac-tile__note">Total: {meta?.totalWords ?? r.words.length}</div>
         </div>
         <Link href="/arabic/progress/quran" className="ac-tile ac-card--link">
           <div className="ac-tile__label">Quranic words</div>
           {meta?.coverageAfter.available ? (
             <>
-              <div className="ac-tile__value">{meta.coverageAfter.weighted.toFixed(1)}%{delta > 0 && <Up />}</div>
+              <div className="ac-tile__value"><CountUp to={meta.coverageAfter.weighted} decimals={1} suffix="%" />{delta > 0 && <Up />}</div>
               <div className="ac-tile__note">{delta > 0 ? `+${delta.toFixed(1)}% this lesson` : "No change this lesson"}</div>
             </>
           ) : <div className="ac-tile__note">Coverage unavailable</div>}
         </Link>
         <div className="ac-tile">
           <div className="ac-tile__label">Quiz</div>
-          <div className="ac-tile__value">{Math.round(attempt.score)}%</div>
+          <div className="ac-tile__value"><CountUp to={Math.round(attempt.score)} suffix="%" />{attempt.passed && <Up />}</div>
           <div className="ac-tile__note">Correct answers</div>
         </div>
         <div className="ac-tile">

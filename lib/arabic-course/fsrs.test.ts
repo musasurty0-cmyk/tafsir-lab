@@ -19,7 +19,8 @@ describe("FSRS adapter", () => {
     expect(a.due.getTime()).toBeLessThanOrEqual(h.due.getTime());
     expect(h.due.getTime()).toBeLessThanOrEqual(g.due.getTime());
     expect(statusOf(a)).toBe("needs_practice");
-    expect(statusOf(g)).toBe("learning");
+    expect(statusOf(h)).toBe("learning");
+    expect(statusOf(g)).toBe("mastered");
   });
 
   it("is deterministic (no fuzz)", () => {
@@ -27,21 +28,15 @@ describe("FSRS adapter", () => {
     expect(review(c, 3, T0, "2027-01-01").due.getTime()).toBe(review(c, 3, T0, "2027-01-01").due.getTime());
   });
 
-  it("reaches mastered only after successes on two separate days and stability ≥ 21", () => {
-    let c = newCard(T0);
-    let now = T0;
-    let guard = 0;
-    while (statusOf(c) !== "mastered" && guard++ < 30) {
-      now = c.due.getTime() > now.getTime() ? c.due : now;
-      c = review(c, 3, now, date(now));
-    }
+  it("status is the latest grade, as in the reference app", () => {
+    let c = review(newCard(T0), 3, T0, date(T0));
     expect(statusOf(c)).toBe("mastered");
-    expect(c.stability).toBeGreaterThanOrEqual(21);
-    expect(new Set(c.goodDates).size).toBeGreaterThanOrEqual(2);
     expect(learningScore(c)).toBe(100);
-    // a lapse sends it back to needs practice
-    const lapsed = review(c, 1, day(400), date(day(400)));
-    expect(statusOf(lapsed)).toBe("needs_practice");
+    c = review(c, 2, day(1), date(day(1)));
+    expect(statusOf(c)).toBe("learning");
+    c = review(c, 1, day(2), date(day(2)));
+    expect(statusOf(c)).toBe("needs_practice");
+    expect(statusOf(review(c, 3, day(3), date(day(3))))).toBe("mastered");
   });
 
   it("two Goods on the same day count one good date", () => {
@@ -51,11 +46,9 @@ describe("FSRS adapter", () => {
     expect(c.goodDates).toEqual(["2027-01-01"]);
   });
 
-  it("learning score is bounded below 100 until mastered", () => {
-    let c = newCard(T0);
-    c = review(c, 3, T0, "2027-01-01");
+  it("learning score is between 0 and 100 for a Hard answer", () => {
+    const c = review(newCard(T0), 2, T0, "2027-01-01");
     const s = learningScore(c);
     expect(s).toBeGreaterThan(0);
     expect(s).toBeLessThanOrEqual(95);
-  });
-});
+  });});
