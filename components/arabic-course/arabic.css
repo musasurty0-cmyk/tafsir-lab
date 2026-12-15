@@ -850,3 +850,16 @@ details[open] > summary.ac-circle { background: var(--a-card-3); }
 .ac-entry__ref { font-size: 11.5px; padding: 3px 8px; border-radius: 7px; background: var(--a-card-3); color: var(--a-ink-2); font-variant-numeric: tabular-nums; }
 .ac-entry__btn { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--a-card-3); color: var(--a-ink); }
 .ac-entry__btn--on { background: #1f3b29; color: #4cc38a; }
+
+/* the reference's reading layouts: CONVERSATION (bubbles by speaker) and DESCRIPTION (a titled passage) */
+.ac-reading__head { text-align: center; padding: 14px 12px 6px; }
+.ac-reading__head .ac-tile__label { display: inline-flex; align-items: center; gap: 5px; }
+.ac-reading__title { font-family: var(--font-arabic); font-size: calc(26px * var(--ar-scale)); line-height: 1.7; margin-top: 4px; direction: rtl; }
+.ac-reading[data-kind="conversation"] { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
+.ac-reading[data-kind="conversation"] .ac-line { border: 0; width: fit-content; max-width: 82%; min-width: 46%; margin: 0 12px; padding: 8px 14px 10px 6px;
+  background: var(--a-card-2); border-radius: 18px; }
+.ac-reading[data-kind="conversation"] .ac-line + .ac-line { border-top: 0; }
+.ac-reading[data-kind="conversation"] .ac-line[data-side="r"] { align-self: flex-end; border-bottom-right-radius: 6px; }
+.ac-reading[data-kind="conversation"] .ac-line[data-side="l"] { align-self: flex-start; border-bottom-left-radius: 6px; }
+.ac-reading[data-kind="conversation"] .ac-line__speaker { font-family: var(--font-arabic); font-size: 14px; direction: rtl; text-align: right; color: var(--a-ink-3); }
+.ac-reading[data-kind="conversation"] .ac-line__text { font-size: calc(23px * var(--ar-scale)); line-height: 1.75; }

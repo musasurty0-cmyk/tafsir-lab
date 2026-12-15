@@ -128,6 +128,10 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
   useElasticPress();
 
   const current = TABS.findIndex((t) => t.match(path));
+  // the tab you came from: on the dictionary the folded dock's circle is that tab, as the reference (its
+  // circle shows the Progress bars after coming from Progress), and tapping it goes back there
+  const [lastTab, setLastTab] = useState(0);
+  useEffect(() => { if (current >= 0) setLastTab(current); }, [current]);
   const search = pending === "search" || (pending === null && path === DICT);
   const active = search ? -1 : typeof pending === "number" ? pending : current;
 
@@ -220,14 +224,14 @@ export default function Shell({ children, fontScale, lineHeight }: { children: R
               style={{ "--i": Math.max(0, active), "--lens": lens !== null ? `${lens.x}px` : undefined, opacity: active < 0 && lens === null ? 0 : 1 } as CSSProperties}>
               <i />
             </span>
-            {TABS.map(({ href, label, Icon }, i) => (
-              <Link key={href} href={href} prefetch draggable={false} className="ac-dock__item" aria-label={label} title={label}
-                transitionTypes={[dirTo(i)]}
+            {TABS.map((tab, i) => { const to = search && i === 0 ? lastTab : i; const { href, label, Icon } = TABS[to]; return (
+              <Link key={tab.href} href={href} prefetch draggable={false} className="ac-dock__item" aria-label={label} title={label}
+                transitionTypes={[dirTo(to)]}
                 aria-current={active === i ? "page" : undefined} data-lit={lit === i || undefined} tabIndex={search && i > 0 ? -1 : undefined}
-                onClick={() => { if (i !== active) { setPending(i); leave(href, dirTo(i)); } }}>
+                onClick={() => { if (to !== active) { setPending(to); leave(href, dirTo(to)); } }}>
                 <Icon on={lit === i} />
               </Link>
-            ))}
+            ); })}
           </div>
           <div className="ac-dock__search ac-glass">
             <span className="ac-dock__glyph"><SearchIc /></span>

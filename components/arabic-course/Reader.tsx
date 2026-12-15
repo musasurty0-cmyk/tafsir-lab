@@ -7,7 +7,7 @@
  * authored; the tokens join back to it.
  */
 import { Fragment, useState } from "react";
-import { Play, Pause } from "lucide-react";
+import { Play, Pause, MessagesSquare, AlignLeft } from "lucide-react";
 import type { Sentence, Token } from "@/lib/arabic-course/types";
 import type { WordStatus } from "@/lib/arabic-course/fsrs";
 import { useArabicVoice } from "./hooks";
@@ -19,20 +19,32 @@ export interface ReaderProps {
   onPick: (sentence: Sentence, token: Token) => void;
   showEnglish?: boolean;
   audioRate?: number;
+  /** the reference's two reading layouts: chat bubbles by speaker, or a titled description */
+  kind?: "conversation" | "description";
+  titleAr?: string;
 }
 
-export default function Reader({ sentences, status, selected, onPick, showEnglish, audioRate = 1 }: ReaderProps) {
+export default function Reader({ sentences, status, selected, onPick, showEnglish, audioRate = 1, kind, titleAr }: ReaderProps) {
   const voice = useArabicVoice(audioRate);
   const [en, setEn] = useState(!!showEnglish);
+  // bubbles: the first speaker on the right (where Arabic starts), and the side flips when the speaker changes
+  const sides: ("r" | "l")[] = [];
+  if (kind === "conversation") sentences.forEach((s, k) => { sides.push(k === 0 ? "r" : s.speaker === sentences[k - 1].speaker ? sides[k - 1] : sides[k - 1] === "r" ? "l" : "r"); });
   return (
     <>
     <div className="ac-reading-tools">
       <span />
       <button type="button" role="switch" aria-checked={en} className="ac-switch" onClick={() => setEn((v) => !v)}><i aria-hidden="true" />English</button>
     </div>
-    <div className="ac-reading" role="list">
-      {sentences.map((s) => (
-        <div key={s.id} className="ac-line" role="listitem">
+    <div className="ac-reading" role="list" data-kind={kind}>
+      {kind && (
+        <div className="ac-reading__head">
+          <span className="ac-tile__label">{kind === "conversation" ? <MessagesSquare size={13} aria-hidden="true" /> : <AlignLeft size={13} aria-hidden="true" />} {kind === "conversation" ? "Conversation" : "Description"}</span>
+          {titleAr && <div className="ac-reading__title" lang="ar">{titleAr}</div>}
+        </div>
+      )}
+      {sentences.map((s, k) => (
+        <div key={s.id} className="ac-line" role="listitem" data-side={kind === "conversation" ? sides[k] : undefined}>
           <button
             type="button"
             className="ac-line__play"

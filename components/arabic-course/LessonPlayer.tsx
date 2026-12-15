@@ -230,7 +230,7 @@ export default function LessonPlayer(p: LessonPlayerProps) {
             <section id="stage-reading" className="ac-reveal" aria-label="Reading">
               <div className="ac-eyebrow">Reading</div>
               <p className="ac-muted" style={{ margin: "-4px 0 12px" }}>{lesson.reading.title ? `${lesson.reading.title}. ` : ""}Read this text. Tap any word to see its meaning.</p>
-              <Reader sentences={lesson.reading.sentences} status={status} selected={pick ? { s: pick.s, i: pick.i } : null} onPick={openToken} showEnglish={p.prefs.translation} audioRate={p.prefs.audioRate} />
+              <Reader kind={lesson.reading.kind} titleAr={lesson.reading.titleAr} sentences={lesson.reading.sentences} status={status} selected={pick ? { s: pick.s, i: pick.i } : null} onPick={openToken} showEnglish={p.prefs.translation} audioRate={p.prefs.audioRate} />
               <div style={{ marginTop: 12 }}><StatusLegend /></div>
             </section>
           )}

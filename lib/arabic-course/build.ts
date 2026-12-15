@@ -423,6 +423,7 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
       checkQuestions(a.quiz, where, err);
       if (!a.quiz.length) err(`${where}: no quiz`);
       const sentences = a.reading.lines.map((ln, k) => annotate(ln, `${a.id}.s${k + 1}`, `${where} reading ${k + 1}`));
+      if (a.reading.kind === "conversation" && a.reading.lines.some((l) => !l.speaker)) err(`${where}: a conversation needs a speaker on every line`);
       // every new word must occur in the reading or a concept example
       const used = new Set<string>();
       for (const s of sentences) for (const t of s.tokens) { if (t.lex) used.add(t.lex); for (const g of t.seg ?? []) if (g.lex) used.add(g.lex); }
@@ -436,7 +437,7 @@ export function buildCourse(src: CourseSource, unitTable: UnitTable | Units | nu
       }
       lessons.push({
         ...a, chapterId: ch.id, levelId: ch.levelId, order: i + 1, globalOrder: ++globalOrder,
-        stages: a.stages ?? [], reading: { title: a.reading.title, sentences }, review: a.review ?? "unreviewed", version: src.version,
+        stages: a.stages ?? [], reading: { title: a.reading.title, kind: a.reading.kind, titleAr: a.reading.titleAr, sentences }, review: a.review ?? "unreviewed", version: src.version,
       } as BuiltLesson);
     });
   }

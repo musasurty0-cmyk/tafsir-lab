@@ -169,7 +169,9 @@ export interface AuthoredLesson {
   words: string[];
   concepts: Concept[];
   /** the reading: dialogue or passage lines, authored with token markup (see build.ts) */
-  reading: { title?: string; lines: AuthoredLine[] };
+  /** kind: "conversation" lays the lines out as chat bubbles by speaker, "description" as a titled
+   *  passage, as the reference's readings; titleAr heads either (e.g. أَنْتَ وَأَنْتِ) */
+  reading: { title?: string; kind?: "conversation" | "description"; titleAr?: string; lines: AuthoredLine[] };
   quiz: Question[];
   review?: ReviewStatus;
 }
@@ -182,7 +184,7 @@ export interface BuiltLesson extends Omit<AuthoredLesson, "reading" | "review"> 
   levelId: LevelId;
   order: number;            // within chapter, 1-based
   globalOrder: number;      // across the course
-  reading: { title?: string; sentences: Sentence[] };
+  reading: { title?: string; kind?: "conversation" | "description"; titleAr?: string; sentences: Sentence[] };
   review: ReviewStatus;
   version: number;
 }
