@@ -191,3 +191,16 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
   once in "«fataḥat» is a verb").
 - **Known matcher bug (worked around, not fixed):** وَشَرِبْنَا reads as shariba + object -نا ("us"); without the
   وَ it reads correctly as "we drank", and وَجَلَسْنَا is fine. The recap line was rephrased with ثُمَّ.
+
+## Sūrah lessons and Level 2 books (15 Dec 2026)
+
+- **Sūrah lessons** (`/arabic/surahs`, extra to the course): any sūrah of Juz ʿAmma; cards for the words not yet
+  known, the sūrah to read (King Fahd text, word-by-word English, Saheeh International), a quiz, and Complete puts
+  every word into the vocabulary as `q:` items. Service `lib/services/arabic-course/surah.ts`. Corpus pronouns
+  (`PRON:3MS`…) display as Arabic via `lib/arabic-course/quran-pronouns.ts`, which also picks a Qur'an word's
+  meaning: course dictionary > Juz ʿAmma word-by-word (most common, `quran-gloss-juz30.json`, made by
+  `scripts/arabic-juz30-glosses.mts` through the app's own Qur'an API) > the corpus file's single-context gloss.
+- **Level 2 shelf complete:** Lion and the Hare (4 ch.), Kalīla wa Dimna (intro + 4 fables), the Beautiful Names
+  (intro + 5 ch., no Qur'an quotations), the Mothers of the Believers (intro + 5 ch., best-known facts only).
+  Their words are in `content/lexicon/books-l2.ts`; every word glosses on tap. Taught-by-L2 coverage is 59–77%
+  because the story nouns (lion, tortoise, duck…) are not lesson words.
