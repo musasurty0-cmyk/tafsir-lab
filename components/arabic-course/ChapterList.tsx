@@ -42,6 +42,15 @@ export default function ChapterList({ levels, current, chapters }: { levels: Lv[
             : <Link key={c.id} href={`/arabic/chapters/${c.id}`} className="ac-chrow ac-card--link">{body}</Link>;
         })}
       </div>
+      {/* extra to the course: every word of a sūrah of Juz ʿAmma */}
+      <Link href="/arabic/surahs" className="ac-chrow ac-card--link" style={{ marginTop: 18 }}>
+        <ChapterIcon k="book" />
+        <div style={{ minWidth: 0 }}>
+          <h3>Sūrah lessons</h3>
+          <div className="ac-muted" style={{ fontSize: 13, marginTop: 1 }}>Juz ʿAmma: learn every word of a sūrah</div>
+        </div>
+        <ChevronRight className="ac-muted" aria-hidden="true" />
+      </Link>
     </div>
   );
 }

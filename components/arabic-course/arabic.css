@@ -875,3 +875,16 @@ details[open] > summary.ac-circle { background: var(--a-card-3); }
 .ac-mistakes__x { background: #e5484d; color: #2a0b0d; }
 .ac-mistakes__ok { background: #389a5b; color: #0c1f13; }
 .ac-mistakes__note { font-style: italic; color: var(--a-ink-3); font-size: 13.5px; line-height: 1.6; margin: 4px 0 10px; }
+
+/* sūrah lessons (Juz ʿAmma, extra to the course) */
+.ac-surah-row { display: flex; align-items: center; gap: 12px; padding: 14px 14px; }
+.ac-surah-row__n { width: 30px; height: 30px; border-radius: 9px; background: var(--a-card-3); display: grid; place-items: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
+.ac-surah-row b { font-size: 15.5px; font-weight: 600; }
+.ac-surah-row__meta { display: block; font-size: 12.5px; color: var(--a-ink-3); margin-top: 2px; }
+.ac-surah-row .ac-bar { display: block; }
+.ac-surah-row__ar { font-family: var(--font-arabic); font-size: 21px; flex: none; }
+.ac-surah-row__pct { font-size: 13px; color: var(--a-ink-2); width: 38px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+.ac-surah-ex { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ac-surah-ex [lang="ar"] { font-family: var(--font-arabic); font-size: calc(24px * var(--ar-scale)); color: var(--a-ink-2); }
+.ac-surah-ex small { font-size: 12.5px; color: var(--a-ink-3); }
+.ac-surah-done { font-family: var(--font-arabic); font-size: 46px; text-align: center; margin: 36px 0; }

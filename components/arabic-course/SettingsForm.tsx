@@ -53,6 +53,9 @@ export default function SettingsForm({ initial, bookmarks }: { initial: Settings
         {select("Daily goal", s.dailyGoal, [[15, "15 min"], [30, "30 min"], [45, "45 min"], [60, "60 min"], [90, "90 min"]], (v) => save({ dailyGoal: v }))}
         {select("Time zone", s.timeZone, zones.map((z) => [z, z.replace(/_/g, " ")] as [string, string]), (v) => save({ timeZone: v }))}
         {toggle("unlockAll", "Unlock every lesson", "Open lessons out of order. Nothing is marked as learnt.")}
+        <Link href="/arabic/surahs" className="ac-row ac-link" style={{ justifyContent: "space-between", padding: "12px 0 2px" }}>
+          <span>Sūrah lessons<br /><span className="ac-muted" style={{ fontWeight: 400, fontSize: 13 }}>Pick a sūrah of Juz ʿAmma and learn every word in it</span></span><span aria-hidden="true">›</span>
+        </Link>
       </div>
       <div className="ac-eyebrow">Appearance</div>
       <div className="ac-card">

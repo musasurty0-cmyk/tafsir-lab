@@ -11,6 +11,7 @@ import { ALGORITHM, preview, review as fsrsReview, statusOf, learningScore, type
 import { localDate } from "@/lib/arabic-course/stats";
 import * as Content from "./content";
 import * as Learner from "./learner";
+import { unitDisplay } from "@/lib/arabic-course/quran-pronouns";
 
 type CardRow = NonNullable<Awaited<ReturnType<typeof db.arCard.findUnique>>>;
 const toState = (c: CardRow): CardState => ({
@@ -62,6 +63,7 @@ export async function openSession(userId: string, sessionId?: string) {
     Learner.settings(userId),
   ]);
   const cardBy = new Map(cards.map((c) => [c.itemId, c]));
+  const byUnit = new Map([...lex.values()].filter((x) => x.quran).map((x) => [x.quran!, x]));
   const graded = new Map(reviews.map((r) => [r.itemId, { id: r.id, rating: r.rating }]));
   const now = new Date();
   const items = sess.queue.map((id) => {
@@ -72,9 +74,9 @@ export async function openSession(userId: string, sessionId?: string) {
     const st = card ? toState(card) : null;
     return {
       itemId: id,
-      ar: l?.lemma ?? (unitKey?.split("|")[1] ?? id),
+      ar: l?.lemma ?? (unitKey ? unitDisplay(unitKey, "").ar : id),
       forms: l?.forms ?? [],
-      gloss: l?.gloss ?? u?.gloss ?? "",
+      gloss: l?.gloss ?? (unitKey && u ? unitDisplay(unitKey, u.gloss, byUnit.get(unitKey)?.gloss).gloss : ""),
       senses: l?.senses ?? [],
       tr: l?.tr ?? "",
       pos: l?.pos ?? (u?.kind === "V" ? "verb" : u?.kind === "P" ? "particle" : "noun"),

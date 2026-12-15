@@ -8,6 +8,7 @@ import unitsFile from "@/lib/arabic-course/quran-units.json";
 import { coverage, isValidZone, lastDays, localDate, streak, type Coverage, type UnitTable } from "@/lib/arabic-course/stats";
 import { courseState, rings, type CourseState } from "@/lib/arabic-course/progress";
 import { learningScore, statusOf, type WordStatus } from "@/lib/arabic-course/fsrs";
+import { unitDisplay } from "@/lib/arabic-course/quran-pronouns";
 import * as Content from "./content";
 
 export class LearnerError extends Error {
@@ -115,6 +116,8 @@ export async function words(userId: string): Promise<WordRow[]> {
     db.arCard.findMany({ where: { userId } }),
   ]);
   const cardBy = new Map(cards.map((c) => [c.itemId, c]));
+  const byUnit = new Map([...lex.values()].filter((l) => l.quran).map((l) => [l.quran!, l]));
+  const lexByUnit = () => byUnit;
   const out: WordRow[] = [];
   for (const w of ws) {
     const c = cardBy.get(w.itemId) ?? null;
@@ -123,7 +126,8 @@ export async function words(userId: string): Promise<WordRow[]> {
       const key = w.itemId.slice(2);
       const u = unitInfo(key);
       if (!u) continue;
-      row = { ar: key.split("|")[1] ?? key, gloss: u.gloss, tr: "", pos: u.kind === "V" ? "verb" : u.kind === "P" ? "particle" : "noun", chips: [], quran: key, quranCount: u.freq, topic: null, root: key.split("|")[0] || null, lessons: [] };
+      const d = unitDisplay(key, u.gloss, lexByUnit().get(key)?.gloss);
+      row = { ar: d.ar, gloss: d.gloss, tr: "", pos: d.pronoun ? "noun" : u.kind === "V" ? "verb" : u.kind === "P" ? "particle" : "noun", chips: [], quran: key, quranCount: u.freq, topic: null, root: key.split("|")[0] || null, lessons: [] };
     } else {
       const l = lex.get(w.itemId);
       if (!l) continue; // retired content: kept in the database, not shown
