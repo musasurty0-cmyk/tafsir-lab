@@ -1,10 +1,13 @@
 import Link from "next/link";
-import { ChevronRight, Info, Trophy, Check } from "lucide-react";
+import { ChevronRight, Info, Check } from "lucide-react";
 import { getSession } from "@/lib/session";
 import * as Learner from "@/lib/services/arabic-course/learner";
 import { Ring, Up, minutesLabel } from "@/components/arabic-course/bits";
 import ShareButton from "@/components/arabic-course/ShareButton";
 import { weekdayLetter } from "@/lib/arabic-course/stats";
+
+/** The reference's milestone icons (owner's screenshots, 14 Dec 2026). */
+const MILESTONE_ICON: Record<string, string> = { trophy: "🏆", flame: "🔥", books: "📚", star: "⭐", book: "📖", moon: "🌙" };
 
 export default async function ProgressPage() {
   const { userId } = await getSession();
@@ -12,6 +15,8 @@ export default async function ProgressPage() {
   const maxM = Math.max(p.dailyGoal, ...p.week.map((d) => d.minutes), 1);
   const met = p.week.filter((d) => d.minutes >= p.dailyGoal).length;
   const maxMonth = Math.max(1, ...p.month.map((d) => d.minutes));
+  const maxWk = Math.max(1, ...p.monthWeeks);
+  const f = p.flash;
   return (
     <div className="ac-page">
       <div className="ac-row" style={{ justifyContent: "flex-end" }}>
@@ -74,22 +79,28 @@ export default async function ProgressPage() {
       </div>
 
       <div className="ac-grid2" style={{ marginTop: 12 }}>
-        <div className="ac-tile" title="Share of your scheduled flashcard reviews you rated Hard or Good. These are your own ratings, not a test score.">
-          <div className="ac-tile__label">Recall ratings</div>
-          <div className="ac-tile__value">{p.recall.pct === null ? "–" : `${p.recall.pct}%`}</div>
-          <div className="ac-tile__note">{p.recall.n ? `From ${p.recall.n} flashcard reviews` : "No reviews yet"}</div>
-        </div>
-        <div className="ac-tile">
-          <div className="ac-tile__label">Reviews</div>
-          <div className="ac-tile__value">{p.recall.n}</div>
-          <div className="ac-tile__note">Scheduled, all time</div>
-        </div>
-        {p.hardest && <Link href={`/arabic/bank/vocabulary/${encodeURIComponent(p.hardest.itemId)}`} className="ac-tile ac-card--link">
-          <div className="ac-tile__label">Hardest word</div><div className="ac-ar ac-ar--md" style={{ textAlign: "left" }}>{p.hardest.ar}</div><div className="ac-tile__note">{p.hardest.pct}% recalled</div></Link>}
-        {p.easiest && <Link href={`/arabic/bank/vocabulary/${encodeURIComponent(p.easiest.itemId)}`} className="ac-tile ac-card--link">
-          <div className="ac-tile__label">Easiest word</div><div className="ac-ar ac-ar--md" style={{ textAlign: "left" }}>{p.easiest.ar}</div><div className="ac-tile__note">{p.easiest.pct}% recalled</div></Link>}
+        <div className="ac-tile"><div className="ac-tile__label">Cards reviewed</div><div className="ac-tile__value">{f.reviewed}</div><div className="ac-tile__note">{f.today} today</div></div>
+        <div className="ac-tile"><div className="ac-tile__label">Words / day</div><div className="ac-tile__value">{f.wordsPerDay ?? "–"}</div><div className="ac-tile__note">This month</div></div>
+        <div className="ac-tile"><div className="ac-tile__label">Perfect scores</div><div className="ac-tile__value">{f.perfect}{f.perfect > 0 && <Up />}</div><div className="ac-tile__note">{f.perfectPct === null ? "No sessions yet" : `${f.perfectPct}% sessions`}</div></div>
+        <div className="ac-tile"><div className="ac-tile__label">Longest session</div><div className="ac-tile__value">{minutesLabel(f.longestMin)}</div><div className="ac-tile__note">All time</div></div>
       </div>
-      {!p.hardest && p.recall.n > 0 && <p className="ac-muted" style={{ fontSize: 13 }}>Hardest and easiest words appear once a word has three or more reviews.</p>}
+
+      <div className="ac-card" style={{ marginTop: 12 }}>
+        <div className="ac-tile__label">Words learned this month</div>
+        <div className="ac-monthbars" role="img" aria-label={`Words added each week this month: ${p.monthWeeks.join(", ")}`}>
+          {p.monthWeeks.map((n, k) => (
+            <div key={k} data-now={k === p.thisWeek || undefined}>
+              <i style={{ height: `${Math.max(4, (100 * n) / maxWk)}%` }} title={`${n} words`} />
+              <span>Wk {k + 1}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="ac-grid2" style={{ marginTop: 12 }}>
+        <div className="ac-tile" title="Share of your flashcard answers you marked as known"><div className="ac-tile__label">Quiz avg</div><div className="ac-tile__value">{f.quizAvg === null ? "–" : `${f.quizAvg}%`}</div><div className="ac-tile__note">From flashcards</div></div>
+        <div className="ac-tile"><div className="ac-tile__label">Response time</div><div className="ac-tile__value">{f.responseSec === null ? "–" : `${f.responseSec}s`}</div><div className="ac-tile__note">Avg per flashcard</div></div>
+      </div>
 
       <div className="ac-card" style={{ marginTop: 12 }}>
         <div className="ac-tile__label">Activity (last 30 days)</div>
@@ -101,14 +112,24 @@ export default async function ProgressPage() {
 
       <div className="ac-card" style={{ marginTop: 12 }}>
         <div className="ac-tile__label">Milestones</div>
-        <div className="ac-stack" style={{ marginTop: 10 }}>
+        <div className="ac-stack" style={{ marginTop: 12, gap: 16 }}>
           {p.milestones.map((m) => (
-            <div key={m.id} className="ac-row" style={{ opacity: m.done ? 1 : .5 }}>
-              <Trophy size={20} aria-hidden="true" />
-              <div className="ac-grow"><b>{m.label}</b> {m.done && <Check size={16} style={{ color: "var(--a-green)", verticalAlign: "-3px" }} aria-label="achieved" />}<div className="ac-muted" style={{ fontSize: 13 }}>{m.note}</div></div>
+            <div key={m.id} className="ac-milestone">
+              <span className="ac-milestone__icon" aria-hidden="true">{MILESTONE_ICON[m.icon]}</span>
+              <div className="ac-grow">
+                <div className="ac-row" style={{ gap: 6 }}><b>{m.label}</b>{m.pct >= 100 && <i className="ac-milestone__done" aria-label="achieved"><Check size={11} strokeWidth={3.4} /></i>}</div>
+                <div className="ac-muted" style={{ fontSize: 12.5 }}>{m.note}</div>
+                <div className="ac-milestone__bar"><i style={{ width: `${m.pct}%` }} /></div>
+              </div>
+              <span className="ac-muted" style={{ fontSize: 12.5, fontVariantNumeric: "tabular-nums" }}>{m.pct}%</span>
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="ac-grid2" style={{ marginTop: 12 }}>
+        <div className="ac-tile"><div className="ac-tile__label">Member since</div><div className="ac-tile__value" style={{ display: "block" }}>{p.memberSince ? new Date(p.memberSince).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : "–"}</div><div className="ac-tile__note">Student</div></div>
+        <div className="ac-tile" title="Among everyone learning Arabic here, by how many words they have"><div className="ac-tile__label">Rank</div><div className="ac-tile__value">#{p.rank.n}</div><div className="ac-tile__note">Top {p.rank.top}%</div></div>
       </div>
     </div>
   );

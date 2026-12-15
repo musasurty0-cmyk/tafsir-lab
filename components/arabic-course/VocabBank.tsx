@@ -19,6 +19,9 @@ const SORT_TEXT: Record<Sort, string> = { status: "By status", due: "Due soonest
 
 export default function VocabBank({ words, counts, searching, onCloseSearch }: { words: W[]; counts: Record<WordStatus, number> & { total: number }; searching: boolean; onCloseSearch: () => void }) {
   const [q, setQ] = useState("");
+  // ten words per group, then "Show N more", as the reference; a search or filter shows everything it finds
+  const STEP = 10;
+  const [more, setMore] = useState<Record<string, number>>({});
   const [status, setStatus] = useState<WordStatus | "all">("all");
   const [topic, setTopic] = useState<number | 0>(0);
   const [onlyQuran, setOnlyQuran] = useState(false);
@@ -45,6 +48,7 @@ export default function VocabBank({ words, counts, searching, onCloseSearch }: {
   }, [words, q, status, topic, onlyQuran, onlyBm, onlyDue, sort, now]);
   const groups = sort === "status" ? ORDER.map((s) => ({ s, ws: list.filter((w) => w.status === s) })).filter((g) => g.ws.length) : [{ s: null, ws: list }];
   const filtered = q || status !== "all" || topic || onlyQuran || onlyBm || onlyDue;
+  const shown = (k: string) => (filtered ? 400 : more[k] ?? STEP);
   return (
     <>
       <TabIntro id="bank" title="Revision" icon={<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M7.5 3.6h9" fill="none" /><path d="M5.8 6.6h12.4" fill="none" /><rect x="4" y="9.6" width="16" height="11" rx="2.6" /></svg>}>
@@ -99,8 +103,12 @@ export default function VocabBank({ words, counts, searching, onCloseSearch }: {
         <section key={g.s ?? "all"}>
           {g.s && <div className={`ac-row ac-status-${g.s}`} style={{ gap: 8, margin: "22px 0 10px", fontWeight: 600, fontSize: 15 }}><i className="ac-dot" style={{ width: 7, height: 7 }} />{STATUS_TEXT[g.s][0].toUpperCase() + STATUS_TEXT[g.s].slice(1)} <span className="ac-muted">({g.ws.length})</span></div>}
           {!g.s && <div style={{ height: 14 }} />}
-          {g.ws.slice(0, 400).map((w) => <WordRow key={w.itemId} w={w} href={`/arabic/bank/vocabulary/${encodeURIComponent(w.itemId)}`} />)}
-          {g.ws.length > 400 && <p className="ac-muted">Showing the first 400; search or filter to narrow down.</p>}
+          {g.ws.slice(0, shown(g.s ?? "all")).map((w) => <WordRow key={w.itemId} w={w} href={`/arabic/bank/vocabulary/${encodeURIComponent(w.itemId)}`} />)}
+          {g.ws.length > shown(g.s ?? "all") && (
+            <button type="button" className="ac-showmore" onClick={() => setMore((m) => ({ ...m, [g.s ?? "all"]: shown(g.s ?? "all") + STEP }))}>
+              Show {Math.min(STEP, g.ws.length - shown(g.s ?? "all"))} more
+            </button>
+          )}
         </section>
       ))}
     </>

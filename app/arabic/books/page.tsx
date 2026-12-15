@@ -38,6 +38,7 @@ export default async function Bookshelf() {
           </div>
         </section>
       ))}
+      <p className="ac-center-note" style={{ margin: "26px 0 10px", fontSize: 13 }}>More books are on the way, for every level.</p>
     </div>
   );
 }

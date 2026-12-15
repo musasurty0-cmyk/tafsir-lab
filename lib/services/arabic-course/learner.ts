@@ -299,10 +299,15 @@ export async function feedback(userId: string, body: unknown) {
 
 export async function progress(userId: string, now = new Date()) {
   const c = await course(userId);
-  const [ws, act, acc, reviews, lex] = await Promise.all([
+  const [ws, act, acc, reviews, lex, allReviews, sessions, member, learners] = await Promise.all([
     words(userId), activity(userId, c.settings.timeZone, now), accuracy(userId),
     db.arReview.findMany({ where: { userId, undoneAt: null, mode: "scheduled" }, select: { itemId: true, rating: true, reviewedAt: true } }),
     Content.lexicon(),
+    db.arReview.findMany({ where: { userId, undoneAt: null }, select: { rating: true, reviewedAt: true, sessionId: true, localDate: true }, orderBy: { reviewedAt: "asc" } }),
+    db.arSession.findMany({ where: { userId }, select: { id: true, startedAt: true } }),
+    db.arPref.findUnique({ where: { userId }, select: { onboardedAt: true } }),
+    // everyone's vocabulary size, for the rank
+    db.arWord.groupBy({ by: ["userId"], where: { removedAt: null }, _count: { _all: true } }),
   ]);
   const st = c.state;
   const r = rings(c.cat, st, st.next);
@@ -317,7 +322,41 @@ export async function progress(userId: string, now = new Date()) {
   const passed = c.cat.lessons.filter((l) => st.lessons.get(l.id) === "passed");
   const chapterDone = c.cat.chapters.some((ch) => ch.lessons.length > 0 && ch.lessons.every((id) => st.lessons.get(id) === "passed"));
   const courseWords = [...lex.values()].filter((l) => l.topic).length;
+  // ── flashcard figures, as the reference's progress page ──
+  const tz = c.settings.timeZone;
+  const today = localDate(now, tz);
+  const started = new Map(sessions.map((x) => [x.id, x.startedAt]));
+  const bySession = new Map<string, typeof allReviews>();
+  for (const x of allReviews) if (x.sessionId) { const l = bySession.get(x.sessionId) ?? []; l.push(x); bySession.set(x.sessionId, l); }
+  const gaps: number[] = []; let longest = 0, perfect = 0, finished = 0;
+  for (const [sid, rs] of bySession) {
+    let prev = started.get(sid)?.getTime() ?? rs[0].reviewedAt.getTime();
+    for (const x of rs) { const g = (x.reviewedAt.getTime() - prev) / 1000; if (g > 0 && g < 120) gaps.push(g); prev = x.reviewedAt.getTime(); }
+    longest = Math.max(longest, rs.at(-1)!.reviewedAt.getTime() - (started.get(sid)?.getTime() ?? rs[0].reviewedAt.getTime()));
+    finished++; if (rs.every((x) => x.rating === 3)) perfect++;
+  }
+  const month = today.slice(0, 7);
+  const monthWords = ws.filter((w) => localDate(new Date(w.introducedAt), tz).startsWith(month));
+  const dayOfMonth = Number(today.slice(8, 10));
+  const weeks = Array.from({ length: Math.ceil(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate() / 7) }, (_, k) =>
+    monthWords.filter((w) => Math.floor((Number(localDate(new Date(w.introducedAt), tz).slice(8, 10)) - 1) / 7) === k).length);
+  const mine = ws.length;
+  const rank = 1 + learners.filter((x) => x._count._all > mine).length;
+  const n = learners.length + (learners.some((x) => x.userId === userId) ? 0 : 1);   // count yourself even with no words yet
+  const cov = quranCoverage(ws).weighted;
   return {
+    flash: {
+      reviewed: allReviews.length,
+      today: allReviews.filter((x) => x.localDate === today).length,
+      wordsPerDay: monthWords.length ? Math.round((10 * monthWords.length) / dayOfMonth) / 10 : null,
+      perfect, perfectPct: finished ? Math.round((100 * perfect) / finished) : null,
+      longestMin: Math.round(longest / 60000),
+      quizAvg: allReviews.length ? Math.round((100 * allReviews.filter((x) => x.rating === 3).length) / allReviews.length) : null,
+      responseSec: gaps.length ? Math.round((10 * gaps.reduce((a2, b2) => a2 + b2, 0)) / gaps.length) / 10 : null,
+    },
+    monthWeeks: weeks, thisWeek: Math.floor((dayOfMonth - 1) / 7),
+    memberSince: member?.onboardedAt?.toISOString() ?? null,
+    rank: { n: rank, top: Math.min(100, Math.max(0.1, Math.round((1000 * rank) / n) / 10)) },
     rings: r,
     focus: (() => { const l = c.cat.lessons.find((x) => x.id === st.next); const ch = c.cat.chapters.find((x) => x.id === l?.chapterId); return l && ch ? { chapter: ch.titleEn, level: l.levelId } : null; })(),
     totalWords: ws.length,
@@ -332,13 +371,16 @@ export async function progress(userId: string, now = new Date()) {
     recall: { pct: recall, n: reviews.length },
     hardest: hardest ? { ...label(hardest.id), pct: Math.round(100 * (1 - hardest.rate)) } : null,
     easiest: easiest ? { ...label(easiest.id), pct: Math.round(100 * (1 - easiest.rate)) } : null,
+    // the reference's six, each with how far along it is
     milestones: [
-      { id: "first-lesson", label: "First lesson", note: "Pass your first lesson", done: passed.length > 0 },
-      { id: "first-mastered", label: "First word mastered", note: "Master a word in review", done: ws.some((w) => w.status === "mastered") },
-      { id: "streak-7", label: "Seven-day streak", note: "Study seven days in a row", done: act.streak.best >= 7 },
-      { id: "first-chapter", label: "First chapter", note: "Finish every lesson in a chapter", done: chapterDone },
-      { id: "words-100", label: "100 words", note: "Have 100 words in your vocabulary", done: ws.length >= 100 },
+      { id: "first-word", icon: "trophy", label: "First Word", note: "Review your first Arabic word", pct: allReviews.length > 0 ? 100 : 0 },
+      { id: "streak-5", icon: "flame", label: "5 Day Streak", note: "Study 5 days in a row", pct: Math.min(100, Math.round((100 * act.streak.best) / 5)) },
+      { id: "words-100", icon: "books", label: "100 Words", note: "Learn 100 vocabulary words", pct: Math.min(100, Math.round((100 * ws.length) / 100)) },
+      { id: "words-500", icon: "star", label: "500 Words", note: "Learn 500 vocabulary words", pct: Math.min(100, Math.round((100 * ws.length) / 500)) },
+      { id: "quran-50", icon: "book", label: "Half the Quran", note: "Understand 50% of the Quran", pct: Math.min(100, Math.round((100 * cov) / 50)) },
+      { id: "quran-80", icon: "moon", label: "Most of the Quran", note: "Understand 80% of the Quran", pct: Math.min(100, Math.round((100 * cov) / 80)) },
     ],
+    lessonsPassed: passed.length, chapterDone,
   };
 }
 

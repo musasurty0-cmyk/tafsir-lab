@@ -8,7 +8,8 @@ import rootsFile from "@/public/data/quran-roots.json";
 import occFile from "@/lib/arabic-course/quran-occ.json";
 import { fetchChapters, fetchVerses } from "@/lib/quran-api";
 import { plainTranslation } from "@/lib/quran-text";
-import { rootKey, skeleton } from "@/lib/arabic-course/arabic";
+import { rootKey, skeleton, transliterate } from "@/lib/arabic-course/arabic";
+import { derivedForms, verbForm } from "@/lib/arabic-course/verb-form";
 import * as Content from "./content";
 import * as Learner from "./learner";
 
@@ -19,7 +20,18 @@ const OCC = occFile as unknown as Record<string, string[]>;
 export interface FamilyMember {
   itemId: string; ar: string; gloss: string; pos: string; pattern: string | null; forms: string[];
   quranCount: number | null; status: string | null; score: number; source: "course" | "quran";
+  /** for the dictionary entry view (the reference's root page) */
+  tr: string; detail: { ar: string; kind: string; tr?: string }[]; senses: string[]; chips: string[];
+  /** where the course teaches it, "2.4.1" (level.chapter.lesson) */
+  lessonRef: string | null; vform: string | null;
 }
+
+const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+/** "l2.c04.01" → "2.4.1" */
+const lessonRef = (id: string | undefined) => {
+  const m = id?.match(/^l(\d+)\.c(\d+)\.(\d+)$/);
+  return m ? `${Number(m[1])}.${Number(m[2])}.${Number(m[3])}` : null;
+};
 
 export async function rootFamily(userId: string, rootRaw: string) {
   const root = rootKey(rootRaw);
@@ -33,21 +45,31 @@ export async function rootFamily(userId: string, rootRaw: string) {
     const w = mine.get(l.id);
     if (l.quran) unitsTaken.add(l.quran);
     members.push({ itemId: l.id, ar: l.lemma, gloss: l.gloss, pos: l.pos, pattern: l.pattern, forms: l.forms.map((f) => f.ar),
-      quranCount: l.quran ? Learner.unitInfo(l.quran)?.freq ?? null : null, status: w?.status ?? null, score: w?.score ?? 0, source: "course" });
+      quranCount: l.quran ? Learner.unitInfo(l.quran)?.freq ?? null : null, status: w?.status ?? null, score: w?.score ?? 0, source: "course",
+      tr: l.pos === "verb" ? transliterate(l.lemma, false) : l.tr || transliterate(l.lemma), detail: l.forms.map((f) => ({ ar: f.ar, kind: f.kind, tr: f.tr })), senses: l.senses ?? [], chips: l.chips ?? [],
+      lessonRef: lessonRef(l.lessons[0]), vform: l.pos === "verb" ? verbForm(l.lemma, root) : null });
   }
   const q = ROOTS[root];
   if (q) for (const entry of q.slice(1) as RootLemma[]) {
-    const [lemma, count, pos, , gloss] = entry;
+    const [lemma, count, pos, form, gloss] = entry;
     const unit = `${root}|${lemma}`;
     if (unitsTaken.has(unit)) continue;
     const w = mine.get(`q:${unit}`) ?? mineByUnit.get(unit);
-    members.push({ itemId: `q:${unit}`, ar: lemma, gloss, pos: pos === "V" ? "verb" : pos === "P" ? "particle" : "noun", pattern: null, forms: [],
-      quranCount: count, status: w?.status ?? null, score: w?.score ?? 0, source: "quran" });
+    const vform = pos === "V" ? (ROMAN[Number(form)] || verbForm(lemma, root)) : null;
+    // the corpus spells many derived verbs half-vowelled; a sound root's form gives the full spelling
+    const built = vform && vform !== "I" ? derivedForms(root, vform) : null;
+    members.push({ itemId: `q:${unit}`, ar: built?.past ?? lemma, gloss, pos: pos === "V" ? "verb" : pos === "P" ? "particle" : "noun", pattern: null, forms: [],
+      quranCount: count, status: w?.status ?? null, score: w?.score ?? 0, source: "quran",
+      tr: transliterate(built?.past ?? lemma, pos !== "V"), detail: built ? [{ ar: built.present, kind: "present" }] : [], senses: [], chips: [], lessonRef: null, vform });
   }
   if (!members.length) return null;
   const known = members.filter((m) => m.status);
   const rest = members.filter((m) => !m.status).sort((a, b) => (b.quranCount ?? 0) - (a.quranCount ?? 0));
-  return { root, total: q?.[0] ?? null, known, rest };
+  // the entry view: verbs by form (I, II, …) then by use; nouns by how often the Qur'an uses them
+  const formN = (v: string | null) => (v ? ROMAN.indexOf(v) : 99);
+  const verbs = members.filter((m) => m.pos === "verb").sort((a, b) => formN(a.vform) - formN(b.vform) || (b.quranCount ?? 0) - (a.quranCount ?? 0));
+  const nouns = members.filter((m) => m.pos !== "verb").sort((a, b) => (b.quranCount ?? 0) - (a.quranCount ?? 0) || (a.source === "course" ? -1 : 1));
+  return { root, total: q?.[0] ?? null, known, rest, verbs, nouns };
 }
 
 /** Where a word occurs in the Qur'an, a page at a time, with the canonical verse text and Saheeh International. */
