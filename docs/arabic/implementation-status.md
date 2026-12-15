@@ -174,3 +174,20 @@ The authoritative brief is the owner's master prompt. It is kept privately at `~
    - Light theme, desktop, 393px, keyboard and reduced motion.
    - `/arabic/roadmap` page.
    - `next build`.
+
+## Chapter recaps and common mistakes (15 Dec 2026)
+
+- **Recaps:** every chapter ends with a "Chapter Recap" (مُرَاجَعَةٌ): a conversation between Khalid, Fatimah and
+  Yusuf built from that chapter's own reading lines (so every token already resolves), then a 5–7 question quiz.
+  Chapter 1's is inline in `l2-c01.ts`; chapters 2–31 are in `content/chapters/recaps.ts`, appended by `withRecap`
+  in the content index. Level 3–4 recap quizzes test the chapter's grammar with tap-the-word questions.
+- **Common mistakes:** a concept part `{ kind: "mistakes", items: { wrong, right }[], note? }`, drawn as the
+  reference's COMMON MISTAKES card. All 186 teaching lessons have one, in `content/chapters/mistakes.ts`, attached
+  to each lesson's last concept by `withMistakes`.
+- **Writing aids:** `scripts/arabic-chapter-brief.mts <content> <chapterId>` (lessons, words, reading lines with
+  their `=id` annotations; `N=2` limits lines) and `scripts/arabic-concepts-brief.mts <content> [prefix]`.
+  Copy annotations along with a line: stripping them caused ambiguity errors.
+- **Fixed on the way:** l2.c13.01 tagged يُوسُفَ as صَاحِب; l3.c01.03 read فَتَحَتْ as the vowel fatḥa (twice,
+  once in "«fataḥat» is a verb").
+- **Known matcher bug (worked around, not fixed):** وَشَرِبْنَا reads as shariba + object -نا ("us"); without the
+  وَ it reads correctly as "we drank", and وَجَلَسْنَا is fine. The recap line was rephrased with ثُمَّ.
