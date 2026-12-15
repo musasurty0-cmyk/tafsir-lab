@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, Check, ChevronDown, Lightbulb, Lock, Volume2, ChevronLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, Check, ChevronDown, Lightbulb, Lock, Volume2, ChevronLeft, X } from "lucide-react";
 import type { BuiltLesson, ConceptPart, Form, Sentence, Token } from "@/lib/arabic-course/types";
 import type { WordStatus } from "@/lib/arabic-course/fsrs";
 import { grade, unanswered, PASS_MARK, type Answer, type GradeResult } from "@/lib/arabic-course/grade";
@@ -188,8 +188,9 @@ export default function LessonPlayer(p: LessonPlayerProps) {
             <section key={c.id} id={`stage-concept-${i}`} className="ac-card ac-concept ac-reveal" aria-labelledby={`c-${c.id}`}>
               <h3 id={`c-${c.id}`}><Rich text={c.title} /></h3>
               {c.tree && <Tree tree={c.tree} />}
-              {c.parts.filter((x) => x.kind !== "tip").map((part, k) => <Part key={k} part={part} />)}
+              {c.parts.filter((x) => x.kind !== "tip" && x.kind !== "mistakes").map((part, k) => <Part key={k} part={part} />)}
               {c.parts.filter((x) => x.kind === "tip").map((part, k) => <Part key={`t${k}`} part={part} />)}
+              {c.parts.filter((x) => x.kind === "mistakes").map((part, k) => <Part key={`m${k}`} part={part} />)}
             </section>
           ))}
 
@@ -272,6 +273,18 @@ function Part({ part }: { part: ConceptPart }) {
     case "text": return <div className="ac-prose"><p><Rich text={part.text} /></p></div>;
     case "bullets": return <div className="ac-prose"><ul>{part.items.map((x, i) => <li key={i}><Rich text={x} /></li>)}</ul></div>;
     case "tip": return <div className="ac-tip"><Lightbulb aria-hidden="true" /><Rich text={part.text} /></div>;
+    case "mistakes": return (
+      <div className="ac-mistakes">
+        <div className="ac-tile__label">Common mistakes</div>
+        {part.items.map((m, i) => (
+          <div key={i} className="ac-mistakes__pair">
+            <p><i className="ac-mistakes__x" aria-label="Mistake"><X size={11} strokeWidth={3.4} /></i><span><Rich text={m.wrong} /></span></p>
+            <p><i className="ac-mistakes__ok" aria-label="Instead"><Check size={11} strokeWidth={3.4} /></i><span><Rich text={m.right} /></span></p>
+          </div>
+        ))}
+        {part.note && <p className="ac-mistakes__note"><Rich text={part.note} /></p>}
+      </div>
+    );
     case "examples": return (
       <div className="ac-examples">
         {part.items.map((x, i) => (

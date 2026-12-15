@@ -138,7 +138,9 @@ export type ConceptPart =
   | { kind: "bullets"; items: Rich[] }
   | { kind: "examples"; items: { ar: string; en: string; target?: string[] }[] }
   | { kind: "table"; head: string[]; rows: Rich[][] }
-  | { kind: "tip"; text: Rich };
+  | { kind: "tip"; text: Rich }
+  /** the reference's "COMMON MISTAKES" card: a wrong idea (✕) and its correction (✓), with an optional note */
+  | { kind: "mistakes"; items: { wrong: Rich; right: Rich }[]; note?: Rich };
 
 export interface Concept {
   id: string;

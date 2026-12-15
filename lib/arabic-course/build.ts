@@ -580,6 +580,7 @@ function exampleStrings(p: ConceptPart): string[] {
   if (p.kind === "text" || p.kind === "tip") return inline(p.text);
   if (p.kind === "bullets") return p.items.flatMap(inline);
   if (p.kind === "table") return p.rows.flat().flatMap(inline);
+  if (p.kind === "mistakes") return [...p.items.flatMap((x) => [...inline(x.wrong), ...inline(x.right)]), ...(p.note ? inline(p.note) : [])];
   return [];
 }
 

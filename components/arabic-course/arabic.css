@@ -863,3 +863,15 @@ details[open] > summary.ac-circle { background: var(--a-card-3); }
 .ac-reading[data-kind="conversation"] .ac-line[data-side="l"] { align-self: flex-start; border-bottom-left-radius: 6px; }
 .ac-reading[data-kind="conversation"] .ac-line__speaker { font-family: var(--font-arabic); font-size: 14px; direction: rtl; text-align: right; color: var(--a-ink-3); }
 .ac-reading[data-kind="conversation"] .ac-line__text { font-size: calc(23px * var(--ar-scale)); line-height: 1.75; }
+
+/* the reference's COMMON MISTAKES card: a red cross on the wrong idea, a green tick on the right one */
+.ac-mistakes { margin-top: 16px; padding: 14px 14px 4px; border-radius: 16px; background: var(--a-card-2); }
+.ac-mistakes__pair { padding: 10px 0; }
+.ac-mistakes__pair + .ac-mistakes__pair { border-top: .75px solid var(--a-line); }
+.ac-mistakes__pair p { display: grid; grid-template-columns: 22px 1fr; gap: 8px; margin: 0; font-size: 15px; line-height: 1.85; }
+.ac-mistakes__pair p + p { margin-top: 6px; }
+.ac-mistakes__pair p:first-child span { color: var(--a-ink-2); }
+.ac-mistakes__x, .ac-mistakes__ok { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; margin-top: 6px; }
+.ac-mistakes__x { background: #e5484d; color: #2a0b0d; }
+.ac-mistakes__ok { background: #389a5b; color: #0c1f13; }
+.ac-mistakes__note { font-style: italic; color: var(--a-ink-3); font-size: 13.5px; line-height: 1.6; margin: 4px 0 10px; }
