@@ -72,7 +72,9 @@ function toNode(schema: Schema, content: unknown): PMNode {
   return schema.topNodeType.createAndFill()!;
 }
 
-const nodeHash = (n: PMNode) => hash(JSON.stringify(n.toJSON()));
+/* Who wrote a line (`by`) is left out: the same words are the same line, and
+   a base saved before names were recorded still matches. */
+const nodeHash = (n: PMNode) => hash(JSON.stringify(n.toJSON(), (k, v) => (k === "by" ? undefined : v)));
 
 export function makeMarker(schema: Schema, base: unknown): OfflineMarker {
   const node = toNode(schema, base);

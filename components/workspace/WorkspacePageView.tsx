@@ -89,6 +89,8 @@ interface Props {
   arabic?:       boolean;
   /** Private Mushaf boards (Workspace.privateBoards); see ModeBPage. */
   boards?:       BoardsInfo | null;
+  /** More than one member: lines and text boxes show who wrote them. */
+  shared?:       boolean;
   /** The sūrah's one Mushaf board (lib/services/mushaf-board): the page whose
    *  Mushaf ink and text boxes every channel shows. */
   mushafPageId?: string;
@@ -123,6 +125,7 @@ function isPhone() {
 
 export default function WorkspacePageView({
   boards = null,
+  shared = false,
   mushafPageId: mushafPageIdProp,
   mushafNotes: mushafNotesProp = null,
   workspaceId,
@@ -794,6 +797,7 @@ export default function WorkspacePageView({
       data-accent={tweaks.accent}
       data-density={tweaks.density}
       data-canvas={tweaks.canvasWidth}
+      data-shared={shared ? "true" : undefined}
       style={sidebarCollapsed
         ? { gridTemplateColumns: "var(--rail) 0px minmax(0, 1fr)" }
         : undefined}

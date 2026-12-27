@@ -35,13 +35,14 @@ import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
 import * as Y from "yjs";
 import YProvider from "y-partyserver/provider";
-import { yXmlFragmentToProseMirrorRootNode, yUndoPluginKey } from "y-prosemirror";
+import { yXmlFragmentToProseMirrorRootNode, ySyncPluginKey, yUndoPluginKey } from "y-prosemirror";
 import type { SuggestionProps, SuggestionKeyDownProps } from "@tiptap/suggestion";
 
 import { PARTYKIT_HOST } from "@/lib/collab/config";
 import { linkDocs, RELAY } from "@/lib/collab/link-docs";
 import { makeMarker, markerOf, mergeOffline, withoutMarker, type OfflineMarker } from "./offlineMerge";
 import { BlockMove } from "./BlockMove";
+import { Authorship } from "./Authorship";
 import BlockHandle from "./BlockHandle";
 import EditorInkLayer from "./EditorInkLayer";
 import FreeTextBox, { CARET_OFFSET, TEXTBOX_DEFAULT_WIDTH, zoomAt } from "../FreeTextBox";
@@ -67,6 +68,15 @@ import { isLive, onLiveChange } from "@/lib/collab/liveness";
 // ── Constants ──────────────────────────────────────────────────────────────
 
 const SAVE_DEBOUNCE_MS = 900;
+/* The wait restarts on every key, so someone writing without a pause must
+   still be saved every so often. */
+const SAVE_AT_LEAST_MS = 10_000;
+const SAVE_RETRY_MS    = 5_000;
+/* Someone else's words are saved by their own tab. This tab saves them too,
+   later and at a time of its own, in case that one closed or lost its network:
+   ten people on a page used to mean ten copies of it saved at the same moment,
+   after every pause, by everyone. */
+const SAVE_OTHERS_MS = () => 20_000 + Math.random() * 20_000;
 
 /* How long the editor waits for the room before opening an offline copy.
    A healthy room answers in about a second; past this, waiting longer only
@@ -474,16 +484,31 @@ export default function PageEditor({
     return JSON.stringify({ tiptapContent: offline ? { ...doc, offline } : doc });
   }, []);
 
+  /** When this tab's oldest unsaved words were written. */
+  const unsavedSince = useRef<number | null>(null);
   const scheduleSave = useCallback(
-    (editor: Editor) => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => {
+    (editor: Editor, from: "me" | "others" = "me") => {
+      const run = () => {
+        saveTimer.current = null;
+        unsavedSince.current = null;
+        if (editor.isDestroyed) return;
+        const failed = () => { if (!saveTimer.current) saveTimer.current = setTimeout(run, SAVE_RETRY_MS); };
         fetch(`/api/pages/${pageId}/content`, {
           method:  "PATCH",
           headers: { "Content-Type": "application/json" },
           body:    snapshotBody(editor),
-        }).catch(() => {});
-      }, SAVE_DEBOUNCE_MS);
+        }).then((r) => { if (r.status >= 500) failed(); }).catch(failed);
+      };
+      if (from === "others") {
+        // A save already on its way will carry these too.
+        if (!saveTimer.current) saveTimer.current = setTimeout(run, SAVE_OTHERS_MS());
+        return;
+      }
+      const now = Date.now();
+      unsavedSince.current ??= now;
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      const wait = Math.min(SAVE_DEBOUNCE_MS, unsavedSince.current + SAVE_AT_LEAST_MS - now);
+      saveTimer.current = setTimeout(run, Math.max(0, wait));
     },
     [pageId, snapshotBody],
   );
@@ -491,6 +516,10 @@ export default function PageEditor({
   useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current); }, []);
 
   // ── TipTap editor ─────────────────────────────────────────────────────
+
+  /* True only while someone is writing: filling the page from the room, the
+     saved copy or an offline merge is not (Authorship). */
+  const writingRef = useRef(false);
 
   const editor = useEditor({
     extensions: [
@@ -514,6 +543,12 @@ export default function PageEditor({
 
       // Alt+↑/↓ walks the current block up or down the page.
       BlockMove,
+
+      // Whose words are whose: initials beside each line.
+      Authorship.configure({
+        me:        { id: currentUserId, name: currentUserName || "Anonymous" },
+        isWriting: () => writingRef.current,
+      }),
 
       // ── Collaboration (Yjs CRDT) ──────────────────────────────────────
       Collaboration.configure({
@@ -590,8 +625,10 @@ export default function PageEditor({
 
     immediatelyRender: false,
 
-    onUpdate({ editor }) {
-      scheduleSave(editor);
+    onUpdate({ editor, transaction }) {
+      // An undo comes back through Yjs like someone else's edit, but it is this tab's own.
+      const sync = transaction.getMeta(ySyncPluginKey) as { isChangeOrigin?: boolean; isUndoRedoOperation?: boolean } | undefined;
+      scheduleSave(editor, sync?.isChangeOrigin && !sync.isUndoRedoOperation ? "others" : "me");
     },
 
     editorProps: {
@@ -664,6 +701,7 @@ export default function PageEditor({
       clearUndo();
       ed.setEditable(true, false);   // re-reads the editable prop
       setPhase(next);
+      writingRef.current = true;
       const typed = pendingTypingRef.current;
       pendingTypingRef.current = "";
       setPendingTyping("");
@@ -707,7 +745,9 @@ export default function PageEditor({
            later edit next to one of them is never left waiting for it. */
         ydoc.transact(() => fragment.delete(0, fragment.length), RELAY);
         unlinkRef.current = linkDocs(ydoc, roomDoc);
+        writingRef.current = false;
         if (merged) ed.commands.setContent(merged);
+        writingRef.current = true;
         const max = ed.state.doc.content.size;
         try { ed.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) }); } catch { /* ignore */ }
       }
@@ -783,6 +823,7 @@ export default function PageEditor({
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", onHide);
     return () => {
+      flush();   // moving to another page in the app closes this one too
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onHide);
     };

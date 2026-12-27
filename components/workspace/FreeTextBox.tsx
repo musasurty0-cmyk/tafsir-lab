@@ -31,6 +31,8 @@ import TableHeader from "@tiptap/extension-table-header";
 import { createPortal } from "react-dom";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { baseExtensions } from "./editor/sharedExtensions";
+import { getUserColor } from "./editor/RemoteCursorsExtension";
+import { personInitials } from "@/lib/collab/authorship";
 import { useConnectionLink } from "./editor/useConnectionLink";
 import type { SuggestionProps, SuggestionKeyDownProps } from "@tiptap/suggestion";
 
@@ -398,7 +400,12 @@ export default function FreeTextBox({ note, startEditing = false, ayahInline = f
         onEditor={setBodyEditor}
       />
 
-      <span className="free-textbox-author">{note.author.name.split(" ")[0]}</span>
+      {!empty && (
+        <span className="free-textbox-author" title={note.author.name}
+          style={{ "--by": getUserColor(note.author.id) } as React.CSSProperties}>
+          {personInitials(note.author.name)}
+        </span>
+      )}
 
       {!empty && (["left", "right"] as const).map((side) => (
         <span

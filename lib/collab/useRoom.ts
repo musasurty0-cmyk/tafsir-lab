@@ -37,6 +37,19 @@ export interface Room {
 const PING_MS  = 20000;
 const STALE_MS = 45000;
 
+/* The library gave a connection 4 seconds before throwing it away and waiting
+   3 more to try again. On a slow or shared network (a room full of people on
+   one Wi-Fi) that is a loop that never connects. */
+const CONNECT_TIMEOUT_MS = 15000;
+const RETRY_MIN_MS = 500;
+const RETRY_MAX_MS = 5000;
+
+/* How long a dropped connection is "Connecting" before it is "Offline". Every
+   reconnect closes the old socket first, so calling a close "Offline" said it
+   each time someone came back to the tab, with the new connection already on
+   its way. */
+const OFFLINE_AFTER_MS = 12000;
+
 export function useRoom(pageId: string): Room {
   const [socket, setSocket] = useState<PartySocket | null>(null);
   const [status, setStatus] = useState<RoomStatus>("connecting");
@@ -55,17 +68,32 @@ export function useRoom(pageId: string): Room {
          so each carries a fresh 2-minute token from the membership-gated
          endpoint. */
       query: async () => ({ token: await getCollabToken(pageId) }),
+      connectionTimeout: CONNECT_TIMEOUT_MS,
+      // Spread out, so a dropped network does not bring everyone back in the same instant.
+      minReconnectionDelay: RETRY_MIN_MS + Math.random() * 1000,
+      maxReconnectionDelay: RETRY_MAX_MS,
     });
 
     socketRef.current = s;
     setSocket(s);
-    setStatus("connecting");
+
+    let offlineTimer: ReturnType<typeof setTimeout> | null = null;
+    const settled = () => { if (offlineTimer) clearTimeout(offlineTimer); offlineTimer = null; };
+    /** Trying: "Connecting" at once, "Offline" only if it goes on too long. */
+    const trying = () => {
+      if (offlineTimer) return;               // already counting; a retry does not restart it
+      setStatus((cur) => (cur === "disconnected" ? cur : "connecting"));
+      offlineTimer = setTimeout(() => {
+        if (s.readyState !== WebSocket.OPEN && isLive()) setStatus("disconnected");
+      }, OFFLINE_AFTER_MS);
+    };
+    trying();
 
     // Last time we heard ANYTHING from the server (pong, presence, stroke…).
     let lastRecv = Date.now();
 
-    const onOpen  = () => { lastRecv = Date.now(); setStatus("connected"); setEpoch((e) => e + 1); };
-    const onClose = () => setStatus(isLive() ? "disconnected" : "paused");
+    const onOpen  = () => { lastRecv = Date.now(); settled(); setStatus("connected"); setEpoch((e) => e + 1); };
+    const onClose = () => { if (isLive()) trying(); else { settled(); setStatus("paused"); } };
     const onMsg   = () => { lastRecv = Date.now(); };
     s.addEventListener("open",    onOpen);
     s.addEventListener("close",   onClose);
@@ -83,11 +111,11 @@ export function useRoom(pageId: string): Room {
         try { s.send(JSON.stringify({ type: "ping" })); } catch { /* ignore */ }
         if (now - lastRecv > STALE_MS) {
           lastRecv = now;               // avoid rapid reconnect storms
-          setStatus("connecting");
+          trying();
           try { s.reconnect(); } catch { /* already reconnecting */ }
         }
       } else if (s.readyState !== WebSocket.CONNECTING) {
-        setStatus("connecting");
+        trying();
         try { s.reconnect(); } catch { /* already reconnecting */ }
       }
     }, PING_MS);
@@ -98,29 +126,34 @@ export function useRoom(pageId: string): Room {
     const onVisible = () => {
       if (document.visibilityState !== "visible" || !isLive()) return;
       if (s.readyState !== WebSocket.OPEN) {
-        setStatus("connecting");
+        trying();
         try { s.reconnect(); } catch { /* already reconnecting */ }
       }
     };
     document.addEventListener("visibilitychange", onVisible);
+    // The network came back: do not sit out the rest of a retry delay.
+    window.addEventListener("online", onVisible);
 
     // Let go of the room while nobody is here; take it back the moment they are.
     const stopLive = onLiveChange((live) => {
       if (live) {
         lastRecv = Date.now();
-        setStatus("connecting");
+        trying();
         try { s.reconnect(); } catch { /* already reconnecting */ }
       } else {
         s.close();
+        settled();
         setStatus("paused");
       }
     });
-    if (!isLive()) { s.close(); setStatus("paused"); }
+    if (!isLive()) { s.close(); settled(); setStatus("paused"); }
 
     return () => {
       stopLive();
+      settled();
       clearInterval(beat);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onVisible);
       s.removeEventListener("open",    onOpen);
       s.removeEventListener("close",   onClose);
       s.removeEventListener("error",   onClose);

@@ -9,6 +9,7 @@
 
 import { useState } from "react";
 import type { PresenceData } from "@/lib/collab/usePresence";
+import { personInitials } from "@/lib/collab/authorship";
 
 function EditorIcon() {
   return (
@@ -31,8 +32,7 @@ function CanvasIcon() {
 
 function Avatar({ user, index }: { user: PresenceData; index: number }) {
   const [hovered, setHovered] = useState(false);
-  const initials =
-    user.name.trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
+  const initials = personInitials(user.name);
 
   return (
     <div

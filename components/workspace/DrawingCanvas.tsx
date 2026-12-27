@@ -795,6 +795,10 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     savedDeleteSeqRef.current = 0;
     setSaveState("saved");
     setMyStrokes([]);
+    // Everyone else's too: the shared board's ink must not stay up on a
+    // member's own board (and mark its words) until the server answers.
+    otherLayersRef.current = [];
+    setOtherLayers([]);
 
     // Unsaved ink left by an earlier visit (a tab closed before its save
     // landed): show it now, before the server answers, and send it again.

@@ -56,7 +56,7 @@ export default async function PageViewPage({
     // Access control
     db.workspace.findUnique({
       where:  { id: workspaceId },
-      select: { id: true, name: true, type: true, kind: true, ownerId: true, membersCanManagePages: true, privateBoards: true },
+      select: { id: true, name: true, type: true, kind: true, ownerId: true, membersCanManagePages: true, privateBoards: true, _count: { select: { members: true } } },
     }),
     db.workspaceMember.findUnique({
       where:  { workspaceId_userId: { workspaceId, userId } },
@@ -191,6 +191,7 @@ export default async function PageViewPage({
   return (
     <WorkspacePageView
       boards={boards}
+      shared={workspace._count.members > 1}
       mushafPageId={mushafPageId}
       mushafNotes={mushafNotes}
       workspaceId={workspaceId}

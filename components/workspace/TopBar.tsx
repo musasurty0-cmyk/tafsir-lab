@@ -317,7 +317,7 @@ export default function TopBar({
           liveStatus === "connected"  ? "Real-time sync active"
         : liveStatus === "connecting" ? "Connecting to live session…"
         : liveStatus === "paused"     ? "Paused while you are away. Live sync resumes as soon as you come back."
-        :                               "Offline — changes save to the server but won't sync live"
+        :                               "Can’t reach the live session yet. Your changes still save, and this keeps trying to reconnect."
         }>
           <span className="live-pill-dot" />
           {liveStatus === "connected" ? "Live" : liveStatus === "connecting" ? "Connecting" : liveStatus === "paused" ? "Paused" : "Offline"}

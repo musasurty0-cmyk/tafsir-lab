@@ -4051,16 +4051,60 @@ input, textarea { font: inherit; color: inherit; }
   margin: 6px -6px 0;
   animation: slash-pop 0.18s var(--ease-flow) both;
 }
+/* Whose words these are: initials beside each line of a shared page and on
+   each text box, in the colour of that person's cursor. */
+.free-textbox-author,
+.page-editor-content [data-by]::after {
+  font: 600 10px/16px var(--font-sans, system-ui), sans-serif;
+  letter-spacing: 0.02em;
+  text-indent: 0;
+  text-align: center;
+  white-space: nowrap;
+  direction: ltr;
+  padding: 0 5px;
+  min-width: 16px;
+  border-radius: 5px;
+  color: color-mix(in srgb, var(--by, var(--ink-3)) 70%, var(--ink));
+  background: color-mix(in srgb, var(--by, var(--ink-3)) 16%, var(--bg));
+  user-select: none;
+}
 .free-textbox-author {
   position: absolute;
-  bottom: 2px;
-  right: 8px;
-  font-size: 9px;
-  color: var(--ink-4);
+  bottom: -8px;
+  right: 6px;
+  z-index: 2;
   opacity: 0;
   transition: opacity 0.15s;
 }
-.free-textbox:hover .free-textbox-author { opacity: 1; }
+.free-textbox:hover .free-textbox-author,
+[data-shared="true"] .free-textbox-author { opacity: 1; }
+.page-editor-content [data-by] { position: relative; }
+/* Alone in a workspace, every line is yours: nothing to tell apart. */
+.workspace-page:not([data-shared="true"]) .page-editor-content [data-by]::after { display: none; }
+.page-editor-content [data-by]::after {
+  content: attr(data-by);
+  position: absolute;
+  /* In the margin, past the text and the frame, on the first line. */
+  left: calc(100% + 16px);
+  top: 0.35em;
+  pointer-events: none;
+}
+/* A phone has no margin to put them in, nor has a table cell: after the words. */
+.page-editor-content td [data-by]::after,
+.page-editor-content th [data-by]::after {
+  position: static;
+  display: inline-block;
+  margin-inline-start: 6px;
+  vertical-align: 0.1em;
+}
+@media (max-width: 720px) {
+  .page-editor-content [data-by]::after {
+    position: static;
+    display: inline-block;
+    margin-inline-start: 6px;
+    vertical-align: 0.1em;
+  }
+}
 
 /* ── Annotation session chip (word/ayah layer active) — the only exit ── */
 .anchor-session-chip {

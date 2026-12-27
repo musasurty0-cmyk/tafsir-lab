@@ -201,6 +201,11 @@ export default function ModeBPage({
   // Text on the Mushaf belongs to the shared board, and only admins add it.
   const boardText = !boards || (board === "shared" && boards.admin);
   const showTextBoxes = !boards || board === "shared";
+  /* What marks a word or āyah as written on. The Mushaf's text boxes are the
+     shared board's: on anyone's own board they are not shown, so they must
+     not colour its words, nor open a word as if it held something. Only that
+     board's own ink does (strokeAnchors). */
+  const boardNotes = useMemo(() => (showTextBoxes ? notes : []), [showTextBoxes, notes]);
 
   /* ── Segments ──────────────────────────────────────────────────────────
      A drag across ayat produces `range`; releasing it raises the contextual
@@ -502,7 +507,7 @@ export default function ModeBPage({
       if (!map.has(key)) map.set(key, PALETTE[map.size % PALETTE.length]);
     };
     // Typed note cards anchored to words, in creation order
-    notes
+    boardNotes
       .filter((n) => n.anchorType === "word" && n.ayahNumber != null && n.wordPosition != null)
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
       .forEach((n) => add(`${n.ayahNumber}:${n.wordPosition}`));
@@ -512,7 +517,7 @@ export default function ModeBPage({
       if (m) add(`${m[1]}:${m[2]}`);
     }
     return map;
-  }, [notes, strokeAnchors]);
+  }, [boardNotes, strokeAnchors]);
 
   // Ayāt with annotation layers — the WHOLE ayah gets one soft blue wash
   // (every word + the end marker), so a noted ayah reads as a single unit.
@@ -527,13 +532,13 @@ export default function ModeBPage({
       }
     }
     // Ayah-anchored textbox containers count too
-    for (const n of notes) {
+    for (const n of boardNotes) {
       if (n.noteType === "textbox" && n.anchorType === "ayah" && n.ayahNumber != null && !map.has(n.ayahNumber)) {
         map.set(n.ayahNumber, AYAH_WASH);
       }
     }
     return map;
-  }, [strokeAnchors, notes]);
+  }, [strokeAnchors, boardNotes]);
 
   /* Two ways into an ayah: in the page, with the rest of the surah around it
      (how it always opened), or the ayah alone. The choice is remembered, so
@@ -628,17 +633,17 @@ export default function ModeBPage({
     a.wordPos != null ? `w:${a.verseKey}:${a.wordPos}` : `a:${a.verseKey}`, []);
   const layerHasWork = useCallback((base: string, view: "page" | "alone") => {
     if (strokeAnchors.has(view === "alone" ? `${base}|alone` : base)) return true;
-    return notes.some((n) => {
+    return boardNotes.some((n) => {
       if (n.surahNumber == null || n.ayahNumber == null) return false;
       const key = n.anchorType === "ayah" ? `a:${n.surahNumber}:${n.ayahNumber}`
         : n.anchorType === "word" && n.wordPosition != null ? `w:${n.surahNumber}:${n.ayahNumber}:${n.wordPosition}`
         : null;
       return key === base && (n.layerView ?? null) === (view === "alone" ? "alone" : null);
     });
-  }, [strokeAnchors, notes]);
+  }, [strokeAnchors, boardNotes]);
   const layerWeight = useCallback((base: string, view: "page" | "alone") => {
     const strokes = anchorCounts.get(view === "alone" ? `${base}|alone` : base) ?? 0;
-    const boxes = notes.filter((n) => {
+    const boxes = boardNotes.filter((n) => {
       if (n.surahNumber == null || n.ayahNumber == null) return false;
       const key = n.anchorType === "ayah" ? `a:${n.surahNumber}:${n.ayahNumber}`
         : n.anchorType === "word" && n.wordPosition != null ? `w:${n.surahNumber}:${n.ayahNumber}:${n.wordPosition}`
@@ -646,7 +651,7 @@ export default function ModeBPage({
       return key === base && (n.layerView ?? null) === (view === "alone" ? "alone" : null);
     }).length;
     return strokes + boxes * 20;
-  }, [anchorCounts, notes]);
+  }, [anchorCounts, boardNotes]);
 
   const openedRef = useRef<string | null>(null);
   useEffect(() => {
