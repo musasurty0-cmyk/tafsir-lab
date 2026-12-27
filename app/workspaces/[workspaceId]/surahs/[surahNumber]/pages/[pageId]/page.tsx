@@ -18,7 +18,7 @@ import { db } from "@/lib/db";
 import WorkspacePageView from "@/components/workspace/WorkspacePageView";
 import type { CanvasViewport } from "@/components/workspace/ModeBPage";
 import { fetchChapter, fetchVerses } from "@/lib/quran-api";
-import { markPageOpened } from "@/lib/services/last-opened";
+import MarkOpened from "@/components/MarkOpened";
 import { mushafPageFor } from "@/lib/services/mushaf-board";
 
 export default async function PageViewPage({
@@ -145,7 +145,6 @@ export default async function PageViewPage({
       (activePage.status === "archived" && isAdmin(role));
 
     if (visible) {
-      markPageOpened(pageId, userId);   // "Continue studying" on /home
       normalizedPage = {
         ...activePage,
         userPrefs: userPrefs
@@ -188,7 +187,8 @@ export default async function PageViewPage({
       : [],
   } : null;
 
-  return (
+  return (<>
+    {normalizedPage && <MarkOpened pageId={pageId} />}
     <WorkspacePageView
       boards={boards}
       shared={workspace._count.members > 1}
@@ -208,5 +208,5 @@ export default async function PageViewPage({
       currentUserName={currentUser?.name ?? "Anonymous"}
       arabic={workspace.kind === "arabic"}
     />
-  );
+  </>);
 }

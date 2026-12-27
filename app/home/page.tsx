@@ -36,8 +36,8 @@ const RESUME_SELECT = {
   },
 } as const;
 
-/* "Continue studying" is the page this reader last OPENED (stamped by the page
-   routes, sql 031). It used to be the newest page CREATED in any workspace
+/* "Continue studying" is the page this reader last OPENED (stamped by
+   components/MarkOpened, sql 031). It used to be the newest page CREATED in any workspace
    they belong to, so a page someone else made in a shared workspace, or the
    hadith page made the first time a hadith was opened, held the card long
    after the reader had moved on. Readers with no stamp yet fall back to the

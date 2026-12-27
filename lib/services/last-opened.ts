@@ -1,26 +1,27 @@
 /**
  * Remembers which page a reader last opened, for "Continue studying" on /home.
  *
- * Call from a page route AFTER its access checks: `after()` callbacks run even
- * when the route goes on to redirect or 404, so registering it earlier would
- * stamp pages the reader never saw. The write happens once the response has
- * gone, so opening a page never waits on it, and a failed write only costs
- * the resume card its freshness.
+ * Stamped by the browser once the page is on screen (components/MarkOpened),
+ * never while the server renders it: the sidebar preloads every page of a
+ * sūrah, each preload is a full render, and all of them used to be stamped as
+ * opened within a second. The card then resumed whichever finished last.
  */
-import { after } from "next/server";
 import { db } from "@/lib/db";
+import { assertPageAccess, PageError } from "@/lib/services/pages.service";
+import { isAdmin } from "@/lib/services/workspaces.service";
 
-export function markPageOpened(pageId: string, userId: string): void {
-  after(async () => {
-    const openedAt = new Date();
-    try {
-      await db.pageUserPrefs.upsert({
-        where:  { pageId_userId: { pageId, userId } },
-        create: { pageId, userId, openedAt },
-        update: { openedAt },
-      });
-    } catch (e) {
-      console.error("[last-opened] stamp failed:", e);
-    }
+export async function markPageOpened(pageId: string, userId: string): Promise<void> {
+  const { role } = await assertPageAccess(pageId, userId);
+  // The home card shows this page's title: only a page the reader may see.
+  const visible = await db.page.count({
+    where: { id: pageId, ...(isAdmin(role) ? {} : { OR: [{ status: "published" }, { status: "draft", createdById: userId }] }) },
+  });
+  if (!visible) throw new PageError("Page not found", "NOT_FOUND");
+
+  const openedAt = new Date();
+  await db.pageUserPrefs.upsert({
+    where:  { pageId_userId: { pageId, userId } },
+    create: { pageId, userId, openedAt },
+    update: { openedAt },
   });
 }

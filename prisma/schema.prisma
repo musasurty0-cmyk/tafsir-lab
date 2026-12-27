@@ -432,7 +432,7 @@ model PageUserPrefs {
   // When this user last opened the page: what "Continue studying" resumes (sql 031).
   openedAt       DateTime? @db.Timestamptz(6)
   // When this user last had the page on screen: what the sidebar's unread dots
-  // compare with. Not openedAt, which preloading a page stamps too (sql 039).
+  // compare with. Not openedAt, which is when it was opened, not last looked at (sql 039).
   seenAt         DateTime? @db.Timestamptz(6)
 
   page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)

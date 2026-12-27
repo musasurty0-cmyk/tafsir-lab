@@ -13,6 +13,7 @@
 import { pushWithSplash } from "@/lib/nav-splash";
 import { useRef, useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useFreshAfterOpening } from "@/components/MarkOpened";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import NewWorkspaceModal from "@/components/NewWorkspaceModal";
 import { getHadith, HADITH_COUNT, COLLECTION_ARABIC, COLLECTION_ENGLISH } from "@/lib/hadith";
@@ -446,6 +447,7 @@ export default function HomeClient({
   streak,
 }: Props) {
   const router = useRouter();
+  useFreshAfterOpening();
   const [workspaces,   setWorkspaces]   = useState(initial);
   const [modalOpen,    setModalOpen]    = useState(false);
   /** Where the "+ New" press happened, so the panel grows from it. */
