@@ -37,6 +37,10 @@ export const newTurn = (question: string): Turn => ({
   id: crypto.randomUUID(), question, cites: [], others: [], text: "", sentences: [], running: true,
 });
 
+/** The reader pressed Stop, or left while it was writing. */
+export const stopTurn = (t: Turn): Turn =>
+  t.running ? { ...t, running: false, note: "Stopped." } : t;
+
 /** The conversation so far, so a follow-up has something to refer to. */
 export function historyOf(turns: Turn[]) {
   return turns.flatMap((t) => {
@@ -79,8 +83,9 @@ export function applyEvent(t: Turn, ev: Record<string, unknown>): Turn {
 
 /** Read a reply to the end, handing over each change as it arrives. */
 export async function followReply(
-  res: Response | null, change: (fn: (t: Turn) => Turn) => void,
+  res: Response | null, change: (fn: (t: Turn) => Turn) => void, signal?: AbortSignal,
 ): Promise<void> {
+  if (signal?.aborted) { change(stopTurn); return; }
   if (!res?.ok || !res.body) {
     /* The server's own words where it has any: a refused question is not an
        unreachable service. */
@@ -109,6 +114,7 @@ export async function followReply(
       }
     }
   } catch {
+    if (signal?.aborted) { change(stopTurn); return; }
     change((t) => ({ ...t, error: t.text ? undefined : "The connection dropped. Ask again.",
       note: t.text ? "The connection dropped, so this answer may be cut short." : t.note }));
   }

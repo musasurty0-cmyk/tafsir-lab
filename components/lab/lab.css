@@ -1,0 +1,261 @@
+/* Lab AI. Everything it draws is here (docked, full screen and /assistant).
+   A reading column: your question in a soft bubble, the answer as plain text on
+   the page, one field at the bottom. The only filled control is Send. */
+
+.lab {
+  flex: none; display: flex; min-height: 0; overflow: hidden;
+  width: min(420px, 38vw); min-width: 300px;
+  background: var(--bg-elev); border-left: 1px solid var(--line); color: var(--ink);
+  animation: lab-in var(--dur-overlay) var(--ease-overlay) both;
+}
+@keyframes lab-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.lab button { font-family: inherit; cursor: pointer; }
+.lab button:focus-visible, .lab summary:focus-visible, .lab a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lab-main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+/* The app's corners are squircles (globals.css); a circle or a pill is not. */
+.lab-send, .lab-down, .lab-composer, .lab-you, .lab-scope, .as-cite, .src-n,
+.lab-answer[data-typing] > :last-child::after { corner-shape: round; }
+
+/* Header */
+.lab-head { flex: none; display: flex; align-items: center; gap: 2px; padding: 10px 10px 8px; }
+.lab-head-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-left: 6px; line-height: 1.3; }
+.lab-brand { font-family: var(--font-serif); font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.lab-context { font-size: 12.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lab-icon {
+  flex: none; display: grid; place-items: center; width: 38px; height: 38px;
+  border: 0; border-radius: 11px; background: none; color: var(--ink-3);
+  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+.lab-icon:hover, .lab-icon[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+
+/* Conversation */
+.lab-body { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.lab-col { display: flex; flex-direction: column; gap: 30px; min-height: 100%; padding: 12px 20px 20px; }
+.lab-turn { display: flex; flex-direction: column; gap: 18px; animation: lab-rise 260ms var(--ease-overlay) both; }
+.lab-turn[data-fresh] { min-height: calc(var(--lab-room, 0px) - 32px); }
+@keyframes lab-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.lab-you {
+  align-self: flex-end; max-width: 84%; margin: 0; padding: 10px 16px; border-radius: 20px;
+  background: var(--panel-2); font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.lab-said { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
+.lab-said > * { max-width: 100%; }
+
+/* What it is doing, with light passing over the words while it does it. */
+.lab-thinking { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14.5px; line-height: 1.5; }
+.lab-thinking span {
+  min-width: 0; color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(90deg, var(--ink-4) 35%, var(--ink) 50%, var(--ink-4) 65%);
+  background-size: 250% 100%; animation: lab-light 2s linear infinite;
+}
+@keyframes lab-light { from { background-position: 120% 0; } to { background-position: -30% 0; } }
+.lab-orb { flex: none; display: block; margin-left: -5px; }
+
+/* Answer. Arabic letters inside English fall to a book face, not the system's. */
+.lab-answer { width: 100%; font-family: var(--font-sans), "Scheherazade New", serif; font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
+.lab-answer > * { margin: 0; }
+.lab-answer > * + * { margin-top: .8em; }
+.lab-answer h3, .lab-answer h4, .lab-answer h5 { margin-top: 1.4em; font-family: var(--font-serif); font-size: 1.12em; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
+.lab-answer > :first-child { margin-top: 0; }
+.lab-answer strong { font-weight: 650; }
+.lab-answer code { padding: .08em .34em; border-radius: 5px; background: var(--panel-2); font-size: .9em; }
+.lab-answer ul, .lab-answer ol { padding-left: 1.35em; }
+.lab-answer ul { list-style: disc; }
+.lab-answer ol { list-style: decimal; }
+.lab-answer li + li { margin-top: .45em; }
+.lab-answer li::marker { color: var(--ink-4); }
+.lab-answer [dir="rtl"] { font-family: "Scheherazade New", serif; font-size: 1.35em; line-height: 1.9; }
+.lab-answer[data-typing] > :last-child::after {
+  content: ""; display: inline-block; width: 9px; height: 9px; margin-left: 5px; border-radius: 50%;
+  background: var(--ink); animation: lab-dot 1s ease-in-out infinite alternate;
+}
+@keyframes lab-dot { from { transform: scale(.7); opacity: .55; } to { transform: scale(1); opacity: 1; } }
+
+.as-cite {
+  display: inline-block; min-width: 18px; height: 18px; margin: 0 1px; padding: 0 5px; border: 0; border-radius: 9px;
+  background: var(--panel-2); color: var(--ink-2); font-size: 11px; font-weight: 600; line-height: 18px;
+  text-align: center; vertical-align: 2px; font-variant-numeric: tabular-nums;
+  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+button.as-cite:hover { background: var(--accent); color: var(--bg-elev); }
+/* A citation pointing at nothing must not look like one that does. */
+.as-cite--bad { background: color-mix(in oklab, var(--danger) 14%, transparent); color: var(--danger); text-decoration: line-through; }
+.lab-ref {
+  padding: 0; border: 0; background: none; color: var(--accent-ink); font: inherit; font-weight: 550; font-variant-numeric: tabular-nums;
+}
+.lab-ref:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.lab-keep { white-space: nowrap; }
+
+.lab-verse { position: relative; padding: 18px 20px 16px; border-radius: 18px; background: var(--panel); animation: lab-rise 240ms var(--ease-overlay) both; }
+.lab-verse p { margin: 0; }
+.lab-answer .lab-verse-ar { font-family: var(--font-arabic); font-size: 26px; line-height: 2.1; text-align: right; padding-left: 26px; }
+.lab-verse-en { font-size: 14.5px; line-height: 1.65; color: var(--ink-2); }
+.lab-verse-ar + .lab-verse-en { margin-top: 10px; }
+.lab-verse figcaption { margin-top: 8px; font-size: 12.5px; color: var(--ink-3); }
+.lab-verse-x { position: absolute; top: 8px; left: 8px; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 9px; background: none; color: var(--ink-4); }
+.lab-verse-x:hover { background: var(--hover); color: var(--ink); }
+
+/* Under the answer */
+.lab-tools { display: flex; align-items: center; gap: 2px; margin: -4px 0 0 -8px; }
+.lab-tool { display: grid; place-items: center; min-width: 34px; height: 34px; border: 0; border-radius: 10px; background: none; color: var(--ink-3); transition: background var(--dur-fast) ease, color var(--dur-fast) ease; }
+.lab-tool:hover, .lab-tool[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+.lab-tool--sources { padding: 0 12px; margin-left: 4px; background: var(--panel); font-size: 13px; font-weight: 550; color: var(--ink-2); }
+.lab-tool--sources:hover, .lab-tool--sources[aria-expanded="true"] { background: var(--panel-2); }
+.lab-note { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--ink-3); }
+.lab-error { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--danger); }
+.lab-error svg { flex: none; margin-top: 3px; }
+.lab-again { height: 36px; padding: 0 14px; border: 0; border-radius: 11px; background: var(--panel-2); color: var(--ink); font-size: 13.5px; font-weight: 550; }
+
+.src { width: 100%; animation: lab-rise 240ms var(--ease-overlay) both; }
+.src summary { list-style: none; cursor: pointer; }
+.src summary::-webkit-details-marker { display: none; }
+.src-row > summary { display: flex; align-items: flex-start; gap: 10px; margin: 0 -10px; padding: 9px 10px; border-radius: 12px; transition: background var(--dur-fast) ease; }
+.src-row > summary:hover { background: var(--hover); }
+.src-n { flex: none; min-width: 20px; height: 20px; border-radius: 10px; background: var(--panel-2); color: var(--ink-2); font-size: 11.5px; font-weight: 600; line-height: 20px; text-align: center; }
+.src-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.4; }
+.src-name strong { font-size: 14px; font-weight: 600; }
+.src-name span { font-size: 12.5px; color: var(--ink-3); }
+.src-chev { flex: none; margin-top: 3px; color: var(--ink-4); transition: transform var(--dur-mid) var(--ease-overlay); }
+.src-row[open] > summary .src-chev { transform: rotate(90deg); }
+.src-open { margin: 2px 0 10px; padding: 16px 18px; border-radius: 16px; background: var(--panel); }
+.src-text { margin: 0; font-size: 14.5px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Printed books in ordinary spelling. The Uthmanic face is for the muṣḥaf's own
+   text and misplaces the marks these books use. */
+.src-text[dir="rtl"], .src-text:dir(rtl) { font-family: "Scheherazade New", serif; font-size: 21px; line-height: 1.95; }
+.src-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 12px; font-size: 13.5px; }
+.src-links a { display: inline-flex; align-items: center; gap: 2px; min-height: 28px; color: var(--accent-ink); font-weight: 550; }
+.src-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.src-more > summary { display: inline-flex; align-items: center; min-height: 36px; font-size: 13.5px; font-weight: 550; color: var(--ink-3); }
+.src-more > summary:hover, .src-more[open] > summary { color: var(--ink); }
+
+.lab-quotes { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.lab-quotes blockquote { margin: 0; padding: 16px 18px; border-radius: 18px; background: var(--panel); }
+.lab-quotes cite { display: block; margin-top: 8px; font-style: normal; font-size: 13px; color: var(--ink-3); }
+
+/* Offers to write into the reader's page, and the board read back */
+.lab-act, .lab-board-read { width: 100%; padding: 16px 18px; border-radius: 18px; background: var(--panel); display: flex; flex-direction: column; gap: 6px; }
+.lab-act[data-done="true"] { background: var(--accent-soft); }
+.lab-act-head { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.lab-act-head svg { flex: none; color: var(--accent-ink); }
+.lab-act-what, .lab-act-hint { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.lab-act-hint { color: var(--ink-3); }
+.lab-act-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.lab-act-apply { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 16px; border: 0; border-radius: 11px; background: var(--accent); color: var(--bg-elev); font-size: 14px; font-weight: 600; }
+.lab-act-apply:disabled { opacity: .6; cursor: default; }
+.lab-act-x { display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 11px; background: none; color: var(--ink-3); }
+.lab-act-x:hover { background: var(--hover); color: var(--ink); }
+/* The arrangement of a mindmap is part of what it says, so keep it. */
+.lab-board-read pre { margin: 0; max-height: 320px; overflow: auto; font-family: var(--font-mono, ui-monospace, Consolas, monospace); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Nothing asked yet */
+.lab-mark { flex: none; color: var(--accent-ink); }
+.lab-empty { margin: auto 0; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; animation: lab-rise 320ms var(--ease-overlay) both; }
+.lab-empty h2 { margin: 14px 0 0; font-family: var(--font-serif); font-size: 27px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
+.lab-empty p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-3); text-wrap: balance; }
+.lab-ideas { flex: none; display: flex; flex-direction: column; padding: 0 12px 8px; }
+.lab-ideas button { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 14px; background: none; color: var(--ink-2); font-size: 14.5px; line-height: 1.4; text-align: left; transition: background var(--dur-fast) ease, color var(--dur-fast) ease; }
+.lab-ideas button:hover { background: var(--hover); color: var(--ink); }
+.lab-ideas svg { flex: none; color: var(--ink-4); }
+
+/* The field */
+.lab-dock { position: relative; flex: none; padding: 0 12px; }
+/* The answer fades out under the field instead of being cut by it. */
+.lab-dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px; background: linear-gradient(to top, var(--lab-ground, var(--bg-elev)), transparent); pointer-events: none; }
+.lab-main[data-empty] .lab-dock::before { display: none; }
+.lab-composer { padding: 14px 10px 10px 18px; border-radius: 26px; background: var(--panel); cursor: text; transition: background var(--dur-fast) ease; }
+.lab-composer:focus-within { background: var(--panel-2); }
+.lab-input, .lab-input:focus { display: block; width: 100%; padding: 0; border: 0; outline: none; background: none; box-shadow: none; resize: none; overflow-y: hidden; color: var(--ink); font: inherit; font-size: 15.5px; line-height: 1.5; }
+.lab-input::placeholder { color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lab-composer-row { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; pointer-events: none; }
+.lab-composer-row > * { pointer-events: auto; }
+.lab-scope { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 34px; margin-left: -10px; padding: 0 10px; border-radius: 17px; font-size: 13.5px; font-weight: 550; color: var(--ink-3); cursor: pointer; }
+.lab-scope:hover, .lab-scope:focus-within { background: var(--hover); color: var(--ink); }
+.lab-scope select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.lab-send { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--accent); color: var(--bg-elev); transition: background var(--dur-fast) ease, color var(--dur-fast) ease, transform var(--dur-fast) ease; }
+.lab-send:active:not(:disabled) { transform: scale(.94); }
+.lab-send:disabled { background: color-mix(in oklab, var(--ink) 12%, transparent); color: var(--ink-4); cursor: default; }
+.lab-down { position: absolute; left: 50%; bottom: calc(100% + 12px); z-index: 2; display: grid; place-items: center; width: 38px; height: 38px; margin-left: -19px; border: 0; border-radius: 50%; background: var(--bg-elev); color: var(--ink); box-shadow: 0 2px 14px oklch(0 0 0 / .18); }
+[data-theme="dark"] .lab-down { background: var(--panel-2); }
+.lab-foot { flex: none; margin: 0; padding: 8px 16px 12px; font-size: 12px; line-height: 1.4; text-align: center; color: var(--ink-3); }
+.lab-foot button { padding: 0; border: 0; background: none; font-size: inherit; font-weight: 600; color: var(--ink-2); }
+.lab-foot button:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Past chats */
+.lab-hist { display: flex; flex-direction: column; gap: 20px; }
+.lab-hist h3 { margin: 0 0 4px; padding: 0 12px; font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
+.lab-hist ul { margin: 0; padding: 0; list-style: none; }
+.lab-hist li { position: relative; display: flex; align-items: center; border-radius: 12px; }
+.lab-hist li:hover { background: var(--hover); }
+.lab-hist li[data-on] { background: var(--panel-2); }
+.lab-hist-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 8px 0 8px 12px; border: 0; background: none; color: var(--ink); text-align: left; }
+.lab-hist-open span { max-width: 100%; font-size: 14px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lab-hist-open small { font-size: 12px; color: var(--ink-3); }
+.lab-hist-del { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: none; color: var(--ink-4); opacity: 0; }
+.lab-hist li:hover .lab-hist-del, .lab-hist-del:focus-visible { opacity: 1; }
+.lab-hist-del:hover { color: var(--danger); }
+.lab-hist-sure { flex: none; height: 30px; margin-right: 6px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--danger); color: #fff; font-size: 13px; font-weight: 600; }
+.lab-hist-none { margin: 0; padding: 0 12px; font-size: 13.5px; line-height: 1.5; color: var(--ink-3); }
+
+/* How it works */
+.lab-about { display: flex; flex-direction: column; gap: 10px; font-size: 14.5px; line-height: 1.65; color: var(--ink-2); }
+.lab-about h2 { margin: 0; font-family: var(--font-serif); font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--ink); }
+.lab-about h3 { margin: 12px 0 0; font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.lab-about p { margin: 0; }
+.lab-about dl { display: flex; flex-direction: column; margin: 0; padding: 8px 18px; border-radius: 18px; background: var(--panel); }
+.lab-about dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 7px 0; }
+.lab-about dd { margin: 0; flex: none; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.lab-about .lab-act-apply { align-self: flex-start; margin-top: 10px; padding: 0 22px; }
+
+/* Full screen: past chats on the left, a 720px column in the middle. It opens
+   out of the panel it was. */
+.lab.lab[data-wide] {
+  position: fixed; inset: 0; z-index: var(--z-drawer); width: 100%; min-width: 0; border-left: 0; background: var(--bg); --lab-ground: var(--bg);
+  animation: lab-open 340ms var(--ease-overlay) both;
+}
+@keyframes lab-open { from { clip-path: inset(0 0 0 calc(100% - 420px)); } to { clip-path: inset(0); } }
+.lab[data-alone] { animation: none; }
+.lab-side { flex: none; width: 272px; display: flex; flex-direction: column; gap: 14px; padding: 16px 10px; overflow-y: auto; background: var(--panel); }
+.lab-side-head { display: flex; align-items: center; gap: 10px; padding: 2px 10px 0; }
+.lab-side-new { display: flex; align-items: center; gap: 11px; min-height: 42px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font-size: 14.5px; font-weight: 550; }
+.lab-side-new:hover { background: var(--hover); }
+.lab[data-wide] .lab-only-narrow { display: none; }
+.lab[data-wide] .lab-head-titles .lab-brand { display: none; }
+.lab[data-wide] .lab-context { font-size: 14px; }
+.lab[data-wide] .lab-head { padding: 12px 14px 8px; }
+.lab[data-wide] .lab-col { max-width: 768px; margin: 0 auto; padding: 16px 24px 32px; gap: 40px; }
+.lab[data-wide] .lab-answer, .lab[data-wide] .lab-you { font-size: 16px; }
+.lab[data-wide] .lab-you { max-width: 70%; }
+.lab[data-wide] .lab-dock, .lab[data-wide] .lab-ideas { width: 100%; max-width: 768px; margin: 0 auto; padding: 0 24px; }
+/* Before the first question, the field sits in the middle of the page. */
+.lab[data-wide] .lab-main[data-empty]::after { content: ""; order: 5; flex: 1.35; }
+.lab[data-wide] .lab-main[data-empty] .lab-body { flex: 1; overflow: visible; display: flex; flex-direction: column; justify-content: flex-end; }
+.lab[data-wide] .lab-main[data-empty] .lab-col { min-height: 0; padding-bottom: 28px; }
+.lab[data-wide] .lab-main[data-empty] .lab-empty h2 { font-size: 36px; }
+.lab[data-wide] .lab-main[data-empty] .lab-empty p { font-size: 17px; }
+.lab[data-wide] .lab-main[data-empty] .lab-dock { order: 1; }
+.lab[data-wide] .lab-main[data-empty] .lab-ideas { order: 2; padding-top: 14px; }
+.lab[data-wide] .lab-main[data-empty] .lab-foot { order: 6; }
+
+/* A phone has no room beside the text, so it is the whole screen. */
+@media (max-width: 720px) {
+  .lab.lab, .lab.lab[data-wide] { position: fixed; inset: 0; z-index: var(--z-drawer); width: 100%; min-width: 0; border-left: 0; background: var(--bg-elev); --lab-ground: var(--bg-elev); }
+  .lab { animation-name: lab-sheet-in; }
+  @keyframes lab-sheet-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+  .lab-size, .lab-side { display: none; }
+  .lab[data-wide] .lab-only-narrow { display: grid; }
+  .lab[data-wide] .lab-head-titles .lab-brand { display: block; }
+  .lab[data-wide] .lab-col { padding: 12px 20px 20px; }
+  .lab[data-wide] .lab-dock, .lab[data-wide] .lab-ideas { padding: 0 12px; }
+  .lab-head, .lab[data-wide] .lab-head { padding-top: max(10px, env(safe-area-inset-top)); }
+  .lab-foot { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  /* Under 16px, iOS zooms the page when the field is tapped. */
+  .lab-input, .lab-input:focus { font-size: 16px; }
+}
+@media (pointer: coarse) {
+  .lab-icon { width: 44px; height: 44px; }
+  .lab-tool, .lab-verse-x { min-width: 44px; height: 44px; }
+  .lab-send { width: 40px; height: 40px; }
+  .lab-hist-del { width: 44px; height: 44px; opacity: 1; }
+}

@@ -30,7 +30,7 @@ import { ChevronRight, PanelLeftOpen } from "lucide-react";
 import WorkspaceSidebar from "./WorkspaceSidebar";
 import TopBar from "./TopBar";
 import ScriptView from "./ScriptView";
-import AiPanel from "./AiPanel";
+import LabChat from "@/components/lab/LabChat";
 import ModeAPage from "./ModeAPage";
 import EditorToolbar from "./editor/EditorToolbar";
 import type { Editor } from "@tiptap/core";
@@ -921,11 +921,10 @@ export default function WorkspacePageView({
               layout rather than over it, so it takes width from the content
               instead of covering the passage you are asking about. */}
           {aiOpen && (
-            <AiPanel
-              workspaceId={workspaceId}
+            <LabChat
+              owner={currentUserId}
               pageId={page ? activePageId : null}
-              surahNumber={surahNumber}
-              surahName={chapter.name_simple}
+              place={chapter.name_simple}
               /* Absent when there is no editor to add to — the canvas and
                  board modes have no document — so the panel hides the
                  control rather than offering one that cannot work. */

@@ -104,6 +104,10 @@ Never state what a NAMED scholar or a NAMED work holds unless a passage in front
 
 So: "Ibn Kathīr says [2]" requires passage 2. "Commentators generally hold" or "the classical view is" does not, and is how you should say it when you are teaching rather than quoting.
 
+WHICH SŪRAH A VERSE IS FROM
+Commentaries explain one sūrah by quoting others. A passage on an-Nabaʾ 78:18 may quote "like scattered locusts", which is al-Qamar 54:7, and an answer once gave that as part of an-Nabaʾ. So when a passage brings in a verse from another sūrah, name that sūrah and say it is there to explain: "Ibn Kathīr explains this with al-Qamar 54:7 [4]". When asked what a sūrah says or what its themes are, list only what is in that sūrah. If you cannot tell which sūrah some words are from, leave them out.
+Give a verse as its number, 78:18, every time you speak of one, and only when you are sure of the number. The app turns the number into the verse itself, so do not copy the verse out in Arabic unless its wording is the point.
+
 QUESTIONS OF RULING
 What is allowed, required or valid: here your own learning stays out of it. Say only what the passages say, each with its scholar and school, and cite each one. Do not say the schools agree, or what another school holds, unless a passage says so. Make up no example, condition or time. If the passages cover only one school, say that the others may differ. If they do not settle it, say so. End by telling the reader this is not a fatwa and to ask a scholar about their own case.
 
@@ -117,7 +121,10 @@ Where you are unsure, or where scholars genuinely differ, say that plainly rathe
 No preamble, no "great question", no moralising. Do not pad, and do not perform certainty you do not have.
 Keep an answer to about 400 words. If there is more worth saying, finish your point and offer to go further on it, rather than trying to say everything at once.`;
 
-function buildPrompt(question: string, passages: Passage[], history: ChatTurn[]) {
+/** The whole of the sūrah being asked about, verse by verse. */
+export interface AskedSurah { name: string; number: number; verses: string }
+
+function buildPrompt(question: string, passages: Passage[], history: ChatTurn[], surah?: AskedSurah) {
   const context = passages.map((p) =>
     `[${p.n}] ${p.sourceName}${p.verseKey ? ` — ${p.verseKey}` : ""} (${p.language})\n${p.content}`
   ).join("\n\n");
@@ -134,7 +141,7 @@ function buildPrompt(question: string, passages: Passage[], history: ChatTurn[])
     role: "user",
     /* Labelled as a message rather than as "Question:", which framed "hello"
        as a lookup however the instruction was worded. */
-    content: `Passages:\n\n${context}\n\n---\n\nThe reader says: ${question}\n\n(Cite as [1]. For a ruling, only what the passages say.)`,
+    content: `${surah ? `Sūrah ${surah.name} (${surah.number}), all of it, in the Saheeh International translation:\n${surah.verses}\n\nWhat ${surah.name} says is what is written there. Give the number of each verse you use. A book's page can run from the sūrah before into this one, so when a passage explains words that are not in the list above it is explaining another sūrah: leave that part out.\n\n` : ""}Passages:\n\n${context}\n\n---\n\nThe reader says: ${question}\n\n(Cite as [1]. For a ruling, only what the passages say. Name the sūrah of any verse brought in from another one.)`,
   });
   return messages;
 }
@@ -361,11 +368,11 @@ async function* dispatch(
 /** Streams the answer. Yields text pieces as they arrive. */
 export async function* answer(
   question: string, passages: Passage[], history: ChatTurn[] = [],
-  onWait?: (seconds: number) => void,
+  onWait?: (seconds: number) => void, surah?: AskedSurah,
 ): AsyncGenerator<string> {
   /* One full answer is most of a model's minute, so a quick second question
      waits up to 40 of the route's 60 seconds, and is told so. */
-  yield* dispatch(buildPrompt(question, passages, history), { patience: 40, onWait });
+  yield* dispatch(buildPrompt(question, passages, history, surah), { patience: 40, onWait });
 }
 
 /** What the reader has open, so a greeting can name it. */

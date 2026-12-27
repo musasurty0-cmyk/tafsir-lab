@@ -23,6 +23,8 @@
 import { NextRequest } from "next/server";
 import { getSession } from "@/lib/session";
 import * as Search from "@/lib/services/tafsir-search.service";
+import { explainsAnother, surahContext } from "@/lib/tafsir/surah-context";
+import { findSurahInText, surahNameOf, surahNumberOf } from "@/lib/tafsir/surah-names";
 import { selectSentences, verifyExtractive } from "@/lib/tafsir/answer";
 import * as LLM from "@/lib/tafsir/llm";
 import { parseReference, findReference } from "@/lib/quran-search";
@@ -98,6 +100,16 @@ async function verseWords(verseKey: string): Promise<string | null> {
     const { verse } = await res.json() as { verse?: { text_imlaei_simple?: string } };
     return verse?.text_imlaei_simple?.split(/\s+/).slice(0, 12).join(" ") || null;
   } catch { return null; }
+}
+
+/** The sūrah a question is about: the one it names, or the one open beside it
+ *  when it says "this". */
+async function askedSurah(q: string, open?: string): Promise<{ name: string; number: number } | null> {
+  const named = await findSurahInText(q);
+  if (named) return { number: named, name: await surahNameOf(named) };
+  if (!open || !/(?<!\p{L})(this|these|here|s[uū]rah|chapter|passage|verses?|[aā]yah|[aā]y[aā]t)(?!\p{L})/iu.test(q)) return null;
+  const number = await surahNumberOf(open);
+  return number ? { number, name: await surahNameOf(number) } : null;
 }
 
 interface Found {
@@ -222,23 +234,31 @@ export async function POST(req: NextRequest) {
             return { passages: [], notice: Qaf.qafNotice(err) };
           }
         })();
-        const [notes, plan, qaf, own] = await Promise.all([
+        const surah$ = verseKey || aboutNotes ? null
+          : askedSurah(q, place.surahName).then(async (s) => {
+              const ctx = s && await surahContext(s.number);
+              return ctx ? { ...s!, ctx } : null;
+            }, () => null);
+        const [notes, plan, qaf, own, surah] = await Promise.all([
           notes$, plan$, qaf$,
           verseKey && !aboutNotes ? Search.verseTafsir(verseKey).catch(() => []) : [],
+          surah$,
         ]);
 
         if (qaf.notice) send({ step: "search", state: "degraded", detail: qaf.notice });
         else if (qaf.within) send({ step: "search", detail: `Looking in ${qaf.within}` });
 
         const usedNotes = notes.slice(0, LLM_NOTE_SLOTS);
-        const chosen = Qaf.chooseMix(qaf.passages, own, {
-          room: LLM_MAX_PASSAGES - usedNotes.length, within: !!qaf.within,
+        /* Passages on some other sūrah are not offered as being about this one. */
+        const onIt = surah ? qaf.passages.filter((p) => !explainsAnother(surah.ctx, p.text)) : qaf.passages;
+        const chosen = Qaf.chooseMix(onIt, own, {
+          room: LLM_MAX_PASSAGES - usedNotes.length - (surah?.ctx.verses ? 1 : 0), within: !!qaf.within,
         });
         /* One list, in the order the model is given it, so passage 3 is the
            same thing to the model, the citation and the reader. */
         const picked = [...chosen.qaf.map(fromQaf), ...chosen.own.map(fromOwn)];
         const taken = new Set(picked.map((p) => p.id));
-        const others = [...qaf.passages.map(fromQaf), ...(qaf.within ? [] : own.map(fromOwn))]
+        const others = [...onIt.map(fromQaf), ...(qaf.within ? [] : own.map(fromOwn))]
           .filter((p) => !taken.has(p.id)).slice(0, 6);
 
         const mode = LLM.provider();
@@ -298,7 +318,8 @@ export async function POST(req: NextRequest) {
         try {
           if (mode === "none") throw new Error("no model configured");
           for await (const piece of LLM.answer(q, numbered, history, (s) =>
-            send({ step: "answer", detail: `Busy just now. Writing in about ${Math.ceil(s / 5) * 5} seconds` }))) {
+            send({ step: "answer", detail: `Busy just now. Writing in about ${Math.ceil(s / 5) * 5} seconds` }),
+            surah?.ctx.verses ? { name: surah.name, number: surah.number, verses: surah.ctx.verses } : undefined)) {
             full += piece;
             send({ token: piece });
           }

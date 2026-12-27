@@ -10,7 +10,8 @@
 export const ASKS_PER_HOUR = 20;
 export const ANSWERS_A_DAY = 100;
 export const QAF_SEARCHES_A_WEEK = 2500;
-/** Answers kept per page, on this device only. */
+/** Chats kept, and answers in each, on this device only. */
+export const KEEP_CHATS = 20;
 export const KEEP_TURNS = 20;
 
 /** "a minute", "15 minutes", "2 hours" */

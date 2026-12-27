@@ -27,7 +27,7 @@ import { EditorContextProvider, type EditorContextValue } from "./editor/EditorC
 import { useRoom } from "@/lib/collab/useRoom";
 import { usePresence } from "@/lib/collab/usePresence";
 import WhiteboardPage from "./WhiteboardPage";
-import AiPanel from "./AiPanel";
+import LabChat from "@/components/lab/LabChat";
 
 interface Props {
   workspaceId:     string;
@@ -332,14 +332,11 @@ export default function HadithShell({
       </div>
 
       {aiOpen && (
-        <AiPanel
-          workspaceId={workspaceId}
+        <LabChat
+          owner={currentUserId}
           pageId={pageId}
-          /* There is no sūrah here. The assistant is told the page it is on
-             and searches this reader's own notes; it is not handed a sūrah
-             number that would send it looking in the wrong book. */
-          surahNumber={0}
-          surahName={`Hadith ${hadith.number} — ${hadith.title}`}
+          place={`Hadith ${hadith.number}, ${hadith.title}`}
+          hadith
           onClose={() => setAiOpen(false)}
         />
       )}

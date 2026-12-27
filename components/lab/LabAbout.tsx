@@ -1,7 +1,7 @@
 "use client";
 
 /** How Lab AI works and what its limits are, opened from its header. */
-import { ANSWERS_A_DAY, ASKS_PER_HOUR, KEEP_TURNS, QAF_SEARCHES_A_WEEK } from "@/lib/lab-limits";
+import { ANSWERS_A_DAY, ASKS_PER_HOUR, KEEP_CHATS, QAF_SEARCHES_A_WEEK } from "@/lib/lab-limits";
 
 export default function LabAbout({ onDone }: { onDone: () => void }) {
   return (
@@ -34,8 +34,8 @@ export default function LabAbout({ onDone }: { onDone: () => void }) {
       <h3>Your notes</h3>
       <p>
         They are read only when you ask about them, and never sent to Qaf. To
-        answer, they are sent to the AI model. Your last {KEEP_TURNS} questions on
-        a page are kept on this device only.
+        answer, they are sent to the AI model. Your last {KEEP_CHATS} chats are
+        kept on this device only.
       </p>
       <button type="button" className="lab-act-apply" onClick={onDone}>Done</button>
     </section>
