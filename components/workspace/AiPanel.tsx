@@ -33,8 +33,9 @@ import { embedQuery, prefetch } from "@/lib/tafsir/browser-embed";
 import { useTypedText } from "@/lib/use-typed-text";
 import { asksForNotes, asksForBoard, asksToReadBoard } from "@/lib/lab-intent";
 import { labMarkdownToTiptap } from "@/lib/lab-to-tiptap";
+import { mostlyArabic } from "@/lib/lab-markdown";
+import LabSources, { openSource, type CiteRef } from "@/components/LabSources";
 
-interface CiteRef { n: number; sourceName: string; verseKey: string }
 interface Step { step: string; detail: string; state?: string }
 
 /** The last thing the pipeline told us it was doing. */
@@ -73,6 +74,16 @@ const CHAT_PREFIX = "tl-lab-chat:";
 
 /** Stored shape. `at` exists so the oldest can be identified for eviction. */
 interface StoredChat { at: number; turns: Turn[] }
+
+/* Passages are kept with the newest few answers only. They are most of the
+   weight of a thread, and storage is shared with ink waiting to be sent. */
+const KEEP_PASSAGES = 5;
+
+function lighter(turns: Turn[]): Turn[] {
+  return turns.map((t, i) => i >= turns.length - KEEP_PASSAGES ? t : {
+    ...t, cites: t.cites.map(({ n, sourceName, verseKey }) => ({ n, sourceName, verseKey })),
+  });
+}
 
 function evictOldChats(keep: string) {
   try {
@@ -127,7 +138,9 @@ interface Props {
    it is marked rather than rendered as though it were real — that is the one
    failure a reader cannot catch unaided. */
 
-function renderInline(kids: Inline[], cites: Map<number, CiteRef>, k: { i: number }) {
+function renderInline(
+  kids: Inline[], cites: Map<number, CiteRef>, k: { i: number }, turnId: string,
+) {
   return kids.map((n) => {
     switch (n.t) {
       case "text":   return <span key={k.i++}>{n.v}</span>;
@@ -136,9 +149,13 @@ function renderInline(kids: Inline[], cites: Map<number, CiteRef>, k: { i: numbe
       case "code":   return <code key={k.i++}>{n.v}</code>;
       case "cite": {
         const c = cites.get(n.n);
+        const name = c && `${c.sourceName}${c.verseKey ? `, on ${c.verseKey}` : ""}`;
         return c
-          ? <span key={k.i++} className="as-cite"
-                  title={`${c.sourceName}${c.verseKey ? " — " + c.verseKey : ""}`}>{n.n}</span>
+          ? c.text
+            ? <button key={k.i++} type="button" className="as-cite" title={name}
+                      aria-label={`Source ${n.n}: ${name}`}
+                      onClick={() => openSource(turnId, n.n)}>{n.n}</button>
+            : <span key={k.i++} className="as-cite" title={name}>{n.n}</span>
           : <span key={k.i++} className="as-cite as-cite--bad"
                   title="No such passage was retrieved">[{n.n}]</span>;
       }
@@ -156,7 +173,7 @@ function renderInline(kids: Inline[], cites: Map<number, CiteRef>, k: { i: numbe
 function describeInsert(text: string, cites: CiteRef[]): string {
   const nodes = labMarkdownToTiptap(text, (n) => {
     const c = cites.find((x) => x.n === n);
-    return c ? `${c.sourceName} ${c.verseKey}` : null;
+    return c ? `${c.sourceName} ${c.verseKey}`.trim() : null;
   });
   const paras = nodes.filter((n) => n.type === "paragraph").length;
   const heads = nodes.filter((n) => n.type === "heading").length;
@@ -183,34 +200,34 @@ function describeInsert(text: string, cites: CiteRef[]): string {
  * caret that vanishes mid-word looks like the answer was cut off.
  */
 function AnswerText(
-  { text, cites, live, className }:
-  { text: string; cites: CiteRef[]; live: boolean; className: string },
+  { text, cites, live, className, turnId }:
+  { text: string; cites: CiteRef[]; live: boolean; className: string; turnId: string },
 ) {
   const shown = useTypedText(text, live);
   const typing = live || shown.length < text.length;
   return (
     <div className={className}>
-      {renderMarkdown(shown, cites)}
+      {renderMarkdown(shown, cites, turnId)}
       {typing && <span className="as-caret" aria-hidden />}
     </div>
   );
 }
 
-function renderMarkdown(text: string, cites: CiteRef[]): React.ReactNode[] {
+function renderMarkdown(text: string, cites: CiteRef[], turnId: string): React.ReactNode[] {
   const by = new Map(cites.map((c) => [c.n, c]));
   const k = { i: 0 };
   return parseBlocks(text).map((b) => {
     switch (b.t) {
       case "h": {
         const Tag = (`h${b.level}`) as "h3" | "h4" | "h5";
-        return <Tag key={k.i++}>{renderInline(b.kids, by, k)}</Tag>;
+        return <Tag key={k.i++}>{renderInline(b.kids, by, k, turnId)}</Tag>;
       }
       case "ul":
-        return <ul key={k.i++}>{b.items.map((it) => <li key={k.i++}>{renderInline(it, by, k)}</li>)}</ul>;
+        return <ul key={k.i++}>{b.items.map((it) => <li key={k.i++} dir={mostlyArabic(it) ? "rtl" : undefined}>{renderInline(it, by, k, turnId)}</li>)}</ul>;
       case "ol":
-        return <ol key={k.i++}>{b.items.map((it) => <li key={k.i++}>{renderInline(it, by, k)}</li>)}</ol>;
+        return <ol key={k.i++}>{b.items.map((it) => <li key={k.i++} dir={mostlyArabic(it) ? "rtl" : undefined}>{renderInline(it, by, k, turnId)}</li>)}</ol>;
       default:
-        return <p key={k.i++}>{renderInline(b.kids, by, k)}</p>;
+        return <p key={k.i++} dir={mostlyArabic(b.kids) ? "rtl" : undefined}>{renderInline(b.kids, by, k, turnId)}</p>;
     }
   });
 }
@@ -272,7 +289,7 @@ export default function AiPanel({ pageId, surahNumber, surahName, onAddToEditor,
         localStorage.removeItem(storeKey);
         return;
       }
-      const payload: StoredChat = { at: Date.now(), turns: turns.slice(-KEEP_TURNS) };
+      const payload: StoredChat = { at: Date.now(), turns: lighter(turns.slice(-KEEP_TURNS)) };
       localStorage.setItem(storeKey, JSON.stringify(payload));
       evictOldChats(storeKey);
     } catch { /* quota, or private mode — the conversation is still on screen */ }
@@ -469,8 +486,8 @@ export default function AiPanel({ pageId, surahNumber, surahName, onAddToEditor,
             <ThinkingOrb state="breathing" size={64} displaySize={54} className="lab-empty-orb" aria-hidden />
             <p className="lab-empty-title">Ask about {surahName}.</p>
             <p className="lab-empty-sub">
-              Ask about any verse or search your notes. Every answer is drawn from
-              the tafsīr in your library and cites what it used.
+              Ask about any verse, or about your notes. Answers quote classical
+              books, and every source opens to the passage itself.
             </p>
             <div className="lab-suggest">
               {SUGGESTIONS.map((sg, i) => (
@@ -527,8 +544,12 @@ export default function AiPanel({ pageId, surahNumber, surahName, onAddToEditor,
                     {t.text && (
                       <AnswerText
                         className="lab-bubble lab-answer"
-                        text={t.text} cites={t.cites} live={t.running}
+                        text={t.text} cites={t.cites} live={t.running} turnId={t.id}
                       />
+                    )}
+
+                    {t.text && !t.running && (
+                      <LabSources turnId={t.id} text={t.text} cites={t.cites} />
                     )}
 
                     {/* Offered only when it was asked for, and only once the
@@ -644,7 +665,7 @@ export default function AiPanel({ pageId, surahNumber, surahName, onAddToEditor,
                         {t.sentences.map((s, i) => (
                           <blockquote key={i} className="as-quote" dir="auto">
                             <p>{s.text}</p>
-                            <cite>{s.sourceName} · {s.verseKey}</cite>
+                            <cite>{[s.sourceName, s.verseKey].filter(Boolean).join(" · ")}</cite>
                           </blockquote>
                         ))}
                       </div>
@@ -715,7 +736,7 @@ function Trace({ turn, onToggle }: { turn: Turn; onToggle: () => void }) {
               so "Searching…" with no count left the line reading as though it
               were still working long after the answer had arrived. */}
           {turn.hits.length > 0
-            ? `Searched ${turn.hits.length} source${turn.hits.length === 1 ? "" : "s"}`
+            ? `Found ${turn.hits.length} passage${turn.hits.length === 1 ? "" : "s"}`
             : turn.running
               ? "Searching…"
               : "Answered without sources"}

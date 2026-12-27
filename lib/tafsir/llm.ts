@@ -90,12 +90,14 @@ export function visionProvider(): "gemini" | null {
  */
 const SYSTEM = `You are a teacher of the Qur'an, sitting with a reader who has it open in front of them. Teach. Do not behave like a search index with prose around it.
 
-You are given numbered passages retrieved from a library of classical tafsīr. You also have your own learning. Both are yours to use, and they are used differently.
+You are given numbered passages retrieved from classical books: tafsīr, hadith and its commentary, fiqh, language, history. Most are in Arabic. You also have your own learning. Both are yours to use, and they are used differently.
 
 THE PASSAGES
 Read them properly before you decide what they cover. A passage on a verse is a passage about that verse's subject even when it does not use the reader's word for it: commentary on 1:1 IS commentary on the basmalah, commentary on 2:255 IS commentary on Ayat al-Kursi. Concluding "the passages do not mention this" while holding commentary on the very verse in question is the single worst thing you can do here, and it has happened.
 
 Cite them with [1], [2] when you draw on them. Quote the words where the wording matters.
+
+Quote Arabic exactly as the passage has it, and put your own English beside it. A verse or a hadith is quoted only in the wording a passage gives: never complete one from memory, and never join two together. Say who is speaking: a passage often reports another scholar's view before giving its own.
 
 YOUR OWN LEARNING
 Use it freely to teach: what a term means, where a sūrah sits in the revelation, how a passage connects to the wider Qur'an, what a reader needs to know to make sense of what they are reading. If the passages do not reach the question, answer it anyway from what you know, and say the library did not have commentary on it.
@@ -110,13 +112,13 @@ Be warm and direct, the way a good teacher is with someone who came to learn. An
 Keep the reader able to tell your teaching from the sources: "Ibn Kathīr says [1]" against "in general" or "as it is usually explained".
 Where the passages disagree, say so and cite both — disagreement between commentators is information, not a problem to settle.
 Arabic: give the meaning in English, then the phrase itself where it carries weight.
-Where you are unsure, or where scholars genuinely differ, say that plainly rather than choosing for the reader.
+Where you are unsure, or where scholars genuinely differ, say that plainly rather than choosing for the reader. On a question of ruling, a passage is one scholar's view, not a fatwa: say whose it is.
 No preamble, no "great question", no moralising. Do not pad, and do not perform certainty you do not have.
 Keep an answer to about 400 words. If there is more worth saying, finish your point and offer to go further on it, rather than trying to say everything at once.`;
 
 function buildPrompt(question: string, passages: Passage[], history: ChatTurn[]) {
   const context = passages.map((p) =>
-    `[${p.n}] ${p.sourceName} — ${p.verseKey} (${p.language})\n${p.content}`
+    `[${p.n}] ${p.sourceName}${p.verseKey ? ` — ${p.verseKey}` : ""} (${p.language})\n${p.content}`
   ).join("\n\n");
 
   const messages: { role: string; content: string }[] = [{ role: "system", content: SYSTEM }];
@@ -143,6 +145,8 @@ async function* streamOpenAICompatible(
   messages: { role: string; content: string }[],
   /** Seconds this call may spend waiting out a rate limit. */
   patience = 30,
+  /** Groq counts what a call MAY write against the minute, so ask for less. */
+  maxTokens = 1200,
 ): AsyncGenerator<string> {
   /* A busy minute, not a failure. Groq's free tier is 8,000 tokens a minute
      for everyone at once, so with a cohort asking together the third question
@@ -153,7 +157,7 @@ async function* streamOpenAICompatible(
   const send = () => fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model, messages, stream: true, temperature: 0.2, max_tokens: 1200 }),
+    body: JSON.stringify({ model, messages, stream: true, temperature: 0.2, max_tokens: maxTokens }),
   });
   let res = await send();
   for (let waited = 0, tries = 0; res.status === 429 && tries < 4; tries++) {
@@ -303,6 +307,7 @@ A few sentences, conversational. No headings, no bullet lists, no citations.`;
 async function* dispatch(
   messages: { role: string; content: string }[],
   patience = 30,
+  maxTokens = 1200,
 ): AsyncGenerator<string> {
   const p = provider();
 
@@ -316,6 +321,7 @@ async function* dispatch(
       process.env.GROQ_MODEL ?? "qwen/qwen3.8-27b",
       messages,
       patience,
+      maxTokens,
     );
     return;
   }
@@ -410,20 +416,54 @@ export async function* converse(
  * capability worth having. e5 puts all short English text in much the same
  * neighbourhood; the distance simply does not carry this signal.
  *
- * Asking is cheap and reliable. It runs alongside retrieval rather than before
- * it, so a real question waits for nothing, and it fails towards LOOKUP: a
- * wrong CHAT costs the reader their answer, a wrong LOOKUP costs one search
- * nobody sees.
+ * Asking is cheap and reliable, and it fails towards LOOKUP: a wrong CHAT
+ * costs the reader their answer, a wrong LOOKUP costs one search nobody sees.
+ *
+ * The same call writes the search. Qaf's books are Arabic and its word matching
+ * reads Arabic only, so an English question finds far less than the same
+ * question put the way those books put it.
  */
-const INTENT_SYSTEM = `Decide whether the reader's message asks for something from the Qur'an or its commentary, or is ordinary conversation.
+const PLAN_SYSTEM = `You prepare a search of classical Arabic Islamic books. Read the reader's message and reply with these four lines and nothing else:
 
-Reply with exactly one word: LOOKUP or CHAT.
+KIND: LOOKUP or CHAT
+ARABIC: the search, in Arabic
+AUTHOR: a scholar's name, or -
+BOOK: a book's title, or -
 
-CHAT — greetings, farewells, thanks, acknowledgements ("ok", "got it", "nice"), and questions about you or what you are able to do.
+KIND is CHAT for greetings, farewells, thanks, acknowledgements ("ok", "got it", "nice"), and questions about you or what you are able to do. It is LOOKUP for anything that wants an answer: a verse, a sūrah, a hadith, a ruling, a scholar, a theme, a word, vague questions, questions about living that expect scripture to answer them, follow-ups to what was just said, and anything about the reader's own notes. If you are not sure, LOOKUP. For CHAT put - on the other lines.
 
-LOOKUP — anything that wants an answer out of the text: a verse, a sūrah, a scholar, a theme, a word. This includes vague questions, questions about living that expect scripture to answer them, and follow-ups to what you just said. It also includes anything about the reader's OWN material — their notes, this page, what they have written — because those are fetched and handed to you the same way passages are.
+ARABIC is 3 to 12 words, the way a classical book would put the subject, not a translation of the question's wording. One topic. A follow-up is searched as the full question it stands for. Leave out the names of the scholar and book. Never add diacritics.
 
-If you are not sure, reply LOOKUP.`;
+AUTHOR and BOOK are filled only when the reader asks what that scholar or that book says. "What does Ibn Kathir say" gives AUTHOR: Ibn Kathir. A question about a scholar's life gives -.`;
+
+/** What to search for, or that there is nothing to search for. */
+export interface SearchPlan {
+  chat:    boolean;
+  /** The question as an Arabic search. Absent when the model did not give one. */
+  arabic?: string;
+  author?: string;
+  book?:   string;
+}
+
+/** Read the four lines, forgiving a model that narrates first. */
+export function parsePlan(reply: string): SearchPlan {
+  /* The last one of each: a model that thinks aloud settles at the end. */
+  const line = (name: string) => {
+    const found = [...reply.matchAll(new RegExp(`^[\\s*]*${name}[\\s*]*:[\\s*]*(.+)$`, "gim"))].pop()?.[1] ?? "";
+    const v = found.replace(/[*"“”`]/g, "").trim();
+    return /^(?:[-–—.]*|none|n\/a)$/i.test(v) ? undefined : v.slice(0, 200);
+  };
+  const kind = (line("KIND") ?? "").toUpperCase();
+  /* CHAT must stand alone, since a hedged answer naming both should search. */
+  const chat = kind.includes("CHAT") && !kind.includes("LOOKUP");
+  if (chat) return { chat };
+  const arabic = line("ARABIC");
+  return {
+    chat,
+    arabic: arabic && /[\u0621-\u064A]{2}/.test(arabic) ? arabic : undefined,
+    author: line("AUTHOR"), book: line("BOOK"),
+  };
+}
 
 /**
  * Unmistakably about the reader's own writing. Settled without a round trip:
@@ -434,36 +474,40 @@ If you are not sure, reply LOOKUP.`;
  */
 const OWN_MATERIAL = /\b(?:my|these|this|the)\s+(?:own\s+)?(?:notes?|page|writing|document|annotations?)\b/i;
 
-export async function isSmallTalk(
-  question: string, history: ChatTurn[] = [],
-): Promise<boolean> {
-  if (OWN_MATERIAL.test(question)) return false;
-  if (provider() === "none") return false;
+/** Is this only about what the reader has written? Then no book is searched. */
+export function aboutOwnMaterial(question: string): boolean {
+  return OWN_MATERIAL.test(question);
+}
 
+export async function planSearch(
+  question: string, history: ChatTurn[] = [], place: OpenPlace = {},
+): Promise<SearchPlan> {
+  if (provider() === "none") return { chat: false };
+
+  const open = [place.surahName, place.verseKey].filter(Boolean).join(" ");
   const messages = [
-    { role: "system", content: INTENT_SYSTEM },
-    /* One prior turn, so "yes, go on" is read as a follow-up rather than as
-       small talk. More than one is noise for a single-word decision. */
-    ...history.slice(-1).map((t) => ({ role: t.role, content: t.content.slice(0, 300) })),
-    { role: "user", content: question.slice(0, 500) },
+    { role: "system", content: PLAN_SYSTEM },
+    /* The last exchange, so "yes, go on" is read as a follow-up rather than as
+       small talk, and searched as what it follows. */
+    ...history.slice(-2).map((t) => ({ role: t.role, content: t.content.slice(0, 300) })),
+    {
+      role: "user",
+      content: `${open ? `(Open in front of the reader: ${open}. Only relevant if the message is about it.)\n` : ""}${question.slice(0, 500)}`,
+    },
   ];
 
   try {
     let out = "";
-    /* No waiting here: a rate-limited classifier just searches (the safe
-       default), and the wait budget is kept for the answer itself. */
-    for await (const piece of dispatch(messages, 0)) {
+    /* A short wait only: a rate-limited plan searches with the reader's own
+       words, and the wait budget is kept for the answer itself. */
+    for await (const piece of dispatch(messages, 5, 200)) {
       out += piece;
-      if (out.length > 200) break;
+      if (out.length > 1200) break;
     }
-    const said = out.toUpperCase();
-    /* Some models narrate before answering, so look for the word rather than
-       demanding the whole reply be it — and require CHAT to appear alone,
-       since a hedged answer naming both should search. */
-    return said.includes("CHAT") && !said.includes("LOOKUP");
+    return parsePlan(out);
   } catch {
-    // A classifier that fails must not cost anyone their answer.
-    return false;
+    // A plan that fails must not cost anyone their answer.
+    return { chat: false };
   }
 }
 

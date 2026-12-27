@@ -19,8 +19,12 @@
  * the client, which silently emptied the passages panel.
  *   { error }     something failed
  *
+ * Passages come from two places: Qaf (lib/qaf, over 8,000 classical books) when
+ * QAF_API_KEY is set, and this app's own tafsīr corpus, which is also the
+ * fallback whenever Qaf cannot be used.
+ *
  * A model DOES write the prose, and is only ever shown passages retrieved from
- * this corpus plus the conversation so far. It is never asked what it knows.
+ * them plus the conversation so far. It is never asked what it knows.
  * Citations are checked after generation: a [n] that does not resolve to a
  * supplied passage is reported rather than displayed as fact.
  *
@@ -37,6 +41,8 @@ import { selectSentences, verifyExtractive, type Passage } from "@/lib/tafsir/an
 import * as LLM from "@/lib/tafsir/llm";
 import { parseReference, findReference } from "@/lib/quran-search";
 import { findSurahInText } from "@/lib/tafsir/surah-names";
+import * as Qaf from "@/lib/qaf";
+import { memoryLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 /** Retrieval plus a cold Space can take a while; the default would cut it off. */
@@ -69,9 +75,9 @@ const TRANSLATE_LIMIT = 3;
 function generationFailure(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
   if (/429|rate.?limit/i.test(msg)) {
-    return "Lab AI is at its limit for the moment — quoting the passages instead. Try again in a minute.";
+    return "Lab AI is at its limit for the moment, so here are the passages. Try again in a minute.";
   }
-  return "The model did not answer — quoting the passages instead";
+  return "The model did not answer, so here are the passages";
 }
 
 /**
@@ -143,6 +149,27 @@ function queryVector(v: unknown): number[] | null {
 const LLM_MAX_PASSAGES  = 6;
 const LLM_NOTE_SLOTS    = 2;
 const LLM_MAX_CHARS_EACH = 900;
+/** The most of a passage sent for the reader to open under the answer. */
+const SHOWN_CHARS = 2500;
+/** Searches of Qaf one reader gets an hour. The week's 2,500 are everyone's. */
+const QAF_PER_HOUR = 40;
+
+/**
+ * The opening words of a verse, to search Qaf with: its passages quote the
+ * verse they explain and are not filed by number. Null is fine, the topic alone
+ * still finds something.
+ */
+async function verseWords(verseKey: string): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `https://api.quran.com/api/v4/verses/by_key/${verseKey}?fields=text_imlaei_simple`,
+      { next: { revalidate: 30 * 86_400 }, signal: AbortSignal.timeout(3000) },
+    );
+    if (!res.ok) return null;
+    const { verse } = await res.json() as { verse?: { text_imlaei_simple?: string } };
+    return verse?.text_imlaei_simple?.split(/\s+/).slice(0, 12).join(" ") || null;
+  } catch { return null; }
+}
 
 export async function POST(req: NextRequest) {
   let userId: string;
@@ -177,7 +204,7 @@ export async function POST(req: NextRequest) {
 
   const question = typeof body.question === "string" ? body.question.trim() : "";
   /* Two, not three. "hi" is the commonest opener there is, and at three it
-     was rejected here before it could ever reach isSmallTalk — which exists
+     was rejected here before it could ever reach planSearch — which exists
      precisely to answer greetings conversationally. The floor is only here
      to stop an empty or stray-keystroke submission becoming a model call. */
   if (question.length < 2) {
@@ -235,7 +262,7 @@ export async function POST(req: NextRequest) {
           detail: verseKey ? `Reading as a question about ${verseKey}`
             : namedSurah ? `Reading as a question about sūrah ${namedSurah}`
             : surah ? `Scoped to sūrah ${surah}, the one you have open`
-            : "Reading as a general question — searching every source",
+            : "Reading as a general question",
           ...(sources?.length ? { pinned: sources } : {}),
         });
 
@@ -271,7 +298,7 @@ export async function POST(req: NextRequest) {
         }
 
         // ── 2. Embed ─────────────────────────────────────────────────────
-        send({ step: "embed", detail: "Placing the question in the corpus's meaning-space" });
+        send({ step: "embed", detail: "Working out what the question means" });
         /* The browser embeds the question now, and sends the vector with it.
            A Space is still consulted if one is configured, so a self-hosted or
            paid deployment keeps working — but nothing requires one. */
@@ -284,24 +311,87 @@ export async function POST(req: NextRequest) {
             detail: body.queryVector !== undefined
               /* Sent, but not usable: the reader's browser produced something
                  malformed, or someone is poking at the endpoint. */
-              ? "That question could not be embedded — falling back to keyword search"
+              ? "Matching our own library by words"
               : Models.isConfigured()
-                ? "The embedding service did not answer — falling back to keyword search"
+                ? "Matching our own library by words"
                 /* The ordinary case, and not an error: the model is still
                    downloading in the browser and will be there next time. */
-                : "The search model is still loading in your browser — using keyword search for now",
+                : "Matching our own library by words while the search model loads",
           });
         }
 
         // ── 3. Retrieve ──────────────────────────────────────────────────
-        send({ step: "search", detail: "Searching the tafsīr corpus" });
-        /* Classified alongside retrieval rather than before it, so a real
-           question waits no longer than the search it was going to do anyway.
-           The result is discarded for anything that turns out to be a lookup. */
-        const [{ hits, trace }, smallTalk] = await Promise.all([
+        /* Two libraries. Qaf's is far larger and covers every subject; ours is
+           filed by āyah and holds the English editions. Ours is searched while
+           the question is being turned into an Arabic search, so nothing waits
+           for it. Pinned sources are ours by definition, and a question about
+           the reader's own notes is nobody else's business. */
+        const useQaf = Qaf.qafConfigured() && !sources?.length && !LLM.aboutOwnMaterial(q);
+        send({ step: "search", detail: useQaf
+          ? "Searching over 8,000 classical books"
+          : "Searching the tafsīr library" });
+
+        const place = { surahName: placeName(body.surahName), verseKey };
+        const plan$ = LLM.planSearch(q, history, place);
+        const qaf$ = (async (): Promise<Qaf.QafResult & { notice?: string }> => {
+          if (!useQaf) return { passages: [] };
+          const [plan, words] = await Promise.all([
+            plan$, verseKey ? verseWords(verseKey) : null,
+          ]);
+          if (plan.chat) return { passages: [] };
+          if (!memoryLimit(`qaf:${userId}`, QAF_PER_HOUR, 3_600_000)) {
+            return { passages: [], notice: Qaf.qafNotice(new Qaf.QafError("busy", "hourly")) };
+          }
+          try {
+            return await Qaf.searchQaf({
+              /* The question itself only when there is nothing better: in
+                 English it reaches less, and beside a verse it is noise. */
+              query: [words, plan.arabic].filter(Boolean).join(" ") || q,
+              author: plan.author, book: plan.book,
+            });
+          } catch (err) {
+            console.error("[assistant]", err instanceof Error ? err.message : "qaf failed");
+            return { passages: [], notice: Qaf.qafNotice(err) };
+          }
+        })();
+
+        const [{ hits: ownHits, trace }, plan, qaf] = await Promise.all([
           Search.search(q, embedding, { sources, verseKey, surah, limit: 12 }),
-          LLM.isSmallTalk(q, history),
+          plan$, qaf$,
         ]);
+        const smallTalk = plan.chat && !LLM.aboutOwnMaterial(q);
+        if (qaf.notice && !smallTalk) {
+          send({ step: "search", state: "degraded", detail: qaf.notice });
+        } else if (qaf.within) {
+          send({ step: "search", detail: `Looking in ${qaf.within}` });
+        }
+
+        /* One list, in the order the model is given it, so passage 3 is the
+           same thing to the model, the citation and the reader. */
+        const noteQuota = Math.min(notes.length, LLM_NOTE_SLOTS);
+        const chosen = Qaf.chooseMix(qaf.passages, ownHits, {
+          room: LLM_MAX_PASSAGES - noteQuota,
+          scoped: !!(verseKey || surah),
+          within: !!qaf.within,
+        });
+        const fromQaf = (p: Qaf.QafPassage) => ({
+          chunkId: `qaf:${p.id}`, sourceSlug: `qaf:${p.bookId}`, sourceName: p.sourceName,
+          language: "ar", verseKey: "", content: p.text, via: "qaf",
+          url: p.url || undefined, printedUrl: p.printedUrl || undefined,
+        });
+        const fromOwn = (h: Search.SearchHit) => ({
+          chunkId: h.chunkId, sourceSlug: h.sourceSlug, sourceName: h.sourceName,
+          language: h.language, verseKey: h.verseKey, content: h.content,
+          via: h.via as string, url: undefined, printedUrl: undefined,
+        });
+        const picked = [...chosen.qaf.map(fromQaf), ...chosen.own.map(fromOwn)];
+        const pickedIds = new Set(picked.map((p) => p.chunkId));
+        const hits = [
+          ...picked,
+          /* Found but not used. Not other people's books when one was named. */
+          ...[...qaf.passages.map(fromQaf), ...(qaf.within ? [] : ownHits.map(fromOwn))]
+            .filter((p) => !pickedIds.has(p.chunkId)).slice(0, 12 - picked.length),
+        ].map((h, i) => ({ ...h, rank: i + 1 }));
 
         /* Two different things the reader experiences identically: nothing was
            found, or nothing was being looked for. Both mean talk back.
@@ -318,7 +408,7 @@ export async function POST(req: NextRequest) {
            reporting a search nobody asked for. */
         if (!conversational) send({
           sources: {
-            searched: trace.sourcesSearched,
+            searched: [...new Set(hits.map((h) => h.sourceName))],
             semantic: trace.semanticCount,
             /* How close the nearest passage actually was. Hit count cannot
                answer that — a vector space always has a nearest neighbour. */
@@ -340,7 +430,7 @@ export async function POST(req: NextRequest) {
           if (chatMode !== "none") {
             send({ step: "answer", detail: smallTalk
               ? "Replying directly"
-              : "Nothing matched — replying directly" });
+              : "Nothing matched, so replying directly" });
             send({ answerStart: { mode: chatMode, cites: [] } });
 
             let spoke = false;
@@ -357,7 +447,7 @@ export async function POST(req: NextRequest) {
                  half-written greeting. */
               send({
                 step: "answer", state: "degraded",
-                detail: generationFailure(err).replace(" — quoting the passages instead", ""),
+                detail: generationFailure(err).replace(", so here are the passages", ""),
                 reason: err instanceof Error ? err.message : String(err),
               });
             }
@@ -377,7 +467,7 @@ export async function POST(req: NextRequest) {
             done: true, quoted: 0, passageCount: 0,
             note: sources?.length
               ? "Nothing found in the sources you pinned. Try removing the filter, or asking about a specific verse."
-              : "No passage matched. The corpus only covers the editions that have been ingested — it cannot answer from outside them, and will not guess.",
+              : "No passage matched, and Lab AI will not guess. Try asking about a verse, or in other words.",
           });
           return;   // `finally` closes the controller; closing twice throws
         }
@@ -395,9 +485,9 @@ export async function POST(req: NextRequest) {
              sentences that best match, verbatim, with verifyExtractive
              enforcing that every one is really in the corpus. Worse prose,
              same facts, and the client is told which mode produced it. */
-          send({ step: "answer", detail: "No model configured — quoting the closest passages" });
+          send({ step: "answer", detail: "Quoting the closest passages" });
 
-          const selected = selectSentences(q, passages, { max: 6, perSource: 2 });
+          const selected = selectSentences(`${q} ${plan.arabic ?? ""}`, passages, { max: 6, perSource: 2 });
           const check = verifyExtractive(selected, passages);
           if (!check.ok) {
             send({
@@ -421,18 +511,16 @@ export async function POST(req: NextRequest) {
           send({
             step: "answer",
             detail: mode === "space"
-              ? "Reading the passages (self-hosted model — this takes a moment)"
-              : `Reading the passages (${mode})`,
+              ? "Reading the passages. This takes a moment"
+              : "Reading the passages",
           });
 
           // Numbered so the model can cite them and the numbers mean something
           // to the reader, who sees the same list.
-          const noteQuota   = Math.min(notes.length, LLM_NOTE_SLOTS);
-          const chosenHits  = hits.slice(0, LLM_MAX_PASSAGES - noteQuota);
           const chosenNotes = notes.slice(0, noteQuota);
 
           const numbered: LLM.Passage[] = [
-            ...chosenHits.map((h, i) => ({
+            ...picked.map((h, i) => ({
               n: i + 1,
               sourceName: h.sourceName,
               verseKey: h.verseKey,
@@ -440,17 +528,27 @@ export async function POST(req: NextRequest) {
               content: h.content.slice(0, LLM_MAX_CHARS_EACH),
             })),
             ...chosenNotes.map((nt, i) => ({
-              n: chosenHits.length + i + 1,
+              n: picked.length + i + 1,
               // Named so neither the model nor the reader can mistake the
               // reader's own note for a scholar's view.
-              sourceName: `Your note — ${nt.title}`,
+              sourceName: `Your note: ${nt.title}`,
               verseKey: nt.verseKey ?? "",
               language: "en",
               content: nt.content.slice(0, LLM_MAX_CHARS_EACH),
             })),
           ];
 
-          send({ answerStart: { mode, cites: numbered.map((p) => ({ n: p.n, sourceName: p.sourceName, verseKey: p.verseKey })) } });
+          send({ answerStart: { mode, cites: numbered.map((p, i) => ({
+            n: p.n, sourceName: p.sourceName, verseKey: p.verseKey,
+            /* The passage itself, to open under the answer. Not for a note:
+               the reader already has it. */
+            ...(picked[i] ? {
+              language: picked[i].language,
+              text: picked[i].content.length > SHOWN_CHARS
+                ? `${picked[i].content.slice(0, SHOWN_CHARS)}…` : picked[i].content,
+              url: picked[i].url, printedUrl: picked[i].printedUrl,
+            } : {}),
+          })) } });
 
           let full = "";
           try {
@@ -467,7 +565,7 @@ export async function POST(req: NextRequest) {
               detail: generationFailure(err),
               reason: err instanceof Error ? err.message : String(err),
             });
-            const selected = selectSentences(q, passages, { max: 6, perSource: 2 });
+            const selected = selectSentences(`${q} ${plan.arabic ?? ""}`, passages, { max: 6, perSource: 2 });
             if (verifyExtractive(selected, passages).ok) {
               send({
                 answer: {
@@ -499,7 +597,7 @@ export async function POST(req: NextRequest) {
                        the assistant teaching rather than quoting, which is
                        allowed — the reader only needs to know which of the two
                        they are reading. */
-                    ? "Nothing here is quoted from the library — this is general teaching, not a source speaking."
+                    ? "Nothing here is quoted from a book. This is general teaching, not a source speaking."
                     : undefined,
               },
             });
@@ -527,6 +625,10 @@ export async function POST(req: NextRequest) {
             content: h.content,
             translation: translations.get(h.chunkId) ?? null,
             via: h.via, rank: h.rank,
+            /* Its number in the answer. The rest were found but not used, and
+               a note takes the next number, so counting rows would be wrong. */
+            n: h.rank <= picked.length ? h.rank : undefined,
+            url: h.url, printedUrl: h.printedUrl,
           })),
         });
 
@@ -535,7 +637,7 @@ export async function POST(req: NextRequest) {
           // `quoted` belonged to the extractive path, which no longer always
           // runs; the passage count is the number that is true in both modes.
           passageCount: hits.length,
-          note: trace.degraded,
+          note: qaf.notice ?? (picked.length && !qaf.passages.length ? trace.degraded : undefined),
         });
       } catch (err) {
         send({

@@ -41,8 +41,8 @@ const STEP_ORB: Record<string, OrbState> = {
 const STEP_LABEL: Record<string, string> = {
   understand: "Reading your question…",
   notes:      "Searching your notes…",
-  embed:      "Placing it in meaning-space…",
-  search:     "Searching the tafsīr…",
+  embed:      "Working out what it means…",
+  search:     "Searching the books…",
   answer:     "Writing…",
   translate:  "Translating…",
 };

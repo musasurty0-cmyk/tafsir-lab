@@ -8,7 +8,7 @@
  * passages has to be caught here, because a reader cannot catch it themselves.
  */
 import { describe, it, expect } from "vitest";
-import { checkCitations, type Passage } from "@/lib/tafsir/llm";
+import { checkCitations, parsePlan, aboutOwnMaterial, type Passage } from "@/lib/tafsir/llm";
 
 const P: Passage[] = [1, 2, 3].map((n) => ({
   n, sourceName: `Source ${n}`, verseKey: `2:${n}`, language: "en",
@@ -67,5 +67,32 @@ describe("checkCitations", () => {
     expect(r.cited).toEqual([]);
     expect(r.invalid).toEqual([]);
     expect(r.uncited).toBe(false);
+  });
+});
+
+describe("parsePlan", () => {
+  it("reads the four lines", () => {
+    expect(parsePlan("KIND: LOOKUP\nARABIC: الصبر عند الصدمة الأولى\nAUTHOR: Ibn Hajar\nBOOK: -"))
+      .toEqual({ chat: false, arabic: "الصبر عند الصدمة الأولى", author: "Ibn Hajar", book: undefined });
+  });
+  it("takes the settled answer from a model that thinks aloud", () => {
+    const r = parsePlan("Maybe\nKIND: CHAT\nno,\n**KIND:** LOOKUP\n**ARABIC:** آية الكرسي");
+    expect(r.chat).toBe(false);
+    expect(r.arabic).toBe("آية الكرسي");
+  });
+  it("only calls it conversation when that is the whole answer", () => {
+    expect(parsePlan("KIND: CHAT\nARABIC: -").chat).toBe(true);
+    expect(parsePlan("KIND: LOOKUP or CHAT").chat).toBe(false);
+    expect(parsePlan("").chat).toBe(false);
+  });
+  it("ignores a search that is not Arabic", () => {
+    expect(parsePlan("KIND: LOOKUP\nARABIC: patience").arabic).toBeUndefined();
+  });
+});
+
+describe("aboutOwnMaterial", () => {
+  it("keeps questions about the reader's notes away from other libraries", () => {
+    expect(aboutOwnMaterial("Summarise my notes on this page")).toBe(true);
+    expect(aboutOwnMaterial("What does Ibn Kathir say about patience?")).toBe(false);
   });
 });

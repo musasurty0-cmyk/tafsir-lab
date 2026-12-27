@@ -13190,11 +13190,6 @@ body {
   font-size: 13px; color: var(--ink-3);
 }
 .as-passage-text { font-size: 15px; line-height: 1.8; color: var(--ink); }
-.as-passage-text[dir="rtl"] {
-  font-family: var(--font-arabic);
-  font-size: 20px;
-  line-height: 2.15;
-}
 .as-passage-tr {
   display: flex; align-items: flex-start; gap: 7px;
   padding: 10px 12px;
@@ -13205,7 +13200,6 @@ body {
   color: var(--ink-2);
 }
 .as-passage-tr svg { flex: none; margin-top: 3px; color: var(--ink-4); }
-.as-passage-tr--none { color: var(--ink-4); font-style: italic; }
 
 .as-note {
   font-size: 13px;
@@ -13604,6 +13598,37 @@ body {
 }
 .lab-hit-src   { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lab-hit-verse { flex: none; color: var(--ink-4); font-variant-numeric: tabular-nums; }
+
+/* ── The books an answer used ───────────────────────────────────────────── */
+.src { margin-top: 14px; }
+.src-head { font-size: 12.5px; font-weight: 600; color: var(--ink-3); margin-bottom: 4px; }
+.src-row > summary {
+  display: flex; align-items: flex-start; gap: 9px;
+  padding: 8px; margin: 0 -8px;
+  border-radius: 10px;
+  font-size: 13px; line-height: 1.45; color: var(--ink-2);
+  cursor: pointer; list-style: none;
+}
+.src-row > summary::-webkit-details-marker { display: none; }
+.src-row > summary:hover { background: var(--hover); }
+.src-name { flex: 1; min-width: 0; }
+.src-chev { flex: none; margin-top: 3px; color: var(--ink-4); transition: transform var(--dur-mid) var(--ease-overlay); }
+.src-row[open] .src-chev { transform: rotate(90deg); }
+.src-open {
+  margin: 2px 0 10px; padding: 12px 14px;
+  border-radius: 12px; background: var(--panel);
+}
+.src-text { font-size: 14px; line-height: 1.7; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Printed books in ordinary Arabic spelling. The Uthmanic face is for the
+   muṣḥaf's own text and misplaces the marks these books use. */
+.src-text[dir="rtl"], .as-passage-text[dir="rtl"] {
+  font-family: "Scheherazade New", serif;
+  font-size: 19px; line-height: 2;
+}
+.src-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; }
+.src-links a { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-ink); font-weight: 550; }
+.src-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+button.as-cite { border: 0; font-family: inherit; cursor: pointer; }
 
 /* ── Answer typography ──────────────────────────────────────────────────── */
 .lab-answer > * + * { margin-top: .62em; }

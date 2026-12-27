@@ -20,6 +20,8 @@
  * list.
  */
 
+import { directionOf } from "@/lib/text-direction";
+
 export type Inline =
   | { t: "text";   v: string }
   | { t: "strong"; v: string }
@@ -39,6 +41,11 @@ export type Block =
    three-digit number in brackets is a year or a page reference far more often
    than it is a passage this app retrieved. */
 const INLINE_RE = /\*\*([^*]+?)\*\*|\*([^*\n]+?)\*|`([^`]+?)`|\[(\d{1,2})\]/g;
+
+/** Is this line mostly Arabic? Then it reads right to left. */
+export function mostlyArabic(kids: Inline[]): boolean {
+  return directionOf(kids.map((k) => (k.t === "cite" ? "" : k.v)).join("")) === "rtl";
+}
 
 export function parseInline(src: string): Inline[] {
   const out: Inline[] = [];

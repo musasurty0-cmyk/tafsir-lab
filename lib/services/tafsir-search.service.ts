@@ -455,7 +455,7 @@ export async function search(
       semanticBest:  semantic[0]?.distance,
       lexicalCount:  lexical.length,
       degraded: embedding === null
-        ? "The embedding service did not respond, so this used keyword search only."
+        ? "This matched on words only, because the search model had not loaded yet. Asking again usually finds more."
         : undefined,
       sourcesSearched: [...new Set(hits.map((h) => h.sourceName))],
     },

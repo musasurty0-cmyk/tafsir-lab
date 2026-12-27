@@ -26,7 +26,8 @@ import {
 } from "lucide-react";
 import AppShell, { type ShellStreak } from "@/components/AppShell";
 import type { SidebarUser } from "@/components/AppSidebar";
-import { parseBlocks, type Inline } from "@/lib/lab-markdown";
+import { parseBlocks, mostlyArabic, type Inline } from "@/lib/lab-markdown";
+import { SourceLinks } from "@/components/LabSources";
 import { embedQuery, prefetch } from "@/lib/tafsir/browser-embed";
 import { useTypedText } from "@/lib/use-typed-text";
 
@@ -38,6 +39,8 @@ interface Props {
   user:    SidebarUser | null;
   sources: SourceRow[];
   streak:  ShellStreak;
+  /** Qaf's library is connected, so this reaches far past our own sources. */
+  wide:    boolean;
 }
 
 // ── Stream shapes ──────────────────────────────────────────────────────────
@@ -56,6 +59,8 @@ interface Sentence { text: string; sourceName: string; sourceSlug: string; verse
 interface PassageOut {
   chunkId: string; sourceName: string; sourceSlug: string; language: string;
   verseKey: string; content: string; translation: string | null; via: string; rank: number;
+  /** Its number in the answer. Absent when it was found but not used. */
+  n?: number; url?: string; printedUrl?: string;
 }
 
 interface CiteRef { n: number; sourceName: string; verseKey: string }
@@ -104,19 +109,19 @@ const STEP_ICON: Record<string, typeof BookOpen> = {
    after the panel had learned to draw them. */
 /** The answer, revealed as it is written. See AiPanel for the reasoning. */
 function AnswerText(
-  { text, cites, live }: { text: string; cites: CiteRef[]; live: boolean },
+  { text, cites, live, turnId }: { text: string; cites: CiteRef[]; live: boolean; turnId: string },
 ) {
   const shown = useTypedText(text, live);
   const typing = live || shown.length < text.length;
   return (
     <div className="as-prose">
-      {renderWithCitations(shown, cites)}
+      {renderWithCitations(shown, cites, turnId)}
       {typing && <span className="as-caret" aria-hidden />}
     </div>
   );
 }
 
-function renderWithCitations(text: string, cites: CiteRef[]): React.ReactNode[] {
+function renderWithCitations(text: string, cites: CiteRef[], turnId: string): React.ReactNode[] {
   const by = new Map(cites.map((c) => [c.n, c]));
   const k = { i: 0 };
   const inline = (kids: Inline[]) => kids.map((n) => {
@@ -128,8 +133,8 @@ function renderWithCitations(text: string, cites: CiteRef[]): React.ReactNode[] 
       case "cite": {
         const c = by.get(n.n);
         return c
-          ? <a key={k.i++} href={`#p-${n.n}`} className="as-cite"
-               title={`${c.sourceName} — ${c.verseKey}`}>{n.n}</a>
+          ? <a key={k.i++} href={`#p-${turnId}-${n.n}`} className="as-cite"
+               title={`${c.sourceName}${c.verseKey ? `, on ${c.verseKey}` : ""}`}>{n.n}</a>
           : <span key={k.i++} className="as-cite as-cite--bad"
                   title="No such passage was retrieved">[{n.n}]</span>;
       }
@@ -141,15 +146,15 @@ function renderWithCitations(text: string, cites: CiteRef[]): React.ReactNode[] 
         const Tag = (`h${b.level}`) as "h3" | "h4" | "h5";
         return <Tag key={k.i++}>{inline(b.kids)}</Tag>;
       }
-      case "ul": return <ul key={k.i++}>{b.items.map((it) => <li key={k.i++}>{inline(it)}</li>)}</ul>;
-      case "ol": return <ol key={k.i++}>{b.items.map((it) => <li key={k.i++}>{inline(it)}</li>)}</ol>;
-      default:   return <p key={k.i++}>{inline(b.kids)}</p>;
+      case "ul": return <ul key={k.i++}>{b.items.map((it) => <li key={k.i++} dir={mostlyArabic(it) ? "rtl" : undefined}>{inline(it)}</li>)}</ul>;
+      case "ol": return <ol key={k.i++}>{b.items.map((it) => <li key={k.i++} dir={mostlyArabic(it) ? "rtl" : undefined}>{inline(it)}</li>)}</ol>;
+      default:   return <p key={k.i++} dir={mostlyArabic(b.kids) ? "rtl" : undefined}>{inline(b.kids)}</p>;
     }
   });
 }
 
 
-export default function AssistantClient({ user, sources, streak }: Props) {
+export default function AssistantClient({ user, sources, streak, wide }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [q, setQ]         = useState("");
   const [pinned, setPinned] = useState<string[]>([]);
@@ -272,16 +277,18 @@ export default function AssistantClient({ user, sources, streak }: Props) {
   const togglePin = (slug: string) =>
     setPinned((p) => (p.includes(slug) ? p.filter((x) => x !== slug) : [...p, slug]));
 
-  const ready = sources.length > 0;
+  const ready = wide || sources.length > 0;
 
   return (
     <AppShell user={user} streak={streak}>
       <section className="as-head">
         <h1 className="as-title"><Sparkles size={22} aria-hidden /> Lab AI</h1>
         <p className="an-muted">
-          Teaches from the classical tafsīr in this library and quotes it, with the
-          source shown. It will not tell you what a named scholar held unless the
-          text is in front of it, and it cannot use the web.
+          {wide
+            ? "Searches more than 8,000 classical books, tafsīr, hadith, fiqh and language, and quotes them with the volume and page. "
+            : "Teaches from the classical tafsīr in this library and quotes it, with the source shown. "}
+          It will not tell you what a named scholar held unless the text is in
+          front of it.
         </p>
 
         <div className="as-pin">
@@ -385,7 +392,7 @@ export default function AssistantClient({ user, sources, streak }: Props) {
                             <span className="as-hit-rank">{h.rank}</span>
                             <span className="as-hit-src">{h.sourceName}</span>
                             <span className="as-hit-verse">{h.verseKey}</span>
-                            <span className="as-hit-via" data-via={h.via}>{h.via}</span>
+                            <span className="as-hit-via" data-via={h.via}>{h.via === "qaf" ? "Qaf" : h.via}</span>
                           </li>
                         ))}
                       </ul>
@@ -402,14 +409,14 @@ export default function AssistantClient({ user, sources, streak }: Props) {
             {/* ── Generated answer, with its citations ────────────────── */}
             {t.text && (
               <div className="as-answer">
-                <AnswerText text={t.text} cites={t.cites} live={t.running} />
+                <AnswerText text={t.text} cites={t.cites} live={t.running} turnId={t.id} />
                 {t.warning && (
                   <p className="as-warn">
                     <AlertCircle size={15} aria-hidden /> {t.warning}
                   </p>
                 )}
                 <p className="as-mode">
-                  Written by a model from the passages below — check anything that matters against them.
+                  Written by a model from the passages below. Check anything that matters against them.
                 </p>
               </div>
             )}
@@ -420,7 +427,7 @@ export default function AssistantClient({ user, sources, streak }: Props) {
                 {t.sentences.map((s, i) => (
                   <blockquote key={i} className="as-quote" dir="auto">
                     <p>{s.text}</p>
-                    <cite>{s.sourceName} · {s.verseKey}</cite>
+                    <cite>{[s.sourceName, s.verseKey].filter(Boolean).join(" · ")}</cite>
                   </blockquote>
                 ))}
                 <p className="as-mode">
@@ -433,12 +440,11 @@ export default function AssistantClient({ user, sources, streak }: Props) {
             {t.passages.length > 0 && (
               <details className="as-passages">
                 <summary>Full passages ({t.passages.length})</summary>
-                {t.passages.map((p, i) => (
-                  <div key={p.chunkId} id={`p-${i + 1}`} className="as-passage">
+                {t.passages.map((p) => (
+                  <div key={p.chunkId} id={p.n ? `p-${t.id}-${p.n}` : undefined} className="as-passage">
                     <p className="as-passage-head">
-                      <span className="as-passage-n">{i + 1}</span>
-                      <strong>{p.sourceName}</strong> · {p.verseKey}
-                      <span className="as-hit-via" data-via={p.via}>{p.via}</span>
+                      {p.n && <span className="as-passage-n">{p.n}</span>}
+                      <strong>{p.sourceName}</strong>{p.verseKey && ` · ${p.verseKey}`}
                     </p>
                     <p className="as-passage-text" dir={p.language === "ar" ? "rtl" : "ltr"}
                        lang={p.language}>
@@ -449,11 +455,7 @@ export default function AssistantClient({ user, sources, streak }: Props) {
                         <Languages size={13} aria-hidden /> {p.translation}
                       </p>
                     )}
-                    {p.language === "ar" && !p.translation && (
-                      <p className="as-passage-tr as-passage-tr--none">
-                        Translation unavailable — the translation service did not respond.
-                      </p>
-                    )}
+                    <SourceLinks url={p.url} printedUrl={p.printedUrl} />
                   </div>
                 ))}
               </details>

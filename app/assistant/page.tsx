@@ -8,6 +8,7 @@ import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import * as Analytics from "@/lib/services/analytics.service";
 import { availableSources } from "@/lib/services/tafsir-search.service";
+import { qafConfigured } from "@/lib/qaf";
 import AssistantClient from "./AssistantClient";
 
 export default async function AssistantRoute() {
@@ -25,6 +26,7 @@ export default async function AssistantRoute() {
     <AssistantClient
       user={user ?? null}
       sources={sources}
+      wide={qafConfigured()}
       streak={summary
         ? { current: summary.streak, today: summary.todayCount, goal: summary.dailyGoal }
         : { current: 0, today: 0, goal: 10 }}

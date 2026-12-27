@@ -188,7 +188,7 @@ export default function WorkspacePageView({
     if (!ed || ed.isDestroyed) return false;
     const nodes = labMarkdownToTiptap(markdown, (n) => {
       const c = cites.find((x) => x.n === n);
-      return c ? `${c.sourceName} ${c.verseKey}` : null;
+      return c ? `${c.sourceName} ${c.verseKey}`.trim() : null;
     });
     if (!nodes.length) return false;
     // One chain, so it is a single undo step rather than one per paragraph.
