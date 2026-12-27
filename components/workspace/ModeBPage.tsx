@@ -1701,7 +1701,11 @@ export default function ModeBPage({
     );
     if (isInteractiveTarget) return;
 
-    if (focusAnchor || e.pointerType === "touch") return;
+    if (e.pointerType === "touch") return;
+    /* The board only: a press in a panel beside it (or one drawn through a
+       portal) is that panel's, for selecting its text or dragging its scrollbar. */
+    const on = e.target as Node;
+    if (on !== containerRef.current && !innerRef.current?.contains(on)) return;
     // Prevent iOS long-press callout / compat mouse events for stylus
     if (e.pointerType === "pen") e.preventDefault();
     if (tool !== "hand" || e.button !== 0) return;
