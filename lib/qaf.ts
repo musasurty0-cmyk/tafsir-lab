@@ -147,16 +147,16 @@ async function call(path: string, init: RequestInit = {}): Promise<unknown> {
 
 /* Errors are thrown, so a failure is never what gets kept. */
 const searchKept = unstable_cache(
-  async (query: string, authorId: number | null, bookId: string | null, scope: Scope | null): Promise<QafPassage[]> => {
+  async (query: string, authorId: number | null, bookId: string | null, scope: Scope | "reports" | null, limit = LIMIT): Promise<QafPassage[]> => {
     const filters = {
-      ...(scope ? { genres: SCOPES[scope] } : {}),
+      ...(scope ? { genres: scope === "reports" ? ["hadith-collections"] : SCOPES[scope] } : {}),
       ...(authorId ? { authorIds: [authorId] } : {}),
       ...(bookId ? { bookIds: [bookId] } : {}),
       ...(authorId || bookId ? {} : { deathYearAH: { lt: CLASSICAL_BEFORE_AH } }),
     };
     const data = await call("/search", {
       method: "POST",
-      body: JSON.stringify({ query, limit: LIMIT, filters }),
+      body: JSON.stringify({ query, limit, filters }),
     }) as { results?: RawPassage[] };
     return (data.results ?? []).map(toPassage);
   },
@@ -206,6 +206,18 @@ export async function searchQaf({ query, author, book, scope }: QafQuery): Promi
     if (passages.length) return { passages, within: (b ?? a)!.label };
   }
   return { passages: await searchKept(text, null, null, scope ?? null) };
+}
+
+/** Several searches at once, for words that must be found as they are. One
+ *  failing costs its results, not the others'. "reports" is the hadith
+ *  collections without their commentaries. */
+export async function searchWords(queries: { query: string; scope?: Scope | "reports" }[]): Promise<QafPassage[]> {
+  const done = await Promise.allSettled(queries.map((q) =>
+    searchKept(q.query.slice(0, 600), null, null, q.scope ?? null, 20)));
+  const found = done.flatMap((d) => d.status === "fulfilled" ? d.value : []);
+  const failed = done.find((d) => d.status === "rejected");
+  if (!found.length && failed) throw failed.reason;
+  return found;
 }
 
 /** What to tell the reader when Qaf could not be used. */

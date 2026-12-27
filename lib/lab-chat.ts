@@ -70,8 +70,10 @@ export function applyEvent(t: Turn, ev: Record<string, unknown>): Turn {
     next.text = "";
   }
   if (ev.answerEnd) {
-    const w = (ev.answerEnd as { warning?: string }).warning;
-    if (w) next.warning = w;
+    const end = ev.answerEnd as { warning?: string; text?: string };
+    if (end.warning) next.warning = end.warning;
+    // The same answer, with its quotations put back as the books spell them.
+    if (end.text) next.text = end.text;
   }
   if (ev.error) next.error = String(ev.error);
   if (ev.done) {

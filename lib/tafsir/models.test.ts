@@ -55,3 +55,10 @@ it("waits out a busy minute, and says so", async () => {
   expect(waits).toHaveLength(1);
   vi.useRealTimers();
 });
+
+it("asks for a shorter reply only when that is what was refused", async () => {
+  const { shorterReply } = await import("@/lib/tafsir/llm");
+  const big = "Request too large for model `x` on output tokens per minute (OTPM): Limit 1000, Requested 1361.";
+  expect(shorterReply(big, 1700)).toBe(1199);
+  expect(shorterReply("Rate limit reached on requests per day (RPD): Limit 100, Used 100, Requested 1.", 1200)).toBeNull();
+});

@@ -124,7 +124,7 @@ Keep an answer to about 400 words. If there is more worth saying, finish your po
 /** The whole of the sūrah being asked about, verse by verse. */
 export interface AskedSurah { name: string; number: number; verses: string }
 
-function buildPrompt(question: string, passages: Passage[], history: ChatTurn[], surah?: AskedSurah) {
+function buildPrompt(question: string, passages: Passage[], history: ChatTurn[], surah?: AskedSurah, brief?: string) {
   const context = passages.map((p) =>
     `[${p.n}] ${p.sourceName}${p.verseKey ? ` — ${p.verseKey}` : ""} (${p.language})\n${p.content}`
   ).join("\n\n");
@@ -133,15 +133,16 @@ function buildPrompt(question: string, passages: Passage[], history: ChatTurn[],
 
   // History is trimmed to the last few turns: a small model's context is
   // limited, and the passages matter more than turn six of the conversation.
-  for (const t of history.slice(-6)) {
-    messages.push({ role: t.role, content: t.content.slice(0, 2000) });
+  // A list of hadith is long to read and long to write, so it gets less.
+  for (const t of history.slice(brief ? -2 : -6)) {
+    messages.push({ role: t.role, content: t.content.slice(0, brief ? 600 : 2000) });
   }
 
   messages.push({
     role: "user",
     /* Labelled as a message rather than as "Question:", which framed "hello"
        as a lookup however the instruction was worded. */
-    content: `${surah ? `Sūrah ${surah.name} (${surah.number}), all of it, in the Saheeh International translation:\n${surah.verses}\n\nWhat ${surah.name} says is what is written there. Give the number of each verse you use. A book's page can run from the sūrah before into this one, so when a passage explains words that are not in the list above it is explaining another sūrah: leave that part out.\n\n` : ""}Passages:\n\n${context}\n\n---\n\nThe reader says: ${question}\n\n(Cite as [1]. For a ruling, only what the passages say. Name the sūrah of any verse brought in from another one.)`,
+    content: `${surah ? `Sūrah ${surah.name} (${surah.number}), all of it, in the Saheeh International translation:\n${surah.verses}\n\nWhat ${surah.name} says is what is written there. Give the number of each verse you use. A book's page can run from the sūrah before into this one, so when a passage explains words that are not in the list above it is explaining another sūrah: leave that part out.\n\n` : ""}Passages:\n\n${context}\n\n---\n\nThe reader says: ${question}\n\n${brief ? `${brief}\n\n` : ""}(Cite as [1]. For a ruling, only what the passages say. Name the sūrah of any verse brought in from another one.)`,
   });
   return messages;
 }
@@ -221,6 +222,18 @@ export function modelsFor(job: Job): string[] {
   return [...new Set(order)];
 }
 
+/**
+ * How long an answer may be after "Request too large ... Limit 1000, Requested
+ * 1361", or null for any other refusal. Groq also counts the words a reply MAY
+ * run to against 1,000 a minute, and says so with the same 429 as a busy
+ * minute. Waiting never helps that; asking for less does.
+ */
+export function shorterReply(refusal: string, asked: number): number | null {
+  if (!/too large/i.test(refusal) || !/output/i.test(refusal)) return null;
+  const [limit, wanted] = [/Limit (\d+)/, /Requested (\d+)/].map((r) => Number(refusal.match(r)?.[1]));
+  return limit && wanted > limit ? Math.floor(asked * (limit / wanted) * 0.96) : null;
+}
+
 /** When a model said it could be asked again, so a refusal is not repeated. */
 const restingUntil = new Map<string, number>();
 
@@ -231,7 +244,8 @@ async function* streamGroq(
   const models = modelsFor(job);
   for (let waited = 0; ;) {
     let failure = "";
-    for (const model of models) {
+    const queue = [...models];
+    for (let model = queue.shift(); model; model = queue.shift()) {
       if ((restingUntil.get(model) ?? 0) > Date.now()) continue;
       const thinks = model.includes("gpt-oss");
       const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -249,8 +263,13 @@ async function* streamGroq(
         yield* readStream(res);
         return;
       }
+      const less = res.status === 429
+        ? shorterReply(await res.text().catch(() => ""), thinks ? maxTokens + 300 : maxTokens) : null;
       await res.body?.cancel().catch(() => {});
-      if (res.status === 429) {
+      if (less && less >= 500 && less < maxTokens) {
+        maxTokens = less;
+        queue.unshift(model);
+      } else if (res.status === 429) {
         const after = Number(res.headers.get("retry-after"));
         restingUntil.set(model, Date.now() + (after > 0 ? after : 10) * 1000);
       } else {
@@ -368,11 +387,19 @@ async function* dispatch(
 /** Streams the answer. Yields text pieces as they arrive. */
 export async function* answer(
   question: string, passages: Passage[], history: ChatTurn[] = [],
-  onWait?: (seconds: number) => void, surah?: AskedSurah,
+  onWait?: (seconds: number) => void, surah?: AskedSurah, brief?: string,
 ): AsyncGenerator<string> {
   /* One full answer is most of a model's minute, so a quick second question
      waits up to 40 of the route's 60 seconds, and is told so. */
-  yield* dispatch(buildPrompt(question, passages, history, surah), { patience: 40, onWait });
+  yield* dispatch(buildPrompt(question, passages, history, surah, brief), { patience: 40, onWait, maxTokens: 1200 });
+}
+
+/** Lines of Arabic into English, and nothing else. */
+export async function* translate(task: string, onWait?: (seconds: number) => void): AsyncGenerator<string> {
+  yield* dispatch([
+    { role: "system", content: "You translate classical Arabic hadith into English, word for word where English allows. You never add, explain or summarise." },
+    { role: "user", content: task },
+  ], { patience: 40, onWait, maxTokens: 1200 });
 }
 
 /** What the reader has open, so a greeting can name it. */

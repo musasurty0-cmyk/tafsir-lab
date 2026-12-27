@@ -24,6 +24,11 @@ import { NextRequest } from "next/server";
 import { getSession } from "@/lib/session";
 import * as Search from "@/lib/services/tafsir-search.service";
 import { explainsAnother, surahContext } from "@/lib/tafsir/surah-context";
+import {
+  PASTED_BRIEF, asksForHadith, entriesOf, hadithMentioning, holding, openingsIn, openingsLine, pastedArabic,
+  restoreQuotes,
+  surahHadithQueries, translateList, withoutMarks, writeList,
+} from "@/lib/tafsir/hadith-search";
 import { findSurahInText, surahNameOf, surahNumberOf } from "@/lib/tafsir/surah-names";
 import { selectSentences, verifyExtractive } from "@/lib/tafsir/answer";
 import * as LLM from "@/lib/tafsir/llm";
@@ -116,6 +121,8 @@ interface Found {
   id: string; slug: string; sourceName: string; language: string; verseKey: string;
   content: string; book?: string; author?: string; at?: string;
   url?: string; printedUrl?: string;
+  /** The part the model reads, where that is not simply the beginning. */
+  read?: string;
 }
 
 const fromQaf = (p: Qaf.QafPassage): Found => ({
@@ -214,10 +221,36 @@ export async function POST(req: NextRequest) {
           ]);
           return page ? [page, ...matched.filter((m) => m.noteId !== page.noteId)] : matched;
         })();
-        const plan$: Promise<LLM.SearchPlan> = aboutNotes
-          ? Promise.resolve({ chat: false }) : LLM.planSearch(q, history, place);
+        /* Some questions are for words and not a subject: the hadith that name a
+           sūrah, or one the reader has pasted. Null when that is not it, or when
+           nothing had the words, and then the usual search is made. */
+        const names = async (found: { excerpt: string }[]) => openingsLine(await Promise.all(
+          openingsIn(found.map((h) => h.excerpt).join("\n")).map(async (x) => ({ ...x, name: await surahNameOf(x.surah) }))));
+        const words$ = (async () => {
+          if (aboutNotes || !Qaf.qafConfigured()) return null;
+          const pasted = pastedArabic(q);
+          if (pasted) {
+            send({ step: "search", detail: "Searching the books for those words" });
+            const found = holding(pasted, await Qaf.searchWords(
+              scope ? [{ query: pasted, scope }] : [{ query: pasted, scope: "hadith" }, { query: pasted }]), 12);
+            return found.length ? { found, max: LLM_MAX_PASSAGES, 
+              brief: `${PASTED_BRIEF}\n${await names(found.slice(0, LLM_MAX_PASSAGES))}` } : null;
+          }
+          if (ref?.ayah != null || !(asksForHadith(q) || scope === "hadith")) return null;
+          const about = await askedSurah(q, place.surahName);
+          if (!about) return null;
+          send({ step: "search", detail: `Searching the hadith books for ${about.name}` });
+          const found = hadithMentioning(about.number, await Qaf.searchWords(surahHadithQueries(about.number)));
+          return found.length ? { found, max: found.length,
+            about, names: await names(found) } : null;
+        })().catch((err: unknown) => {
+          console.error("[assistant]", err instanceof Error ? err.message : "word search failed");
+          return null;
+        });
+        const plan$: Promise<LLM.SearchPlan> = words$.then((w) => w || aboutNotes
+          ? { chat: false } : LLM.planSearch(q, history, place));
         const qaf$ = (async (): Promise<Qaf.QafResult & { notice?: string }> => {
-          if (aboutNotes || !Qaf.qafConfigured()) return { passages: [] };
+          if (aboutNotes || !Qaf.qafConfigured() || await words$) return { passages: [] };
           const [plan, words] = await Promise.all([plan$, verseKey ? verseWords(verseKey) : null]);
           if (plan.chat) return { passages: [] };
           send({ step: "search", detail: plan.arabic
@@ -235,15 +268,16 @@ export async function POST(req: NextRequest) {
           }
         })();
         const surah$ = verseKey || aboutNotes ? null
-          : askedSurah(q, place.surahName).then(async (s) => {
+          : words$.then((w) => w ? null : askedSurah(q, place.surahName)).then(async (s) => {
               const ctx = s && await surahContext(s.number);
               return ctx ? { ...s!, ctx } : null;
             }, () => null);
-        const [notes, plan, qaf, own, surah] = await Promise.all([
+        const [notes, plan, qaf, ownFound, surah, words] = await Promise.all([
           notes$, plan$, qaf$,
           verseKey && !aboutNotes ? Search.verseTafsir(verseKey).catch(() => []) : [],
-          surah$,
+          surah$, words$,
         ]);
+        const own = words ? [] : ownFound;
 
         if (qaf.notice) send({ step: "search", state: "degraded", detail: qaf.notice });
         else if (qaf.within) send({ step: "search", detail: `Looking in ${qaf.within}` });
@@ -256,9 +290,13 @@ export async function POST(req: NextRequest) {
         });
         /* One list, in the order the model is given it, so passage 3 is the
            same thing to the model, the citation and the reader. */
-        const picked = [...chosen.qaf.map(fromQaf), ...chosen.own.map(fromOwn)];
+        const worded: Found[] = (words?.found ?? []).map((h) => ({
+          ...fromQaf(h.passage), read: withoutMarks(h.excerpt),
+        }));
+        const picked = words ? worded.slice(0, words.max)
+          : [...chosen.qaf.map(fromQaf), ...chosen.own.map(fromOwn)];
         const taken = new Set(picked.map((p) => p.id));
-        const others = [...onIt.map(fromQaf), ...(qaf.within ? [] : own.map(fromOwn))]
+        const others = [...worded, ...onIt.map(fromQaf), ...(qaf.within ? [] : own.map(fromOwn))]
           .filter((p) => !taken.has(p.id)).slice(0, 6);
 
         const mode = LLM.provider();
@@ -295,7 +333,7 @@ export async function POST(req: NextRequest) {
 
         const numbered: LLM.Passage[] = [
           ...picked.map((p) => ({
-            sourceName: p.sourceName, verseKey: p.verseKey, language: p.language, content: p.content,
+            sourceName: p.sourceName, verseKey: p.verseKey, language: p.language, content: p.read ?? p.content,
           })),
           // Named so neither the model nor the reader can mistake the reader's
           // own note for a scholar's view.
@@ -317,9 +355,19 @@ export async function POST(req: NextRequest) {
         let full = "", problem: string | undefined;
         try {
           if (mode === "none") throw new Error("no model configured");
-          for await (const piece of LLM.answer(q, numbered, history, (s) =>
-            send({ step: "answer", detail: `Busy just now. Writing in about ${Math.ceil(s / 5) * 5} seconds` }),
-            surah?.ctx.verses ? { name: surah.name, number: surah.number, verses: surah.ctx.verses } : undefined)) {
+          const waiting = (s: number) =>
+            send({ step: "answer", detail: `Busy just now. Writing in about ${Math.ceil(s / 5) * 5} seconds` });
+          const list = words?.about ? { ...words, entries: entriesOf(words.found) } : null;
+          const writing = list?.about
+            ? writeList(list.about.name, list.about.number, list.entries,
+                LLM.translate(translateList(list.entries, list.names ?? ""), waiting), (err) => {
+                  console.error("[assistant]", err instanceof Error ? err.message : "failed");
+                  problem = "The reports are here as the books have them, but they could not be put into English just now.";
+                })
+            : LLM.answer(q, numbered, history, waiting,
+                surah?.ctx.verses ? { name: surah.name, number: surah.number, verses: surah.ctx.verses } : undefined,
+                words?.brief);
+          for await (const piece of writing) {
             full += piece;
             send({ token: piece });
           }
@@ -345,10 +393,14 @@ export async function POST(req: NextRequest) {
           // Checked, not assumed. A [7] pointing at a passage that was never
           // supplied is exactly the failure a reader cannot catch.
           const cite = LLM.checkCitations(tidyCites(full, numbered.length), numbered);
+          const quoted = words?.brief ? restoreQuotes(tidyCites(full, numbered.length), picked.map((p) => p.content)) : null;
           send({ answerEnd: {
+            text: quoted?.text,
             cited: cite.cited, invalid: cite.invalid,
             warning: cite.invalid.length
               ? "Part of this answer points to a source that was not found. Treat that part with care."
+              : quoted?.loose
+              ? "Some of the Arabic here does not match its book word for word. Open the source before you quote it."
               : cite.uncited
                 ? "Nothing here is quoted from a book. This is general teaching."
                 : undefined,

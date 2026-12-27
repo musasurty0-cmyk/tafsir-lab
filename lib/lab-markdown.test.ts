@@ -8,6 +8,12 @@
 import { describe, it, expect } from "vitest";
 import { parseInline, parseBlocks, tidyCites } from "@/lib/lab-markdown";
 
+describe("a line of Arabic", () => {
+  it("stands by itself, not run into the English around it", () => {
+    expect(parseBlocks("Before it\nقال: «شيبتني هود»\nHūd turned me grey [1]").map((b) => b.t)).toEqual(["p", "p", "p"]);
+  });
+});
+
 describe("parseInline", () => {
   it("passes plain text through whole", () => {
     expect(parseInline("just words")).toEqual([{ t: "text", v: "just words" }]);

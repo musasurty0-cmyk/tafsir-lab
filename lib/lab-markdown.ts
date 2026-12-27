@@ -130,6 +130,14 @@ export function parseBlocks(src: string): Block[] {
     }
 
     flushList();
+    /* A line of Arabic is a quotation and stands by itself. Run into the English
+       around it, its brackets turned round and the words read out of order. */
+    if (mostlyArabic(parseInline(line))) {
+      flushPara();
+      para.push(line.trim());
+      flushPara();
+      continue;
+    }
     para.push(line.trim());
   }
   flushPara();
