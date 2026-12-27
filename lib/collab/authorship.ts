@@ -47,6 +47,22 @@ export function personInitials(name: string): string {
   return (first + last).toUpperCase();
 }
 
+/** Were these two lines written by the same people? */
+export function sameWriters(a: string | null, b: string | null): boolean {
+  const key = (by: string | null) => {
+    const l = parseBy(by);
+    return (l.unknownStart ? "?" : "") + l.people.map((p) => p.id).sort().join("|");
+  };
+  return key(a) === key(b);
+}
+
+/** The full names, for whoever points at the initials. */
+export function writersLabel(by: string | null): string {
+  const { unknownStart, people } = parseBy(by);
+  const names = people.map((p) => p.name).join(", ");
+  return unknownStart ? `Added to by ${names}` : names;
+}
+
 export interface Line { pos: number; text: string; by: string | null }
 
 /** The text lines of `doc` that touch from–to. */

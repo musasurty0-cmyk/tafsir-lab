@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Schema, type Node as PMNode } from "@tiptap/pm/model";
-import { bylineChanges, formatBy, parseBy, personInitials, type Person } from "./authorship";
+import { bylineChanges, formatBy, parseBy, personInitials, sameWriters, writersLabel, type Person } from "./authorship";
 
 const schema = new Schema({
   nodes: {
@@ -68,6 +68,17 @@ describe("reading and writing bylines", () => {
     expect(parseBy(`?|${M}|${A}`)).toEqual({ unknownStart: true, people: [musa, ali] });
     expect(formatBy({ unknownStart: false, people: [{ id: "u", name: "a|b~c" }] })).toBe("u~a b c");
     expect(parseBy(null)).toEqual({ unknownStart: false, people: [] });
+  });
+  it("lines by the same people are one stretch, whoever wrote first", () => {
+    expect(sameWriters(M, M)).toBe(true);
+    expect(sameWriters(`${M}|${A}`, `${A}|${M}`)).toBe(true);
+    expect(sameWriters(M, A)).toBe(false);
+    expect(sameWriters(M, `?|${M}`)).toBe(false);
+    expect(sameWriters(null, M)).toBe(false);
+  });
+  it("gives the full names", () => {
+    expect(writersLabel(`${M}|${A}`)).toBe("Musa Surty, Ali Khan");
+    expect(writersLabel(`?|${A}`)).toBe("Added to by Ali Khan");
   });
   it("initials are the first and last names", () => {
     expect(["Musa Surty", "Omid bin Ahmed", " ali ", ""].map(personInitials)).toEqual(["MS", "OA", "A", "?"]);

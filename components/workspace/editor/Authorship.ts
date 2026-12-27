@@ -1,10 +1,11 @@
 /**
- * Authorship — everyone's initials beside the lines they wrote.
+ * Authorship: everyone's initials beside what they wrote.
  *
  * On a page a whole group writes at once, nobody could tell whose words were
  * whose. Each line now records who has written in it (lib/collab/authorship
- * has the rules), and shows their initials in the margin, in the same colour
- * as their cursor.
+ * has the rules). Their initials stand once in the margin, where a stretch of
+ * their writing begins, in the colour of their cursor; pointing at them gives
+ * the full name.
  *
  * `by` is an attribute of the line itself, so it travels with it: through
  * Yjs to everyone on the page, into the saved copy, and along when the line
@@ -21,7 +22,7 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/p
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { ySyncPluginKey } from "y-prosemirror";
-import { byFor, bylineChanges, parseBy, personInitials, type Line, type Person } from "@/lib/collab/authorship";
+import { byFor, bylineChanges, parseBy, personInitials, sameWriters, writersLabel, type Line, type Person } from "@/lib/collab/authorship";
 import { getUserColor } from "./RemoteCursorsExtension";
 
 export interface AuthorshipOptions {
@@ -37,11 +38,15 @@ const fromOthers = (tr: Transaction) =>
 
 function badges(doc: PMNode): DecorationSet {
   const out: Decoration[] = [];
+  let above: string | null = null;   // who wrote the last line that has words
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true;
-    if (!node.attrs.by || !node.textContent.trim()) return false;
-    const { unknownStart, people } = parseBy(node.attrs.by);
-    if (!people.length) return false;
+    if (!node.textContent.trim()) return false;
+    const by = (node.attrs.by as string | null) ?? null;
+    const goesOn = sameWriters(above, by);
+    above = by;
+    const { unknownStart, people } = parseBy(by);
+    if (goesOn || !people.length) return false;
     out.push(Decoration.node(pos, pos + node.nodeSize, {
       "data-by": (unknownStart ? "+" : "") + people.map((p) => personInitials(p.name)).join(" "),
       style: `--by: ${getUserColor(people[0].id)}`,
@@ -49,6 +54,37 @@ function badges(doc: PMNode): DecorationSet {
     return false;
   });
   return DecorationSet.create(doc, out);
+}
+
+/* The initials are drawn by CSS beside the line, so they can never be typed
+   into, copied or read as text. The full name is a label outside the page. */
+let label: HTMLElement | null = null;
+function hideLabel() { label?.remove(); label = null; }
+
+function pointAt(view: EditorView, e: MouseEvent) {
+  const line = (e.target as HTMLElement).closest?.<HTMLElement>("[data-by]");
+  if (!line || !view.dom.contains(line)) return hideLabel();
+  const words = document.createRange();
+  words.selectNodeContents(line);
+  const rects = [...words.getClientRects()];
+  // Over the initials means outside the line's words: in the margin, or after them.
+  const inline = getComputedStyle(line, "::after").position === "static";
+  const box = line.getBoundingClientRect();
+  const over = inline
+    ? !rects.some((r) => e.clientX >= r.left - 1 && e.clientX <= r.right + 1 && e.clientY >= r.top && e.clientY <= r.bottom)
+      && rects.some((r) => Math.min(Math.abs(e.clientX - r.left), Math.abs(e.clientX - r.right)) < 48 && e.clientY >= r.top && e.clientY <= r.bottom)
+    : e.clientX > box.right + 8;
+  if (!over) return hideLabel();
+  const pos = view.posAtDOM(line, 0);
+  const names = writersLabel(view.state.doc.resolve(pos).parent.attrs.by ?? null);
+  if (!label) {
+    label = document.createElement("div");
+    label.className = "by-label";
+    document.body.appendChild(label);
+  }
+  label.textContent = names;
+  label.style.top = `${e.clientY + 16}px`;
+  label.style.left = `${Math.max(8, Math.min(e.clientX - 12, window.innerWidth - label.offsetWidth - 8))}px`;
 }
 
 function stamp(before: PMNode, state: EditorState, me: Person): Transaction | null {
@@ -101,6 +137,9 @@ export const Authorship = Extension.create<AuthorshipOptions>({
       props: {
         decorations: (s) => key.getState(s),
         handleDOMEvents: {
+          mousemove: (v, e) => { pointAt(v, e); return false; },
+          mouseleave: () => { hideLabel(); return false; },
+          keydown: () => { hideLabel(); return false; },
           compositionend: (v) => {
             const from = beforeWord;
             beforeWord = null;
@@ -125,7 +164,7 @@ export const Authorship = Extension.create<AuthorshipOptions>({
       },
       view(v) {
         view = v;
-        return { destroy: () => { view = null; } };
+        return { destroy: () => { view = null; hideLabel(); } };
       },
     })];
   },

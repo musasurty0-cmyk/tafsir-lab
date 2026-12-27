@@ -4051,7 +4051,7 @@ input, textarea { font: inherit; color: inherit; }
   margin: 6px -6px 0;
   animation: slash-pop 0.18s var(--ease-flow) both;
 }
-/* Whose words these are: initials beside each line of a shared page and on
+/* Whose words these are: initials where each stretch of writing begins and on
    each text box, in the colour of that person's cursor. */
 .free-textbox-author,
 .page-editor-content [data-by]::after {
@@ -4085,8 +4085,21 @@ input, textarea { font: inherit; color: inherit; }
   content: attr(data-by);
   position: absolute;
   /* In the margin, past the text and the frame, on the first line. */
-  left: calc(100% + 16px);
+  left: calc(100% + 21px);
   top: 0.35em;
+  cursor: default;
+}
+/* The full name, when the initials are pointed at. */
+.by-label {
+  position: fixed;
+  z-index: 400;
+  max-width: 260px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  font: 500 12px/1.35 var(--font-sans, system-ui), sans-serif;
+  color: var(--bg);
+  background: var(--ink);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.16);
   pointer-events: none;
 }
 /* A phone has no margin to put them in, nor has a table cell: after the words. */
