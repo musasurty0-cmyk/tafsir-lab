@@ -13009,205 +13009,24 @@ body {
 
 /* ── Assistant ────────────────────────────────────────────────────────────── */
 
-.as-head { display: flex; flex-direction: column; gap: var(--sp-2); }
-.as-title {
-  display: flex; align-items: center; gap: var(--sp-2);
-  font-family: var(--font-serif);
-  font-size: clamp(24px, 3vw, 32px);
-  font-weight: 700;
-  color: var(--ink);
-}
-.as-title svg { color: var(--accent-ink); }
 
-.as-pin { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-2); }
-.as-pin .an-btn { align-self: auto; }
 
-.as-picker {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: var(--sp-2);
-  padding: var(--sp-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--bg-elev);
-  animation: pane-in var(--dur-mid) var(--ease-flow) both;
-}
-.as-src {
-  display: flex; flex-direction: column; gap: 2px;
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: var(--bg);
-  text-align: left;
-  transition: border-color var(--dur-hover) var(--ease-flow),
-              background var(--dur-hover) var(--ease-flow);
-}
-.as-src:hover { background: var(--hover); }
-.as-src[data-on="true"] { border-color: var(--accent); background: var(--accent-soft); }
-.as-src-name { font-size: 14px; font-weight: 600; color: var(--ink); }
-.as-src-meta { font-size: 12px; color: var(--ink-4); font-variant-numeric: tabular-nums; }
 
-.as-thread {
-  display: flex; flex-direction: column; gap: var(--sp-5);
-  flex: 1; min-height: 0;
-}
-.as-turn {
-  display: flex; flex-direction: column; gap: var(--sp-3);
-  animation: pane-in var(--dur-slow) var(--ease-flow) both;
-}
-.as-q {
-  font-size: 19px;
-  font-weight: 600;
-  color: var(--ink);
-  padding-left: 12px;
-  border-left: 3px solid var(--accent);
-}
-.as-q-pin { font-size: 12.5px; color: var(--ink-4); padding-left: 15px; }
 
 /* ── The visible thinking ─────────────────────────────────────────────────
    Collapsed once the answer arrives: the work should be inspectable, not
    competing with the thing you asked for. */
-.as-trace {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--panel);
-  overflow: hidden;
-}
-.as-trace-head {
-  width: 100%;
-  display: flex; align-items: center; gap: var(--sp-2);
-  padding: 9px 13px;
-  font-size: 13.5px;
-  color: var(--ink-3);
-  text-align: left;
-  transition: background var(--dur-hover) var(--ease-flow);
-}
-.as-trace-head:hover { background: var(--hover); color: var(--ink-2); }
-.as-trace-chev { transition: transform var(--dur-mid) var(--ease-flow); }
-.as-trace[data-open="true"] .as-trace-chev { transform: rotate(180deg); }
-.as-trace-count {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--ink-4);
-  font-variant-numeric: tabular-nums;
-}
-.as-trace-body {
-  padding: 4px 13px 13px;
-  display: flex; flex-direction: column; gap: var(--sp-3);
-  animation: anno-open var(--dur-mid) var(--ease-flow) both;
-}
 
-.as-steps { display: flex; flex-direction: column; gap: 5px; }
-.as-steps li {
-  display: flex; align-items: flex-start; gap: var(--sp-2);
-  font-size: 13px;
-  color: var(--ink-3);
-  animation: row-in 260ms var(--ease-flow) both;
-}
-.as-steps li svg { flex: none; margin-top: 2px; color: var(--ink-4); }
 /* A degraded step must look different, or the trace quietly implies everything
    worked. */
-.as-steps li[data-state="degraded"] { color: oklch(0.55 0.13 60); }
-.as-steps li[data-state="degraded"] svg { color: oklch(0.6 0.14 60); }
-.as-steps li[data-state="empty"] { color: var(--ink-4); }
 
-.as-trace-label {
-  font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
-  text-transform: uppercase; color: var(--ink-4);
-}
-.as-hits { display: flex; flex-direction: column; gap: 2px; }
-.as-hits li {
-  display: flex; align-items: center; gap: var(--sp-2);
-  font-size: 12.5px;
-  padding: 4px 6px;
-  border-radius: var(--radius-sm);
-}
-.as-hits li:hover { background: var(--hover); }
-.as-hit-rank {
-  min-width: 18px; text-align: center;
-  color: var(--ink-4); font-variant-numeric: tabular-nums;
-}
-.as-hit-src   { flex: 1; min-width: 0; color: var(--ink-2); }
-.as-hit-verse { color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.as-hit-via {
-  font-size: 10px; font-weight: 700; letter-spacing: 0.05em;
-  text-transform: uppercase;
-  padding: 2px 6px; border-radius: 999px;
-  background: var(--panel-2); color: var(--ink-4);
-}
-.as-hit-via[data-via="semantic"] { background: color-mix(in oklch, oklch(0.58 0.11 260) 18%, var(--panel)); color: oklch(0.45 0.11 260); }
-.as-hit-via[data-via="lexical"]  { background: color-mix(in oklch, oklch(0.6 0.12 60) 20%, var(--panel));  color: oklch(0.44 0.12 60); }
-.as-hit-via[data-via="both"]     { background: color-mix(in oklch, var(--accent) 22%, var(--panel));       color: var(--accent-ink); }
 
 /* ── The answer ───────────────────────────────────────────────────────────
    Quotations, so they are typeset as quotations. Nothing here is paraphrase,
    and the citation is not a nicety — it is the thing that makes the sentence
    trustworthy. */
-.as-answer { display: flex; flex-direction: column; gap: var(--sp-3); }
-.as-quote {
-  padding: var(--sp-4);
-  border-radius: var(--radius-md);
-  background: var(--bg-elev);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--accent);
-}
-.as-quote p {
-  font-size: 16px;
-  line-height: 1.75;
-  color: var(--ink);
-}
-.as-quote[dir="rtl"] p,
-.as-quote p[dir="rtl"] { font-family: var(--font-arabic); font-size: 21px; line-height: 2.1; }
-.as-quote cite {
-  display: block;
-  margin-top: var(--sp-2);
-  font-size: 12.5px;
-  font-style: normal;
-  color: var(--ink-4);
-}
 
-.as-passages {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--bg-elev);
-  overflow: hidden;
-}
-.as-passages > summary {
-  padding: 10px 14px;
-  font-size: 13.5px;
-  color: var(--ink-3);
-  cursor: pointer;
-  transition: background var(--dur-hover) var(--ease-flow);
-}
-.as-passages > summary:hover { background: var(--hover); color: var(--ink-2); }
-.as-passage {
-  padding: var(--sp-4);
-  border-top: 1px solid var(--line);
-  display: flex; flex-direction: column; gap: var(--sp-2);
-}
-.as-passage-head {
-  display: flex; align-items: center; gap: var(--sp-2);
-  font-size: 13px; color: var(--ink-3);
-}
-.as-passage-text { font-size: 15px; line-height: 1.8; color: var(--ink); }
-.as-passage-tr {
-  display: flex; align-items: flex-start; gap: 7px;
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  background: var(--panel);
-  font-size: 14px;
-  line-height: 1.65;
-  color: var(--ink-2);
-}
-.as-passage-tr svg { flex: none; margin-top: 3px; color: var(--ink-4); }
 
-.as-note {
-  font-size: 13px;
-  color: var(--ink-4);
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  background: var(--panel);
-}
 .as-error {
   display: flex; align-items: flex-start; gap: var(--sp-2);
   padding: 11px 14px;
@@ -13219,38 +13038,11 @@ body {
 }
 .as-error svg { flex: none; margin-top: 1px; color: var(--danger); }
 
-.as-composer {
-  position: sticky;
-  bottom: 0;
-  display: flex; gap: var(--sp-3);
-  padding: var(--sp-4) 0;
-  background: linear-gradient(to top, var(--bg) 72%, transparent);
-}
-.as-input {
-  flex: 1; min-width: 0;
-  padding: 13px 16px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--bg-elev);
-  color: var(--ink);
-  font-size: 15.5px;
-  transition: border-color var(--dur-hover) var(--ease-flow);
-}
-.as-input:focus { border-color: var(--accent); outline: none; }
-.as-input:disabled { background: var(--panel); color: var(--ink-4); }
-.as-composer .an-btn { align-self: auto; }
 
 /* ── Generated answer ─────────────────────────────────────────────────────
    Prose, not a list of quotations — so it is typeset to be read, and the
    citation chips are the seam back to the passages it came from. */
 
-.as-prose {
-  font-size: 16.5px;
-  line-height: 1.75;
-  color: var(--ink);
-  white-space: pre-wrap;
-}
-.as-prose > * { max-width: 68ch; }
 
 .as-cite {
   display: inline-grid;
@@ -13286,39 +13078,11 @@ body {
 }
 @keyframes as-blink { 50% { opacity: 0; } }
 
-.as-warn {
-  display: flex; align-items: flex-start; gap: var(--sp-2);
-  margin-top: var(--sp-3);
-  padding: 10px 13px;
-  border-radius: var(--radius-md);
-  background: color-mix(in oklch, oklch(0.62 0.13 65) 12%, var(--bg-elev));
-  border: 1px solid color-mix(in oklch, oklch(0.62 0.13 65) 30%, transparent);
-  font-size: 13.5px;
-  color: var(--ink-2);
-}
-.as-warn svg { flex: none; margin-top: 1px; color: oklch(0.6 0.14 60); }
 
 /* Says which mode produced the answer. A paraphrase and a quotation deserve
    different amounts of trust and the reader should not have to guess. */
-.as-mode {
-  margin-top: var(--sp-2);
-  font-size: 12.5px;
-  color: var(--ink-4);
-}
 
-.as-passage-n {
-  display: inline-grid;
-  place-items: center;
-  min-width: 19px; height: 19px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  font-size: 11.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
 /* Jumping to a passage should not bury it under the sticky composer. */
-.as-passage { scroll-margin-block: 80px; }
 
 /* ── Lab AI, docked in the reader ──────────────────────────────────────────
    A column inside the study layout, not an overlay: it takes width from the
@@ -13359,15 +13123,6 @@ body {
   color: var(--ink);
 }
 .lab-head-sp { flex: 1; }
-.lab-chip {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 3px 8px; border-radius: 999px;
-  font-size: 11px; font-weight: 550;
-  color: var(--accent-ink, var(--ink-2));
-  background: color-mix(in oklab, var(--accent) 15%, transparent);
-  border: 1px solid color-mix(in oklab, var(--accent) 26%, transparent);
-  max-width: 130px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-}
 .lab-icon {
   display: grid; place-items: center;
   width: 28px; height: 28px; border-radius: 8px;
@@ -13416,14 +13171,6 @@ body {
    border beside every answer — the loudest thing in a column of reading, and
    saying only "this one is from the assistant", which the layout already
    says. */
-.lab-avatar {
-  flex: none;
-  display: grid; place-items: center;
-  width: 22px; height: 22px;
-  color: var(--ink-4);
-  margin-top: 5px;
-  opacity: 0.85;
-}
 .lab-said {
   flex: 1; min-width: 0;
   display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
@@ -13513,15 +13260,6 @@ body {
 /* When nothing was retrieved there is no source list to promise, so the line
    stops looking like a control and becomes what it is: a note about how the
    answer was reached. */
-.lab-trace[data-empty="true"] .lab-trace-head {
-  background: transparent;
-  border-color: transparent;
-  padding-left: 2px;
-  padding-right: 2px;
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.lab-trace[data-empty="true"] .lab-trace-head:hover { color: var(--ink-2); }
 
 .lab-thinking {
   display: inline-flex; align-items: center; gap: 9px;
@@ -13532,7 +13270,7 @@ body {
 /* The waiting indicator is a thinking orb now (`thinking-orbs`), and WHICH orb
    says which stage the pipeline is on — see lib/orb-state.ts. It draws on its
    own canvas, so all the stylesheet owes it is a box that does not shrink. */
-.lab-orb, .as-orb {
+.lab-orb {
   flex: none;
   display: block;
   /* The box comes inline from the component's displaySize: the 64 preset drawn
@@ -13544,91 +13282,9 @@ body {
 /* ── Retrieval trace ────────────────────────────────────────────────────────
    One line until asked. What it searched matters when an answer looks wrong,
    and almost never otherwise. */
-.lab-trace {
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: color-mix(in oklab, var(--ink) 3%, transparent);
-  overflow: hidden;
-}
-.lab-trace-head {
-  width: 100%;
-  display: flex; align-items: center; gap: 7px;
-  padding: 8px 11px;
-  font-size: 12.5px; color: var(--ink-3);
-  background: none; border: none; cursor: pointer; text-align: left;
-  transition: color var(--dur-fast) ease;
-}
-.lab-trace-head:hover { color: var(--ink-2); }
-.lab-trace-head span { flex: 1; }
-.lab-trace-chev { transition: transform var(--dur-mid) var(--ease-overlay); }
-.lab-trace[data-open="true"] .lab-trace-chev { transform: rotate(180deg); }
 
-.lab-trace-body {
-  padding: 2px 11px 10px;
-  border-top: 1px solid var(--line);
-  overflow: hidden;
-  transition:
-    opacity var(--dur-mid) var(--ease-soft),
-    transform var(--dur-mid) var(--ease-overlay);
-}
-.lab-trace-body[data-state="entering"],
-.lab-trace-body[data-state="exiting"] { opacity: 0; transform: translateY(-4px); }
-.lab-trace-body[data-state="open"]    { opacity: 1; transform: none; }
 
-.lab-steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
-.lab-steps li {
-  font-size: 11.5px; color: var(--ink-4); padding-left: 12px; position: relative;
-}
-.lab-steps li::before {
-  content: ""; position: absolute; left: 0; top: 7px;
-  width: 4px; height: 4px; border-radius: 50%; background: var(--ink-4);
-}
-.lab-steps li[data-state="degraded"]::before { background: #d08b30; }
-.lab-steps li[data-state="empty"]::before    { background: #c2544d; }
 
-.lab-hits { list-style: none; margin: 9px 0 0; padding: 0; display: grid; gap: 3px; }
-.lab-hits li {
-  display: flex; align-items: baseline; gap: 7px;
-  font-size: 11.5px; color: var(--ink-3);
-}
-.lab-hit-rank {
-  flex: none; width: 15px; text-align: right;
-  color: var(--ink-4); font-variant-numeric: tabular-nums;
-}
-.lab-hit-src   { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lab-hit-verse { flex: none; color: var(--ink-4); font-variant-numeric: tabular-nums; }
-
-/* ── The books an answer used ───────────────────────────────────────────── */
-.src { margin-top: 14px; }
-.src-head { font-size: 12.5px; font-weight: 600; color: var(--ink-3); margin-bottom: 4px; }
-.src-row > summary {
-  display: flex; align-items: flex-start; gap: 9px;
-  padding: 8px; margin: 0 -8px;
-  border-radius: 10px;
-  font-size: 13px; line-height: 1.45; color: var(--ink-2);
-  cursor: pointer; list-style: none;
-}
-.src-row > summary::-webkit-details-marker { display: none; }
-.src-row > summary:hover { background: var(--hover); }
-.src-name { flex: 1; min-width: 0; }
-.src-chev { flex: none; margin-top: 3px; color: var(--ink-4); transition: transform var(--dur-mid) var(--ease-overlay); }
-.src-row[open] .src-chev { transform: rotate(90deg); }
-.src-open {
-  margin: 2px 0 10px; padding: 12px 14px;
-  border-radius: 12px; background: var(--panel);
-}
-.src-text { font-size: 14px; line-height: 1.7; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
-/* Printed books in ordinary Arabic spelling. The Uthmanic face is for the
-   muṣḥaf's own text and misplaces the marks these books use. */
-.src-text[dir="rtl"], .as-passage-text[dir="rtl"] {
-  font-family: "Scheherazade New", serif;
-  font-size: 19px; line-height: 2;
-}
-.src-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; }
-.src-links a { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-ink); font-weight: 550; }
-.src-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
-button.as-cite { border: 0; font-family: inherit; cursor: pointer; }
 
 /* ── Answer typography ──────────────────────────────────────────────────── */
 .lab-answer > * + * { margin-top: .62em; }
@@ -13654,10 +13310,6 @@ button.as-cite { border: 0; font-family: inherit; cursor: pointer; }
   display: inline-flex; align-items: center; gap: 7px;
   color: #c2544d; font-size: 13px;
   background: color-mix(in oklab, #c2544d 12%, transparent);
-}
-.lab-warn {
-  display: inline-flex; align-items: center; gap: 6px;
-  font-size: 11.5px; color: #d08b30; margin: 0;
 }
 .lab-note { font-size: 11.5px; color: var(--ink-4); margin: 0; }
 
@@ -14375,24 +14027,6 @@ button.as-cite { border: 0; font-family: inherit; cursor: pointer; }
    not look like a report in one place and a message in the other. The page
    keeps its own trace and its full-passage drawer — it does more than the
    panel — but the answer itself now sits in the same bubble. */
-.as-answer {
-  background: color-mix(in oklab, var(--ink) 6%, transparent);
-  border-radius: 16px;
-  border-bottom-left-radius: 6px;
-  padding: 12px 15px;
-}
-.as-answer > * + * { margin-top: .62em; }
-.as-answer h3, .as-answer h4, .as-answer h5 {
-  font-size: 13.5px; font-weight: 650; margin-top: 1.1em; color: var(--ink);
-}
-.as-answer h3:first-child, .as-answer h4:first-child, .as-answer h5:first-child {
-  margin-top: 0;
-}
-.as-answer ul, .as-answer ol { padding-left: 1.3em; }
-.as-answer li { margin-top: .32em; }
-.as-answer li::marker { color: var(--ink-4); }
-.as-answer strong { font-weight: 650; color: var(--ink); }
-.as-answer em { font-style: italic; }
 
 /* ── Sūrah spotlight ───────────────────────────────────────────────────────
    The other way through the Qurʾān: one sūrah on the centre line, neighbours
@@ -15477,14 +15111,6 @@ button.as-cite { border: 0; font-family: inherit; cursor: pointer; }
 .lab-thinking { background: var(--panel); border-radius: 16px; }
 
 /* Trace: a quiet line you can open, the working on a tile underneath. */
-.lab-trace { border: 0; background: none; border-radius: 0; }
-.lab-trace-head { padding: 2px 0; font-size: 12.5px; width: auto; gap: 6px; }
-.lab-trace-head span { flex: none; }
-.lab-trace-body {
-  margin-top: 6px; padding: 4px 12px 11px;
-  border-top: 0; border-radius: 12px; background: var(--panel);
-}
-.lab-trace[data-empty="true"] .lab-trace-head { padding: 2px 0; }
 
 /* Offers and the board transcript: solid tiles. */
 .lab-act, .lab-board-read { border: 0; background: var(--panel); border-radius: 14px; }
@@ -15542,6 +15168,101 @@ button.as-cite { border: 0; font-family: inherit; cursor: pointer; }
 
 .lab-input { overflow-y: hidden; }
 .lab-input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Lab AI: sources, limits and its own page (27 Dec 2026) ─────────────── */
+.lab-thinking {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding: 0; background: none; font-size: 13.5px; line-height: 1.5; color: var(--ink-3);
+}
+.lab-thinking span { min-width: 0; }
+.as-cite {
+  min-width: 18px; height: 18px; padding: 0 5px; margin: 0 1px; border: 0; border-radius: 6px;
+  font: 650 11px/18px var(--font-sans, inherit); color: var(--accent-ink);
+}
+button.as-cite { cursor: pointer; }
+.as-cite:focus-visible, .src summary:focus-visible, .lab-limits:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.src { width: 100%; }
+.src-head { font-size: 13px; font-weight: 600; color: var(--ink-3); margin: 6px 0 4px; }
+.src summary { list-style: none; cursor: pointer; }
+.src summary::-webkit-details-marker { display: none; }
+.src-row > summary {
+  display: flex; align-items: flex-start; gap: 10px;
+  margin: 0 -10px; padding: 8px 10px; border-radius: 12px;
+  transition: background var(--dur-fast) ease;
+}
+.src-row > summary:hover { background: var(--hover); }
+.src-n {
+  flex: none; min-width: 18px; height: 18px; margin-top: 1px; border-radius: 6px;
+  background: var(--accent-soft); color: var(--accent-ink);
+  font-size: 11px; font-weight: 650; line-height: 18px; text-align: center;
+}
+.src-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.4; }
+.src-name strong { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.src-name span { font-size: 12.5px; color: var(--ink-3); }
+.src-chev { flex: none; margin-top: 3px; color: var(--ink-4); transition: transform var(--dur-mid) var(--ease-overlay); }
+.src-row[open] > summary .src-chev { transform: rotate(90deg); }
+.src-open { margin: 2px 0 10px; padding: 14px 16px; border-radius: 14px; background: var(--panel); }
+.src-text { font-size: 14px; line-height: 1.7; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Printed books in ordinary Arabic spelling. The Uthmanic face is for the
+   muṣḥaf's own text and misplaces the marks these books use. */
+.src-text[dir="rtl"], .src-text:dir(rtl) { font-family: "Scheherazade New", serif; font-size: 20px; line-height: 1.95; }
+.src-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 12px; font-size: 13px; }
+.src-links a { display: inline-flex; align-items: center; gap: 2px; min-height: 24px; color: var(--accent-ink); font-weight: 550; }
+.src-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.src-more > summary, .lab-copy, .lab-limits {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px;
+  padding: 0; border: 0; background: none; cursor: pointer;
+  font-size: 13px; font-weight: 550; color: var(--ink-3);
+}
+.src-more > summary:hover, .lab-copy:hover, .lab-limits:hover { color: var(--ink); }
+.src-more[open] > summary { color: var(--ink); }
+.lab-limits { margin-top: 10px; color: var(--accent-ink); }
+.lab-note { font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+.lab-quotes { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.lab-quotes blockquote { margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--panel); }
+.lab-quotes cite { display: block; margin-top: 8px; font-style: normal; font-size: 12.5px; color: var(--ink-3); }
+
+/* The question on one line, what to search and Send on the next. */
+.lab-composer { flex-direction: column; align-items: stretch; gap: 2px; padding: 8px 8px 8px 16px; }
+.lab-input { width: 100%; }
+.lab-composer-row { display: flex; align-items: center; justify-content: space-between; }
+.lab-scope {
+  position: relative; display: inline-flex; align-items: center; gap: 4px;
+  min-height: 32px; margin-left: -8px; padding: 0 8px; border-radius: 9px;
+  font-size: 13px; font-weight: 550; color: var(--ink-3); cursor: pointer;
+}
+.lab-scope:hover, .lab-scope:focus-within { background: var(--panel-2); color: var(--ink); }
+.lab-scope select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+
+.lab-about { display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.6; color: var(--ink-2); }
+.lab-about h2 { font-family: var(--font-serif); font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--ink); }
+.lab-about h3 { margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.lab-about dl { display: flex; flex-direction: column; gap: 2px; padding: 6px 16px; border-radius: 14px; background: var(--panel); }
+.lab-about dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 7px 0; }
+.lab-about dd { margin: 0; flex: none; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.lab-about .lab-act-apply { align-self: flex-start; justify-content: center; height: 40px; padding: 0 20px; margin-top: 8px; font-size: 14px; }
+
+/* A page of its own. The composer stays in reach; the answer sets the width. */
+.lab-page { display: flex; flex-direction: column; gap: 26px; width: 100%; max-width: 720px; min-height: calc(100dvh - 140px); margin: 0 auto; }
+.lab-page-head { display: flex; align-items: center; gap: 4px; }
+.lab-page-head h1 { flex: 1; font-family: var(--font-serif); font-size: clamp(26px, 3vw, 34px); font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+.lab-page .lab-answer, .lab-page .lab-bubble--you { font-size: 16px; }
+.lab-page .lab-empty-title { font-size: 28px; }
+.lab-page .lab-empty-sub { font-size: 15px; }
+.lab-page .lab-suggest { max-width: 460px; }
+.lab-page .lab-end { flex: 1; scroll-margin-bottom: 140px; }
+.lab-page .lab-composer {
+  position: sticky; bottom: 16px; margin: 0; background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px transparent, 0 0 0 16px var(--bg);
+}
+.lab-page .lab-composer:focus-within { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 60%, transparent), 0 0 0 16px var(--bg); }
+@media (max-width: 720px) {
+  .lab-input, .lab-input:focus { font-size: 16px; }
+  /* Above the app's own bar along the bottom of a phone. */
+  .lab-page .lab-composer { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); margin-bottom: 0; box-shadow: 0 0 0 16px var(--bg); }
+  .lab-page .lab-composer:focus-within { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 60%, transparent), 0 0 0 16px var(--bg); }
+}
 
 /* Five kinds now: one row while there is room. */
 .nw-kinds { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }

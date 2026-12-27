@@ -6,7 +6,7 @@
  * citation survives to be checked against the passages that were retrieved.
  */
 import { describe, it, expect } from "vitest";
-import { parseInline, parseBlocks } from "@/lib/lab-markdown";
+import { parseInline, parseBlocks, tidyCites } from "@/lib/lab-markdown";
 
 describe("parseInline", () => {
   it("passes plain text through whole", () => {
@@ -131,5 +131,17 @@ describe("parseBlocks", () => {
   it("returns nothing for empty or whitespace input", () => {
     expect(parseBlocks("")).toEqual([]);
     expect(parseBlocks("\n\n   \n")).toEqual([]);
+  });
+});
+
+describe("tidyCites", () => {
+  it("makes every form of citation one that opens", () => {
+    expect(tidyCites("a [1, 3] b 【2†L1】 c Haytami (2) says", 5)).toBe("a [1][3] b [2] c Haytami [2] says");
+  });
+  it("leaves numbers that are not citations", () => {
+    expect(tidyCites("in 2:255 (12) and (2:3)", 5)).toBe("in 2:255 (12) and (2:3)");
+  });
+  it("drops the mark in front of a quotation", () => {
+    expect(parseBlocks("> quoted")).toEqual([{ t: "p", kids: [{ t: "text", v: "quoted" }] }]);
   });
 });

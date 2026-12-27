@@ -7,7 +7,8 @@
  * The account has 60 requests a minute and 2,500 searches a WEEK, shared by
  * everybody who uses Lab AI. So results are kept for a month (passages rarely
  * change), and once the week is used up nothing is sent until Qaf says so.
- * Every failure here is ordinary: the caller falls back to our own library.
+ * Every failure here is ordinary: a verse still has our own tafsīr, and any
+ * other question is answered as teaching, and says so.
  */
 import { unstable_cache } from "next/cache";
 
@@ -17,12 +18,34 @@ const KEEP_S = 30 * 86_400;
 /** Closest passages asked for. More costs nothing, the model sees a few. */
 const LIMIT = 12;
 /** Below this, a looked-up name is somebody else with a similar name. */
-const SAME_NAME = 0.6;
+const SAME_NAME = 0.8;
+/**
+ * Authors who died before this, unless the reader names someone. The library
+ * also holds modern lecture transcripts and fatwa sites, and they rank first:
+ * ten of twelve on travelling prayers. At 1400 it is al-Nawawi, Ibn Hajar and
+ * Lisan al-Arab instead, and still as late as al-Saʿdi and Ibn ʿAshur.
+ */
+const CLASSICAL_BEFORE_AH = 1400;
+
+/** The kinds of book a reader can choose. Slugs are Qaf's genres. */
+export const SCOPES = {
+  tafsir: ["quran-commentary", "quranic-sciences-and-principles-of-exegesis", "quran-recitation-and-readings"],
+  hadith: ["hadith-collections", "hadith-commentary", "hadith-sciences"],
+  fiqh:   ["hanafi-fiqh", "maliki-fiqh", "shafii-fiqh", "hanbali-fiqh", "general-fiqh", "fiqh-issues", "fatwas", "principles-of-jurisprudence"],
+  arabic: ["arabic-language", "rare-words-and-dictionaries", "grammar-and-morphology", "rhetoric"],
+} as const;
+export type Scope = keyof typeof SCOPES;
+export const asScope = (v: unknown): Scope | undefined =>
+  typeof v === "string" && Object.hasOwn(SCOPES, v) ? v as Scope : undefined;
 
 export interface QafPassage {
   id:          string;
   /** Book, author, volume and page, ready to show. */
   sourceName:  string;
+  book:        string;
+  author:      string;
+  /** "vol. 4, p. 233" */
+  at:          string;
   /** Opens the passage on Qaf. */
   url:         string;
   /** Opens the printed page. */
@@ -51,15 +74,10 @@ interface RawPassage {
   author: { name: string };
 }
 
-/** "Fayd al-Qadir, Abd al-Rauf al-Munawi, vol. 4, p. 233" */
-export function citationLine(p: Pick<RawPassage, "book" | "author" | "pages">): string {
+function pageOf(p: Pick<RawPassage, "pages">): string {
   const at = p.pages?.[0];
-  return [
-    p.book.title,
-    p.author.name,
-    at?.vol ? `vol. ${at.vol}` : "",
-    at?.page != null ? `p. ${at.page}` : "",
-  ].filter(Boolean).join(", ");
+  return [at?.vol ? `vol. ${at.vol}` : "", at?.page != null ? `p. ${at.page}` : ""]
+    .filter(Boolean).join(", ");
 }
 
 /** Only a link to the site it should be on is ever made clickable. */
@@ -71,8 +89,12 @@ function safeUrl(raw: unknown): string {
 }
 
 export function toPassage(p: RawPassage): QafPassage {
+  const book = p.book.title, author = p.author.name, at = pageOf(p);
   return {
-    id: p.id, bookId: p.book.id, sourceName: citationLine(p), text: p.text,
+    id: p.id, bookId: p.book.id, book, author, at,
+    sourceName: [book, author, at].filter(Boolean).join(", "),
+    /* "# " marks a heading in the edition's transcription. */
+    text: p.text.replace(/^#+[ \t]*/gm, "").trim(),
     url: safeUrl(p.url), printedUrl: safeUrl(p.turathUrl),
   };
 }
@@ -125,34 +147,33 @@ async function call(path: string, init: RequestInit = {}): Promise<unknown> {
 
 /* Errors are thrown, so a failure is never what gets kept. */
 const searchKept = unstable_cache(
-  async (query: string, authorId: number | null, bookId: string | null): Promise<QafPassage[]> => {
+  async (query: string, authorId: number | null, bookId: string | null, scope: Scope | null): Promise<QafPassage[]> => {
     const filters = {
+      ...(scope ? { genres: SCOPES[scope] } : {}),
       ...(authorId ? { authorIds: [authorId] } : {}),
       ...(bookId ? { bookIds: [bookId] } : {}),
+      ...(authorId || bookId ? {} : { deathYearAH: { lt: CLASSICAL_BEFORE_AH } }),
     };
     const data = await call("/search", {
       method: "POST",
-      body: JSON.stringify({
-        query, limit: LIMIT,
-        ...(Object.keys(filters).length ? { filters } : {}),
-      }),
+      body: JSON.stringify({ query, limit: LIMIT, filters }),
     }) as { results?: RawPassage[] };
     return (data.results ?? []).map(toPassage);
   },
-  ["qaf-search-1"], { revalidate: KEEP_S },
+  ["qaf-search-2"], { revalidate: KEEP_S },
 );
 
 const lookupKept = unstable_cache(
-  async (type: "author" | "book", name: string): Promise<{ id: string | number; label: string } | null> => {
+  async (type: "author" | "book", name: string): Promise<{ id: string | number; label: string; authorId?: number } | null> => {
     const data = await call(`/catalog/lookup?${new URLSearchParams({ type, query: name })}`) as
-      { candidates?: { type: string; id: string | number; label: string; matchScore: number }[] };
+      { candidates?: { type: string; id: string | number; label: string; matchScore: number; authorId?: number }[] };
     const best = data.candidates?.find((c) => c.type === type);
-    return best && best.matchScore >= SAME_NAME ? { id: best.id, label: best.label } : null;
+    return best && best.matchScore >= SAME_NAME ? { id: best.id, label: best.label, authorId: best.authorId } : null;
   },
-  ["qaf-lookup-1"], { revalidate: KEEP_S },
+  ["qaf-lookup-2"], { revalidate: KEEP_S },
 );
 
-export interface QafQuery { query: string; author?: string; book?: string }
+export interface QafQuery { query: string; author?: string; book?: string; scope?: Scope }
 
 export interface QafResult {
   passages: QafPassage[];
@@ -165,33 +186,35 @@ export interface QafResult {
  * if that finds nothing the whole library is searched and `within` is left out,
  * so nobody is told a scholar was searched when they were not.
  */
-export async function searchQaf({ query, author, book }: QafQuery): Promise<QafResult> {
+export async function searchQaf({ query, author, book, scope }: QafQuery): Promise<QafResult> {
   const text = query.replace(/\s+/g, " ").trim().slice(0, 600);
   if (!text) return { passages: [] };
 
-  const [b, a] = await Promise.all([
+  const [found, a] = await Promise.all([
     book   ? lookupKept("book", book.slice(0, 200)).catch(() => null)     : null,
     author ? lookupKept("author", author.slice(0, 200)).catch(() => null) : null,
   ]);
-  /* The book alone is enough: a wrong guess at its author would empty it. */
+  /* A book by somebody other than the scholar named is a wrong match. The book
+     alone is then enough: adding its author could only empty it. */
+  const b = found && a && found.authorId !== a.id ? null : found;
   if (b || a) {
-    const passages = await searchKept(text, b ? null : Number(a!.id), b ? String(b.id) : null)
+    const passages = await searchKept(text, b ? null : Number(a!.id), b ? String(b.id) : null, null)
       .catch((err: unknown) => {
         if (err instanceof QafError && err.problem === "down") return [];
         throw err;
       });
     if (passages.length) return { passages, within: (b ?? a)!.label };
   }
-  return { passages: await searchKept(text, null, null) };
+  return { passages: await searchKept(text, null, null, scope ?? null) };
 }
 
 /** What to tell the reader when Qaf could not be used. */
 export function qafNotice(err: unknown): string {
   const problem = err instanceof QafError ? err.problem : "down";
   switch (problem) {
-    case "week": return "This week's searches of Qaf's library are used up, so this used Tafsir Lab's own library.";
-    case "busy": return "Qaf's library is busy for a moment, so this used Tafsir Lab's own library.";
-    default:     return "Qaf's library could not be reached, so this used Tafsir Lab's own library.";
+    case "week": return "This week's book searches are used up, so this answer is not quoted from Qaf's library.";
+    case "busy": return "The book search is busy for a moment, so this answer is not quoted from Qaf's library.";
+    default:     return "The book search could not be reached, so this answer is not quoted from Qaf's library.";
   }
 }
 
@@ -201,17 +224,14 @@ export function qafNotice(err: unknown): string {
 const PER_BOOK = 2;
 
 /**
- * Split `room` places between Qaf and our own library.
+ * Split `room` places between Qaf and our own tafsīr of the verse in question.
  *
- * Our library is filed by āyah, so when a verse or sūrah is in question its
- * commentary is exact and gets half. Otherwise Qaf leads and ours gets one.
- * Whatever either side cannot fill goes to the other, except when a scholar or
- * book was named: places are then left empty rather than given to somebody
- * else, apart from a verse's own commentary.
+ * Ours is filed by āyah, so it is exact, and gets half. A scholar or book that
+ * was named keeps nearly everything: places are left empty rather than given
+ * to somebody else, apart from two for the verse itself.
  */
 export function chooseMix<T>(
-  qaf: QafPassage[], own: T[],
-  { room, scoped, within }: { room: number; scoped: boolean; within: boolean },
+  qaf: QafPassage[], own: T[], { room, within }: { room: number; within: boolean },
 ): { qaf: QafPassage[]; own: T[] } {
   const count = new Map<string, number>();
   const spread = within ? qaf : qaf.filter((p) => {
@@ -219,8 +239,7 @@ export function chooseMix<T>(
     count.set(p.bookId, n);
     return n <= PER_BOOK;
   });
-  const wantOwn = within ? (scoped ? Math.min(2, room) : 0)
-    : Math.max(scoped ? Math.floor(room / 2) : Math.min(1, room), room - spread.length);
+  const wantOwn = within ? Math.min(2, room) : Math.max(Math.floor(room / 2), room - spread.length);
   const ownN = Math.min(own.length, wantOwn);
   return { qaf: spread.slice(0, room - ownN), own: own.slice(0, ownN) };
 }

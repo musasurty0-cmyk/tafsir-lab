@@ -39,20 +39,17 @@ export interface Passage {
 
 export interface ChatTurn { role: "user" | "assistant"; content: string }
 
-export type Provider = "space" | "groq" | "gemini" | "openai-compatible" | "none";
+export type Provider = "groq" | "gemini" | "openai-compatible" | "none";
 
 /**
  * Which provider to use, decided by which key is present.
  *
- * Ordered fastest-first rather than by preference: a free CPU Space generating
- * three tokens a second is a real chatbot but a slow one, so if the user has
- * put a fast free key in the environment, use it.
+ * Fastest first.
  */
 export function provider(): Provider {
   if (process.env.GROQ_API_KEY)        return "groq";
   if (process.env.GEMINI_API_KEY)      return "gemini";
   if (process.env.OPENAI_BASE_URL && process.env.OPENAI_API_KEY) return "openai-compatible";
-  if (process.env.TAFSIR_MODEL_SPACE)  return "space";
   return "none";
 }
 
@@ -107,12 +104,16 @@ Never state what a NAMED scholar or a NAMED work holds unless a passage in front
 
 So: "Ibn Kathīr says [2]" requires passage 2. "Commentators generally hold" or "the classical view is" does not, and is how you should say it when you are teaching rather than quoting.
 
+QUESTIONS OF RULING
+What is allowed, required or valid: here your own learning stays out of it. Say only what the passages say, each with its scholar and school, and cite each one. Do not say the schools agree, or what another school holds, unless a passage says so. Make up no example, condition or time. If the passages cover only one school, say that the others may differ. If they do not settle it, say so. End by telling the reader this is not a fatwa and to ask a scholar about their own case.
+
 HOW TO WRITE
+Write a citation exactly as [2], or [2][5] for two, straight after the claim.
 Be warm and direct, the way a good teacher is with someone who came to learn. Answer the question first, then open it out.
 Keep the reader able to tell your teaching from the sources: "Ibn Kathīr says [1]" against "in general" or "as it is usually explained".
 Where the passages disagree, say so and cite both — disagreement between commentators is information, not a problem to settle.
 Arabic: give the meaning in English, then the phrase itself where it carries weight.
-Where you are unsure, or where scholars genuinely differ, say that plainly rather than choosing for the reader. On a question of ruling, a passage is one scholar's view, not a fatwa: say whose it is.
+Where you are unsure, or where scholars genuinely differ, say that plainly rather than choosing for the reader. 
 No preamble, no "great question", no moralising. Do not pad, and do not perform certainty you do not have.
 Keep an answer to about 400 words. If there is more worth saying, finish your point and offer to go further on it, rather than trying to say everything at once.`;
 
@@ -133,44 +134,23 @@ function buildPrompt(question: string, passages: Passage[], history: ChatTurn[])
     role: "user",
     /* Labelled as a message rather than as "Question:", which framed "hello"
        as a lookup however the instruction was worded. */
-    content: `Passages:\n\n${context}\n\n---\n\nThe reader says: ${question}`,
+    content: `Passages:\n\n${context}\n\n---\n\nThe reader says: ${question}\n\n(Cite as [1]. For a ruling, only what the passages say.)`,
   });
   return messages;
 }
 
 // ── Providers ──────────────────────────────────────────────────────────────
 
-async function* streamOpenAICompatible(
-  url: string, key: string, model: string,
-  messages: { role: string; content: string }[],
-  /** Seconds this call may spend waiting out a rate limit. */
-  patience = 30,
-  /** Groq counts what a call MAY write against the minute, so ask for less. */
-  maxTokens = 1200,
-): AsyncGenerator<string> {
-  /* A busy minute, not a failure. Groq's free tier is 8,000 tokens a minute
-     for everyone at once, so with a cohort asking together the third question
-     in a minute was refused (429) and the reader got a quote-only fallback
-     that read like the model declining. Nothing has been sent to the reader
-     yet at this point, so wait the time Groq names and try again, within a
-     budget that keeps well inside the route's 60s. */
-  const send = () => fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model, messages, stream: true, temperature: 0.2, max_tokens: maxTokens }),
-  });
-  let res = await send();
-  for (let waited = 0, tries = 0; res.status === 429 && tries < 4; tries++) {
-    const said = Number(res.headers.get("retry-after"));
-    const wait = Math.min(12, Number.isFinite(said) && said > 0 ? said : 2 + tries * 3);
-    if (waited + wait > patience) break;
-    await new Promise((r) => setTimeout(r, wait * 1000));
-    waited += wait;
-    res = await send();
+/** Every model we may use has had enough for now. */
+export class LimitError extends Error {
+  constructor(public retryAfter: number) {
+    super(`llm 429, again in ${Math.round(retryAfter)}s`);
+    this.name = "LimitError";
   }
-  if (!res.ok || !res.body) throw new Error(`llm ${res.status}`);
+}
 
-  const reader = res.body.getReader();
+async function* readStream(res: Response): AsyncGenerator<string> {
+  const reader = res.body!.getReader();
   const dec = new TextDecoder();
   let buf = "";
   while (true) {
@@ -196,6 +176,88 @@ async function* streamOpenAICompatible(
         }
       } catch { /* keep-alive frame */ }
     }
+  }
+}
+
+async function* streamOpenAICompatible(
+  url: string, key: string, model: string,
+  messages: { role: string; content: string }[], maxTokens: number,
+): AsyncGenerator<string> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ model, messages, stream: true, temperature: 0.2, max_tokens: maxTokens }),
+  });
+  if (!res.ok || !res.body) throw new Error(`llm ${res.status}`);
+  yield* readStream(res);
+}
+
+/* ── Groq: one allowance per model ─────────────────────────────────────────
+   Measured 27 Dec 2026 from the response headers: 100 requests a DAY and 8,000
+   tokens a minute, for each model separately, shared by everyone using the app.
+   One model alone stopped at about fifty questions a day. So the small jobs go
+   to the small model, the answers to the best one, and each steps in for the
+   others. Not groq/compound: it searches the web. Not allam-2-7b for planning:
+   tried, and it copies English into the search. */
+export type Job = "answer" | "plan" | "chat";
+
+/* || and not ??: an empty variable on the server must not become the model. */
+const bestModel  = () => process.env.GROQ_MODEL?.trim() || "qwen/qwen3.8-27b";
+const smallModel = "openai/gpt-oss-20b";
+const spareModel = "openai/gpt-oss-120b";
+
+export function modelsFor(job: Job): string[] {
+  const order = job === "answer"
+    // Not the small one: a wrong ruling is worse than quoting the books as they are.
+    ? [bestModel(), spareModel]
+    : [smallModel, bestModel(), spareModel];
+  return [...new Set(order)];
+}
+
+/** When a model said it could be asked again, so a refusal is not repeated. */
+const restingUntil = new Map<string, number>();
+
+async function* streamGroq(
+  job: Job, messages: { role: string; content: string }[],
+  patience: number, maxTokens: number, onWait?: (seconds: number) => void,
+): AsyncGenerator<string> {
+  const models = modelsFor(job);
+  for (let waited = 0; ;) {
+    let failure = "";
+    for (const model of models) {
+      if ((restingUntil.get(model) ?? 0) > Date.now()) continue;
+      const thinks = model.includes("gpt-oss");
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
+        body: JSON.stringify({
+          model, messages, stream: true, temperature: 0.2,
+          // What a gpt-oss model thinks comes out of the same allowance.
+          max_tokens: thinks ? maxTokens + 300 : maxTokens,
+          reasoning_effort: thinks ? "low" : "none",
+        }),
+      });
+      if (res.ok && res.body) {
+        if (job === "answer") console.info("[assistant] answered by", model);
+        yield* readStream(res);
+        return;
+      }
+      await res.body?.cancel().catch(() => {});
+      if (res.status === 429) {
+        const after = Number(res.headers.get("retry-after"));
+        restingUntil.set(model, Date.now() + (after > 0 ? after : 10) * 1000);
+      } else {
+        failure = `llm ${res.status}`;
+      }
+    }
+    if (failure) throw new Error(failure);
+    /* All resting. A busy minute is worth waiting out, a used-up day is not. */
+    const soonest = Math.min(...models.map((m) => restingUntil.get(m) ?? 0));
+    const wait = Math.max(0.5, (soonest - Date.now()) / 1000 + 0.3);
+    if (waited + wait > patience) throw new LimitError(wait);
+    onWait?.(wait);
+    await new Promise((r) => setTimeout(r, wait * 1000));
+    waited += wait;
   }
 }
 
@@ -244,41 +306,6 @@ async function* streamGemini(
   }
 }
 
-/**
- * The self-hosted path: a GGUF model on a free CPU Space.
- *
- * Not streamed, because Gradio's queue delivers a completed result rather than
- * tokens. On two shared vCPUs a short answer takes tens of seconds, so the
- * caller is told this is the slow path and shows it as one block.
- */
-async function chatViaSpace(messages: { role: string; content: string }[]): Promise<string> {
-  const base = process.env.TAFSIR_MODEL_SPACE!.replace(/\/+$/, "");
-  const post = await fetch(`${base}/gradio_api/call/chat`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ data: [JSON.stringify(messages)] }),
-  });
-  if (!post.ok) throw new Error(`space ${post.status}`);
-  const { event_id } = await post.json() as { event_id?: string };
-  if (!event_id) throw new Error("space: no event id");
-
-  const stream = await fetch(`${base}/gradio_api/call/chat/${event_id}`);
-  const text = await stream.text();
-  const lines = text.split("\n");
-  for (let i = lines.length - 1; i >= 0; i--) {
-    if (!lines[i].startsWith("data:")) continue;
-    const payload = lines[i].slice(5).trim();
-    if (!payload || payload === "null") continue;
-    try {
-      const parsed = JSON.parse(payload);
-      const out = Array.isArray(parsed) ? parsed[0] : parsed;
-      if (typeof out === "string" && out.trim()) return out;
-      if (out?.text) return String(out.text);
-    } catch { /* keep scanning back */ }
-  }
-  throw new Error("space: no answer in stream");
-}
-
 // ── Public ─────────────────────────────────────────────────────────────────
 
 /**
@@ -306,23 +333,13 @@ A few sentences, conversational. No headings, no bullet lists, no citations.`;
 /** Route a finished message list to whichever provider is configured. */
 async function* dispatch(
   messages: { role: string; content: string }[],
-  patience = 30,
-  maxTokens = 1200,
+  { job = "answer", patience = 25, maxTokens = 1200, onWait }:
+  { job?: Job; patience?: number; maxTokens?: number; onWait?: (seconds: number) => void } = {},
 ): AsyncGenerator<string> {
   const p = provider();
 
   if (p === "groq") {
-    yield* streamOpenAICompatible(
-      "https://api.groq.com/openai/v1/chat/completions",
-      process.env.GROQ_API_KEY!,
-      // Not groq/compound or compound-mini: those carry built-in web search,
-      // and an answer that can reach the web is no longer grounded in the
-      // corpus. The llama-3.x chat models this used to name were retired.
-      process.env.GROQ_MODEL ?? "qwen/qwen3.8-27b",
-      messages,
-      patience,
-      maxTokens,
-    );
+    yield* streamGroq(job, messages, patience, maxTokens, onWait);
     return;
   }
   if (p === "gemini") {
@@ -334,12 +351,8 @@ async function* dispatch(
       `${process.env.OPENAI_BASE_URL!.replace(/\/+$/, "")}/chat/completions`,
       process.env.OPENAI_API_KEY!,
       process.env.OPENAI_MODEL ?? "gpt-4o-mini",
-      messages,
+      messages, maxTokens,
     );
-    return;
-  }
-  if (p === "space") {
-    yield await chatViaSpace(messages);
     return;
   }
   throw new Error("no generation provider configured");
@@ -348,8 +361,11 @@ async function* dispatch(
 /** Streams the answer. Yields text pieces as they arrive. */
 export async function* answer(
   question: string, passages: Passage[], history: ChatTurn[] = [],
+  onWait?: (seconds: number) => void,
 ): AsyncGenerator<string> {
-  yield* dispatch(buildPrompt(question, passages, history));
+  /* One full answer is most of a model's minute, so a quick second question
+     waits up to 40 of the route's 60 seconds, and is told so. */
+  yield* dispatch(buildPrompt(question, passages, history), { patience: 40, onWait });
 }
 
 /** What the reader has open, so a greeting can name it. */
@@ -382,7 +398,7 @@ export async function* converse(
   }
   messages.push({ role: "user", content: question });
 
-  yield* dispatch(messages);
+  yield* dispatch(messages, { job: "chat", maxTokens: 400 });
 }
 
 /**
@@ -434,7 +450,10 @@ KIND is CHAT for greetings, farewells, thanks, acknowledgements ("ok", "got it",
 
 ARABIC is 3 to 12 words, the way a classical book would put the subject, not a translation of the question's wording. One topic. A follow-up is searched as the full question it stands for. Leave out the names of the scholar and book. Never add diacritics.
 
-AUTHOR and BOOK are filled only when the reader asks what that scholar or that book says. "What does Ibn Kathir say" gives AUTHOR: Ibn Kathir. A question about a scholar's life gives -.`;
+AUTHOR and BOOK are filled only when the reader's message itself names them and asks what they say. Give the scholar's full well-known name: "What does al-Tabari say" gives AUTHOR: Ibn Jarir al-Tabari and BOOK: -. Never work out a book from its author. A question about a scholar's life gives -.`;
+
+/** Too plain to spend one of the day's requests on deciding. */
+const THANKS = /^\s*(?:hi+|hello|hey|salaa?m|as-?salaa?mu?\s*['ʿ]?alaykum|thanks?(?: you)?(?: so much)?|jazaa?k\s*all?aa?hu? khayran?|ok(?:ay)?|got it|nice|great|bye)\s*[.!?]*\s*$/i;
 
 /** What to search for, or that there is nothing to search for. */
 export interface SearchPlan {
@@ -472,7 +491,7 @@ export function parsePlan(reply: string): SearchPlan {
  * passages, so it answered that it had no access to the notes that had just
  * been read for it.
  */
-const OWN_MATERIAL = /\b(?:my|these|this|the)\s+(?:own\s+)?(?:notes?|page|writing|document|annotations?)\b/i;
+const OWN_MATERIAL = /\b(?:my|our|these|this|the)\s+(?:own\s+)?(?:notes?|page|writing|document|annotations?)\b|\b(?:did|have) (?:I|we) (?:write|written|note|noted)\b|\b(?:I|we)(?:'ve| have)? (?:wrote|written|noted)\b/i;
 
 /** Is this only about what the reader has written? Then no book is searched. */
 export function aboutOwnMaterial(question: string): boolean {
@@ -482,6 +501,7 @@ export function aboutOwnMaterial(question: string): boolean {
 export async function planSearch(
   question: string, history: ChatTurn[] = [], place: OpenPlace = {},
 ): Promise<SearchPlan> {
+  if (THANKS.test(question)) return { chat: true };
   if (provider() === "none") return { chat: false };
 
   const open = [place.surahName, place.verseKey].filter(Boolean).join(" ");
@@ -500,7 +520,7 @@ export async function planSearch(
     let out = "";
     /* A short wait only: a rate-limited plan searches with the reader's own
        words, and the wait budget is kept for the answer itself. */
-    for await (const piece of dispatch(messages, 5, 200)) {
+    for await (const piece of dispatch(messages, { job: "plan", patience: 4, maxTokens: 200 })) {
       out += piece;
       if (out.length > 1200) break;
     }
@@ -554,7 +574,7 @@ export async function mindmapFrom(
 
   try {
     let out = "";
-    for await (const piece of dispatch(messages)) {
+    for await (const piece of dispatch(messages, { job: "chat" })) {
       out += piece;
       if (out.length > 4000) break;
     }

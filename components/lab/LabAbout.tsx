@@ -1,0 +1,43 @@
+"use client";
+
+/** How Lab AI works and what its limits are, opened from its header. */
+import { ANSWERS_A_DAY, ASKS_PER_HOUR, KEEP_TURNS, QAF_SEARCHES_A_WEEK } from "@/lib/lab-limits";
+
+export default function LabAbout({ onDone }: { onDone: () => void }) {
+  return (
+    <section className="lab-about" aria-label="How Lab AI works">
+      <h2>How Lab AI works.</h2>
+      <p>
+        It searches Qaf, a library of over 8,000 books, and reads the closest
+        passages by classical scholars. For a verse it also reads the tafsīr in
+        Tafsir Lab. An AI model then writes the answer from them.
+      </p>
+
+      <h3>Limits</h3>
+      <dl>
+        <div><dt>Answers a day, shared by everyone</dt><dd>About {ANSWERS_A_DAY}</dd></div>
+        <div><dt>Questions an hour, for you</dt><dd>{ASKS_PER_HOUR}</dd></div>
+        <div><dt>Book searches a week, shared by everyone</dt><dd>{QAF_SEARCHES_A_WEEK.toLocaleString("en-GB")}</dd></div>
+      </dl>
+      <p>
+        It can write about one long answer a minute, so a second question may
+        have to wait. When the answers run out it shows you the passages instead
+        and says when to come back.
+      </p>
+
+      <h3>Check it</h3>
+      <p>
+        It can misread a passage. Open a source to see the Arabic and the printed
+        page. A passage is one scholar&rsquo;s view, not a fatwa.
+      </p>
+
+      <h3>Your notes</h3>
+      <p>
+        They are read only when you ask about them, and never sent to Qaf. To
+        answer, they are sent to the AI model. Your last {KEEP_TURNS} questions on
+        a page are kept on this device only.
+      </p>
+      <button type="button" className="lab-act-apply" onClick={onDone}>Done</button>
+    </section>
+  );
+}

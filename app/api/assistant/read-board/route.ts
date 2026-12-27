@@ -66,12 +66,12 @@ export async function POST(req: NextRequest) {
           send({ step: "read", state: "degraded", detail: "No model here can read handwriting" });
           send({
             done: true, quoted: 0, passageCount: 0,
-            note: "Reading handwriting needs a Gemini key (GEMINI_API_KEY). Text answers are unaffected.",
+            note: "Lab AI cannot read handwriting yet. Typed notes and questions work as normal.",
           });
           return;
         }
 
-        send({ step: "read", detail: "Reading your board (gemini)" });
+        send({ step: "read", detail: "Reading your board" });
         const seen = await transcribeBoard(image);
 
         if (!seen) {
@@ -116,7 +116,7 @@ export async function POST(req: NextRequest) {
           return;
         }
 
-        send({ step: "answer", detail: `Answering from your board (${mode})` });
+        send({ step: "answer", detail: "Answering from your board" });
         send({
           answerStart: {
             mode,
@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
             send({ token: piece });
           }
         } catch {
-          send({ step: "answer", state: "degraded", detail: "The model did not answer — the reading above is still yours" });
+          send({ step: "answer", state: "degraded", detail: "Lab AI could not write an answer, but the reading above is yours" });
         }
 
         send({

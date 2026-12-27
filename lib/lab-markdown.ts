@@ -42,6 +42,21 @@ export type Block =
    than it is a passage this app retrieved. */
 const INLINE_RE = /\*\*([^*]+?)\*\*|\*([^*\n]+?)\*|`([^`]+?)`|\[(\d{1,2})\]/g;
 
+/**
+ * Every way a model writes a citation, turned into the one we draw: "[1, 3]",
+ * "【2†source】" and "(2)" were all printed as plain text, which left a claim
+ * with no way to open its source. `max` is how many passages there were, so a
+ * bracketed number that cannot be one is left alone.
+ */
+export function tidyCites(text: string, max: number): string {
+  const real = (n: string) => Number(n) >= 1 && Number(n) <= max;
+  return text
+    .replace(/【(\d{1,2})(?:†[^】]*)?】/g, "[$1]")
+    .replace(/\[(\d{1,2}(?:\s*[,;،]\s*\d{1,2})+)\]/g, (_, list: string) =>
+      list.split(/\s*[,;،]\s*/).map((n) => `[${n}]`).join(""))
+    .replace(/(?<=[^\s\d(] )\((\d{1,2})\)/g, (all, n: string) => (real(n) ? `[${n}]` : all));
+}
+
 /** Is this line mostly Arabic? Then it reads right to left. */
 export function mostlyArabic(kids: Inline[]): boolean {
   return directionOf(kids.map((k) => (k.t === "cite" ? "" : k.v)).join("")) === "rtl";
@@ -85,7 +100,8 @@ export function parseBlocks(src: string): Block[] {
   };
 
   for (const raw of src.split("\n")) {
-    const line = raw.trimEnd();
+    // A quotation is a paragraph here; its ">" is not for the reader.
+    const line = raw.trimEnd().replace(/^\s*>\s?/, "");
     if (!line.trim()) { flushPara(); flushList(); continue; }
 
     const heading = /^(#{1,6})\s+(.*)$/.exec(line);
