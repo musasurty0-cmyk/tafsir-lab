@@ -207,11 +207,14 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
   const roomSocketRef = useRef(roomSocket ?? null);
   useEffect(() => { roomSocketRef.current = roomSocket ?? null; }, [roomSocket]);
 
-  // Pen-eraser press state. iPadOS WebKit reports buttons:0 on Pencil
-  // pointermove even while the tip is pressed, so a `buttons & 1` gate made
-  // the stylus eraser dead (only the single down-point erased). Track the
-  // press ourselves from pointerdown → pointerup.
-  const penErasingRef = useRef(false);
+  /* Whether a rub is under way: true only from a press ON THE BOARD to its
+     lift, for the pen and the mouse alike. Nothing else may erase. Not
+     `buttons` (iPadOS reports 0 on Pencil moves while the tip is down), and
+     not pressure: a Pencil tapping the pen button in the rail also has
+     pressure, and it erased a straight line from the last rub to that button,
+     through everything written in between (27 Dec 2026). */
+  const erasingRef = useRef(false);
+  function endErase() { erasingRef.current = false; lastErasePtRef.current = null; }
 
   // Live-stroke broadcast bookkeeping (see queueLiveSegment)
   const liveSentRef  = useRef(0);
@@ -1616,6 +1619,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
 
     function down(e: PointerEvent) {
       if (e.pointerType !== "pen") return;
+      endErase();   // a new press: whatever the last one was, it is over
       // Interactive elements (tool rail, note cards, word taps) keep working.
       // The WHOLE rail + HUD areas are excluded, not just their buttons — the
       // rail is floating icons with gaps, and unlike finger taps (which iOS
@@ -1633,7 +1637,13 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
       // direct prop call would use the mount-time callback and anchor the
       // box to the wrong (no-layer) state.
       if (eff === "text") { parent!.dataset.penActive = ""; onTextPlaceRef.current?.(wx, wy); return; }
-      if (eff === "eraser") { penErasingRef.current = true; lastErasePtRef.current = null; eraseStroke(wx, wy); return; }
+      if (eff === "eraser") {
+        // Captured, so that a rub ending over the rail or off the board still gets its lift.
+        try { parent!.setPointerCapture(e.pointerId); } catch { /* ok */ }
+        erasingRef.current = true;
+        eraseStroke(wx, wy);
+        return;
+      }
 
       /* The lasso takes the capture too — a loop drawn past the edge of the
          canvas must keep receiving moves, exactly as a stroke does. */
@@ -1658,9 +1668,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
       if (e.pointerType !== "pen") return;
       if (penTool() === "eraser") {
         moveEraserRing(e.clientX, e.clientY); // stylus hover shows the rubber
-        // penErasingRef, not e.buttons — iPadOS reports buttons:0 on Pencil
-        // moves even while pressed, which left the stylus eraser dead.
-        if (penErasingRef.current || (e.buttons & 1) || e.pressure > 0) {
+        if (erasingRef.current) {
           const [wx, wy] = toWorld(e.clientX, e.clientY); eraseStroke(wx, wy);
         }
         return;
@@ -1693,7 +1701,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     function up(e: PointerEvent) {
       if (e.pointerType !== "pen") return;
       parent!.dataset.penActive = "";
-      penErasingRef.current = false;
+      endErase();
       // Explicitly release the capture taken on stroke start. Implicit
       // release after pointerup is spec'd, but iPadOS WebKit has been flaky
       // about it for the Pencil — a stuck capture retargets EVERY later pen
@@ -1842,7 +1850,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
 
     const [wx, wy] = toWorld(e.clientX, e.clientY);
     if (toolRef.current === "text")   { onTextPlace?.(wx, wy); return; }
-    if (toolRef.current === "eraser") { lastErasePtRef.current = null; eraseStroke(wx, wy); return; }
+    if (toolRef.current === "eraser") { endErase(); erasingRef.current = true; eraseStroke(wx, wy); return; }
     if (toolRef.current === "lasso")  { lassoDown(wx, wy); return; }
 
     // Mouse-only path now (touch + pen return earlier) — neutral pressure.
@@ -1873,18 +1881,19 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
       }
       return;
     }
-    if (!isDrawingRef.current) return;
+    if (!isDrawingRef.current && !erasingRef.current) return;
     e.stopPropagation();
 
     const list = e.nativeEvent.getCoalescedEvents?.();
     const events = list && list.length ? list : [e.nativeEvent];
     for (const ev of events) {
       const [wx, wy] = toWorld(ev.clientX, ev.clientY);
-      if (toolRef.current === "eraser") { if (e.buttons & 1) eraseStroke(wx, wy); continue; }
+      if (erasingRef.current) { eraseStroke(wx, wy); continue; }
       const pressure = ev.pointerType === "pen" ? Math.max(0.1, ev.pressure) : 0.5;
       activePtsRef.current.push([wx, wy, pressure]);
     }
 
+    if (erasingRef.current) return;
     queueLiveSegment();
     scheduleRender();
   }
@@ -1966,8 +1975,9 @@ const DrawingCanvas = forwardRef<DrawingCanvasHandle, Props>(function DrawingCan
     if (e.pointerType === "pen")   return; // native capture handlers own the pen
     e.preventDefault();
     if (toolRef.current === "lasso") { lassoUp(); return; }
+    endErase();
     if (!isDrawingRef.current) return;
-    if (toolRef.current === "eraser") { isDrawingRef.current = false; activePtsRef.current = []; lastErasePtRef.current = null; return; }
+    if (toolRef.current === "eraser") { isDrawingRef.current = false; activePtsRef.current = []; return; }
     appendFinalPoint(e.clientX, e.clientY);
     commitActiveStroke();
   }
