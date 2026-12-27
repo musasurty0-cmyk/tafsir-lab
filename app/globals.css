@@ -4069,10 +4069,15 @@ input, textarea { font: inherit; color: inherit; }
   user-select: none;
 }
 .free-textbox-author {
+  /* Inside the box, in the strip its drag bar uses and beside the bar's
+     delete: the box clips whatever hangs over its edges. */
   position: absolute;
-  bottom: -8px;
-  right: 6px;
+  top: 0;
+  right: 22px;
   z-index: 2;
+  height: 14px;
+  line-height: 14px;
+  cursor: default;
   opacity: 0;
   transition: opacity 0.15s;
 }
@@ -10651,6 +10656,21 @@ input, textarea { font: inherit; color: inherit; }
   min-height: var(--row-h); padding: 4px 10px;
   color: var(--ink-3); font-size: 13.5px;
   cursor: default;
+}
+/* Something new from someone else on that page (lib/use-unread-pages). */
+.unread-dot {
+  flex: none;
+  width: 8px; height: 8px;
+  margin-inline: 6px 4px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: #0a7cff;
+}
+.tree-row-link:has(.unread-dot) .tree-label { font-weight: 600; color: var(--ink); }
+.sidebar-expand-btn .unread-dot {
+  position: absolute;
+  top: 4px; right: 4px;
+  margin: 0;
 }
 .tree-row-pending-dot {
   width: 5px; height: 5px; border-radius: 50%;

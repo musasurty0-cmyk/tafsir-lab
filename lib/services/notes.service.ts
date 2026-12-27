@@ -5,6 +5,7 @@
  * route handlers and UI in Phase 2. Do not import before that phase.
  */
 
+import { recordEdit } from "@/lib/services/unread.service";
 import { db } from "@/lib/db";
 import { getWorkspaceWithRole, isAdmin, type MemberRole } from "./workspaces.service";
 import { log } from "./activity.service";
@@ -177,6 +178,12 @@ export async function searchNotes(workspaceId: string, query: string) {
   `;
 }
 
+/** Does a note's document hold any text? A box just drawn is not news yet. */
+function hasWords(content: unknown): boolean {
+  const n = content as { text?: string; content?: unknown[] } | null;
+  return !!n && (!!n.text?.trim() || !!n.content?.some(hasWords));
+}
+
 // ── Mutations ────────────────────────────────────────────────────────
 
 export async function createNote(
@@ -241,6 +248,7 @@ export async function createNote(
     action: "note.created", entityType: "note", entityId: note.id,
     metadata: { noteType: input.noteType, anchorType: input.anchorType },
   });
+  if (anchor === "editor" && visibility !== "private" && hasWords(input.content)) await recordEdit(pageId, authorId);
 
   return note as never;
 }
@@ -261,6 +269,7 @@ export async function updateNoteContent(
     where: { id: noteId },
     data: { content: content as never },
   });
+  if (note.anchorType === "editor" && note.visibility !== "private" && hasWords(content)) await recordEdit(note.pageId, userId);
   await log({
     workspaceId, userId,
     action: "note.updated", entityType: "note", entityId: noteId,

@@ -82,6 +82,8 @@ interface Props {
   chapter:           Chapter;
   pages:             PageSummary[];
   activePageId:      string;
+  /** Pages someone else has written on since this reader last saw them. */
+  unread:            Set<string>;
   groupProgress:     Record<string, { status: ProgressStatus; lastChangedBy: string }>;
   personalProgress:  Record<string, ProgressStatus>;
   role:              MemberRole;
@@ -102,10 +104,11 @@ interface Props {
 // ── PageRow ────────────────────────────────────────────────────────────────
 
 function PageRow({
-  page, isActive, workspaceId, chapter, groupProgress, showActions, onRenamed, onDeleted,
+  page, isActive, unread, workspaceId, chapter, groupProgress, showActions, onRenamed, onDeleted,
 }: {
   page:          PageSummary;
   isActive:      boolean;
+  unread:        boolean;
   workspaceId:   string;
   chapter:       Chapter;
   groupProgress: Record<string, { status: ProgressStatus; lastChangedBy: string }>;
@@ -195,6 +198,7 @@ function PageRow({
       <Link href={href} prefetch className="tree-row-link">
         <FileText size={13} strokeWidth={1.6} className="tree-row-icon" aria-hidden />
         <span className="tree-label">{page.title}</span>
+        {unread && <span className="unread-dot" role="img" aria-label="New notes" title="New notes" />}
         {Object.keys(groupProgress).length > 0 && (
           <GroupProgressDot progress={groupProgress} />
         )}
@@ -243,6 +247,7 @@ export default function WorkspaceSidebar({
   chapter,
   pages,
   activePageId,
+  unread,
   groupProgress,
   personalProgress: _personalProgress,
   role: _role,
@@ -475,6 +480,7 @@ export default function WorkspaceSidebar({
             key={page.id}
             page={page}
             isActive={page.id === activePageId}
+            unread={page.id !== activePageId && unread.has(page.id)}
             workspaceId={workspaceId}
             chapter={chapter}
             groupProgress={groupProgress}

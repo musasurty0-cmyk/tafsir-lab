@@ -37,6 +37,8 @@ import * as Y from "yjs";
 import YProvider from "y-partyserver/provider";
 import { yXmlFragmentToProseMirrorRootNode, ySyncPluginKey, yUndoPluginKey } from "y-prosemirror";
 import type { SuggestionProps, SuggestionKeyDownProps } from "@tiptap/suggestion";
+import type { Transaction } from "@tiptap/pm/state";
+import type { Slice } from "@tiptap/pm/model";
 
 import { PARTYKIT_HOST } from "@/lib/collab/config";
 import { linkDocs, RELAY } from "@/lib/collab/link-docs";
@@ -66,6 +68,12 @@ import { getCollabToken } from "@/lib/collab/collab-token";
 import { isLive, onLiveChange } from "@/lib/collab/liveness";
 
 // ── Constants ──────────────────────────────────────────────────────────────
+
+/** Did this edit put words in, rather than delete, restyle or open a line? */
+const addsWords = (tr: Transaction) => tr.steps.some((s) => {
+  const slice = (s as { slice?: Slice }).slice;
+  return !!slice && slice.content.textBetween(0, slice.content.size).trim() !== "";
+});
 
 const SAVE_DEBOUNCE_MS = 900;
 /* The wait restarts on every key, so someone writing without a pause must
@@ -478,10 +486,14 @@ export default function PageEditor({
      every snapshot so the copy is merged into the room even if this tab is
      closed before the server comes back (see offlineMerge). */
   const offlineMarkerRef = useRef<OfflineMarker | null>(null);
+  /* When words were last typed or pasted here, until a save has carried it:
+     what marks the page unread for the others (lib/use-unread-pages). */
+  const wroteAtRef = useRef<number | null>(null);
   const snapshotBody = useCallback((editor: Editor) => {
     const doc = editor.getJSON();
     const offline = offlineMarkerRef.current;
-    return JSON.stringify({ tiptapContent: offline ? { ...doc, offline } : doc });
+    const wroteAgo = wroteAtRef.current === null ? undefined : Date.now() - wroteAtRef.current;
+    return JSON.stringify({ wroteAgo, tiptapContent: offline ? { ...doc, offline } : doc });
   }, []);
 
   /** When this tab's oldest unsaved words were written. */
@@ -492,12 +504,16 @@ export default function PageEditor({
         saveTimer.current = null;
         unsavedSince.current = null;
         if (editor.isDestroyed) return;
+        const wroteAt = wroteAtRef.current;
         const failed = () => { if (!saveTimer.current) saveTimer.current = setTimeout(run, SAVE_RETRY_MS); };
         fetch(`/api/pages/${pageId}/content`, {
           method:  "PATCH",
           headers: { "Content-Type": "application/json" },
           body:    snapshotBody(editor),
-        }).then((r) => { if (r.status >= 500) failed(); }).catch(failed);
+        }).then((r) => {
+          if (r.status >= 500) failed();
+          else if (wroteAtRef.current === wroteAt) wroteAtRef.current = null;
+        }).catch(failed);
       };
       if (from === "others") {
         // A save already on its way will carry these too.
@@ -628,6 +644,7 @@ export default function PageEditor({
     onUpdate({ editor, transaction }) {
       // An undo comes back through Yjs like someone else's edit, but it is this tab's own.
       const sync = transaction.getMeta(ySyncPluginKey) as { isChangeOrigin?: boolean; isUndoRedoOperation?: boolean } | undefined;
+      if (!sync && writingRef.current && addsWords(transaction)) wroteAtRef.current = Date.now();
       scheduleSave(editor, sync?.isChangeOrigin && !sync.isUndoRedoOperation ? "others" : "me");
     },
 

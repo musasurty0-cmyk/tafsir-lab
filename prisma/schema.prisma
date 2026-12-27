@@ -44,6 +44,7 @@ model User {
   activityLogs     ActivityLog[]
   templates        PageTemplate[]
   pagePresence     PagePresence[]
+  pageEdits        PageEdit[]
   segments         QuranSegment[]         @relation("SegmentCreatedBy")
   connections      QuranConnection[]      @relation("ConnectionCreatedBy")
   bookmarks        Bookmark[]
@@ -318,6 +319,7 @@ model Page {
   groupProgress    GroupAyahProgress[]
   userPrefs        PageUserPrefs[]
   pagePresence     PagePresence[]
+  pageEdits        PageEdit[]
   bookmarks        Bookmark[]
 }
 
@@ -429,6 +431,9 @@ model PageUserPrefs {
   canvasViewport Json?
   // When this user last opened the page: what "Continue studying" resumes (sql 031).
   openedAt       DateTime? @db.Timestamptz(6)
+  // When this user last had the page on screen: what the sidebar's unread dots
+  // compare with. Not openedAt, which preloading a page stamps too (sql 039).
+  seenAt         DateTime? @db.Timestamptz(6)
 
   page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -526,6 +531,19 @@ model TafsirFetchJob {
 // ─────────────────────────────────────────────────────────────
 // PAGE PRESENCE (live collaboration — who is on the page)
 // ─────────────────────────────────────────────────────────────
+/// The last time each person added words to a page's notes (sql 039).
+model PageEdit {
+  pageId   String   @db.Uuid
+  userId   String   @db.Uuid
+  editedAt DateTime @db.Timestamptz(6)
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([pageId, userId])
+  @@index([userId])
+}
+
 model PagePresence {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   pageId     String   @db.Uuid

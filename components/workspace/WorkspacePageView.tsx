@@ -15,6 +15,7 @@
 
 import { pushWithSplash } from "@/lib/nav-splash";
 import { withVersion } from "@/lib/poll-version";
+import { useUnreadPages } from "@/lib/use-unread-pages";
 import { shouldPoll } from "@/lib/idle";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -455,6 +456,9 @@ export default function WorkspacePageView({
     return () => { live = false; };
   }, [activePageId]);
 
+  const unread = useUnreadPages(workspaceId, surahNumber, page ? activePageId : null, shared);
+  const unreadElsewhere = pageList.some((p) => p.id !== activePageId && unread.has(p.id));
+
   // ── Live sync polling ─────────────────────────────────────────────────────
   const lastPollRef = useRef<{ notes: number; progress: number; mushaf: number }>({
     notes: Date.now(), progress: Date.now(), mushaf: 0,
@@ -810,6 +814,7 @@ export default function WorkspacePageView({
         chapter={chapter}
         pages={pageList}
         activePageId={activePageId}
+        unread={unread}
         groupProgress={groupProgress}
         personalProgress={personalProgress}
         role={role}
@@ -840,8 +845,9 @@ export default function WorkspacePageView({
             className="sidebar-expand-btn"
             onClick={toggleSidebar}
             title="Expand sidebar"
-            aria-label="Open the sidebar"
+            aria-label={unreadElsewhere ? "Open the sidebar, new notes inside" : "Open the sidebar"}
           >
+            {unreadElsewhere && <span className="unread-dot" aria-hidden />}
             <ChevronRight size={14} className="sidebar-expand-chev" />
             <PanelLeftOpen size={19} className="sidebar-expand-menu" />
           </button>
