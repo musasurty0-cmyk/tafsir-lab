@@ -173,6 +173,65 @@ export function translatePoints(pts: Pt[], dx: number, dy: number): Pt[] {
   return pts.map((p) => [p[0] + dx, p[1] + dy, p[2]] as Pt);
 }
 
+// ── Sizing the notes' ink canvas ───────────────────────────────────────────
+
+/** How far down a stroke paints: its lowest point plus its own thickness (the
+ *  pen's radius peaks near 1.5x its width) and a little for the smoothing. */
+export function strokeBottom(pts: Pt[], width: number): number {
+  const b = pointsBounds(pts);
+  const y = b ? b.y1 + width * 2 + 4 : 0;
+  return Number.isFinite(y) ? y : 0;   // one bad stroke must not hide the rest
+}
+
+/** Height grows in steps, so a stroke drawn downward does not reallocate the
+ *  canvas on every move. */
+const CANVAS_STEP = 512;
+/** Safari on iPad paints nothing at all on a canvas of more pixels than this. */
+const CANVAS_MAX_AREA = 16_777_216;
+/** And no browser reliably paints one longer than this on a side. */
+const CANVAS_MAX_SIDE = 32_767;
+
+export interface InkCanvasSize {
+  /** Height in CSS px; the width is always the editor's. */
+  cssH: number;
+  /** Backing store, in device px. */
+  w: number;
+  h: number;
+  /** Device px per CSS px: the screen's own, less on a page too tall for it. */
+  scale: number;
+}
+
+/**
+ * The size of the canvas over the typed notes: as tall as the ink reaches, and
+ * nothing at all when there is none.
+ *
+ * It used to be the editor's scrollHeight, which counts the canvas itself. So
+ * it could only ever grow: one moment of a very narrow column wraps the text
+ * into a sheet over 100,000px tall, and the canvas held that height long after
+ * the text had gone back, until Chrome gave up on it and painted a white box
+ * over the notes.
+ *
+ * contentH must not include the canvas (clientHeight, not scrollHeight). It
+ * only stops the rounding-up from reaching past the end of the page: ink that
+ * already sits below the text is still covered.
+ */
+export function inkCanvasSize(o: {
+  cssW: number; contentH: number; inkBottom: number; dpr: number;
+}): InkCanvasSize {
+  const ink = Math.ceil(o.inkBottom);
+  if (!(ink > 0) || !(o.cssW > 0)) return { cssH: 0, w: 0, h: 0, scale: o.dpr };
+  const cssH = Math.max(ink, Math.min(Math.ceil(ink / CANVAS_STEP) * CANVAS_STEP, Math.floor(o.contentH)));
+  const scale = Math.min(
+    o.dpr,
+    CANVAS_MAX_SIDE / cssH,
+    CANVAS_MAX_SIDE / o.cssW,
+    Math.sqrt(CANVAS_MAX_AREA / (o.cssW * cssH)),
+  );
+  // Rounded as before at the screen's own scale; rounded down once capped.
+  const px = scale < o.dpr ? Math.floor : Math.round;
+  return { cssH, w: Math.max(1, px(o.cssW * scale)), h: Math.max(1, px(cssH * scale)), scale };
+}
+
 // ── Rendering ──────────────────────────────────────────────────────────────
 //
 // Constant-width strokes (highlighter etc.): one continuous midpoint-

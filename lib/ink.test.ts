@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   packStroke, packStrokes, normPts, resample, streamline,
   pointInPolygon, lassoTakes, pointsBounds, translatePoints, LASSO_GRAB, mergeServerInk,
+  strokeBottom, inkCanvasSize,
   type Pt,
 } from "./ink";
 
@@ -325,5 +326,56 @@ describe("mergeServerInk — a server read never undoes what it could not know",
   it("adds strokes drawn on another device", () => {
     const out = mergeServerInk([st("a")], [st("a"), st("z")], { ...none, savedAt: new Map([["a", 10]]) }, 100);
     expect(ids(out)).toEqual(["a", "z"]);
+  });
+});
+
+describe("inkCanvasSize — the canvas over the typed notes", () => {
+  const page = { cssW: 860, contentH: 4158, dpr: 2 };
+
+  it("takes no memory on a page with no ink, however tall", () => {
+    expect(inkCanvasSize({ ...page, contentH: 121_477, inkBottom: 0 })).toMatchObject({ cssH: 0, w: 0, h: 0 });
+  });
+
+  it("reaches just past the ink, not to the end of the page", () => {
+    expect(inkCanvasSize({ ...page, inkBottom: 300 })).toEqual({ cssH: 512, w: 1720, h: 1024, scale: 2 });
+  });
+
+  it("does not follow the page up when the text briefly wraps very tall", () => {
+    const before = inkCanvasSize({ ...page, inkBottom: 300 });
+    expect(inkCanvasSize({ ...page, contentH: 121_477, inkBottom: 300 })).toEqual(before);
+  });
+
+  it("never rounds up past the end of the page", () => {
+    expect(inkCanvasSize({ ...page, inkBottom: 4100 }).cssH).toBe(4158);
+  });
+
+  it("still covers ink that sits below the text", () => {
+    expect(inkCanvasSize({ ...page, contentH: 640, inkBottom: 3000.2 }).cssH).toBe(3001);
+  });
+
+  it("keeps its size while a stroke moves down within a step", () => {
+    const at = (inkBottom: number) => inkCanvasSize({ ...page, inkBottom });
+    expect(at(600)).toEqual(at(1000));
+  });
+
+  it("lowers the resolution, not the coverage, when the ink reaches very far down", () => {
+    for (const inkBottom of [6000, 40_000, 200_000]) {
+      const s = inkCanvasSize({ ...page, contentH: 200_000, inkBottom });
+      expect(s.cssH).toBeGreaterThanOrEqual(inkBottom);
+      expect(s.w * s.h).toBeLessThanOrEqual(16_777_216);
+      expect(Math.max(s.w, s.h)).toBeLessThanOrEqual(32_767);
+      expect(s.scale).toBeLessThan(2);
+    }
+  });
+});
+
+describe("strokeBottom", () => {
+  it("includes the stroke's thickness", () => {
+    expect(strokeBottom([[0, 10, 1], [5, 90, 1], [9, 40, 1]], 14)).toBeGreaterThanOrEqual(90 + 14 * 1.5);
+  });
+  it("ignores a stroke with nothing to draw, or with damaged numbers", () => {
+    expect(strokeBottom([], 2)).toBe(0);
+    expect(strokeBottom([[0, NaN, 1]], 2)).toBe(0);
+    expect(strokeBottom([[0, 5, 1]], undefined as unknown as number)).toBe(0);
   });
 });

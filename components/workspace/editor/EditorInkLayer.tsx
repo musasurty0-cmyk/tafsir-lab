@@ -30,6 +30,7 @@ import { PenLine, Highlighter, Eraser, Undo2, X } from "lucide-react";
 import {
   type Pt, type InkStroke,
   normPts, hitTest, drawSmooth, strokeSurface, mergeServerInk,
+  strokeBottom, inkCanvasSize,
   type InkSeen, noteInkVersions,
 } from "@/lib/ink";
 
@@ -49,6 +50,15 @@ const SAVE_DEBOUNCE   = 1200;
 const OTHERS_POLL_MS  = 20000;
 
 const OPACITY: Record<"pen" | "highlight", number> = { pen: 1, highlight: 0.4 };
+
+/* How far down each committed stroke reaches. Strokes are never changed in
+   place, so it is worked out once; entries go when their strokes do. */
+const bottoms = new WeakMap<InkStroke, number>();
+function bottomOf(s: InkStroke): number {
+  let b = bottoms.get(s);
+  if (b === undefined) bottoms.set(s, b = strokeBottom(normPts(s.points as unknown[]), s.width));
+  return b;
+}
 
 // ── Component ──────────────────────────────────────────────────────────────
 
@@ -106,22 +116,32 @@ export default function EditorInkLayer({ pageId }: Props) {
     const parent = canvas?.parentElement;
     if (!canvas || !parent) return;
 
-    const dpr  = window.devicePixelRatio || 1;
     const cssW = parent.clientWidth;
-    const cssH = parent.scrollHeight; // full content height — scrolls with text
-    if (!cssW || !cssH) return;
+    if (!cssW) return;
 
-    const w = Math.round(cssW * dpr);
-    const h = Math.round(cssH * dpr);
+    const activeWidth = activeToolRef.current === "highlight" ? HIGHLIGHT_WIDTH : PEN_WIDTH;
+    let inkBottom = isDrawingRef.current ? strokeBottom(activePtsRef.current, activeWidth) : 0;
+    for (const s of strokesRef.current) inkBottom = Math.max(inkBottom, bottomOf(s));
+    for (const layer of othersRef.current) {
+      for (const s of layer.strokes) inkBottom = Math.max(inkBottom, bottomOf(s));
+    }
+
+    /* As tall as the ink, and nothing without any (lib/ink inkCanvasSize).
+       Never from scrollHeight: that counts this canvas, so it could not shrink. */
+    const { cssH, w, h, scale } = inkCanvasSize({
+      cssW, contentH: parent.clientHeight, inkBottom, dpr: window.devicePixelRatio || 1,
+    });
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width  = w;
       canvas.height = h;
-      canvas.style.height = `${cssH}px`;
     }
+    const styleH = `${cssH}px`;
+    if (canvas.style.height !== styleH) canvas.style.height = styleH;
+    if (!cssH) return;
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
 
     // Collaborators' editor ink — EXACT stored opacity (no viewer-side
@@ -143,8 +163,7 @@ export default function EditorInkLayer({ pageId }: Props) {
     if (isDrawingRef.current && activePtsRef.current.length > 0) {
       const t = activeToolRef.current;
       drawSmooth(
-        ctx, activePtsRef.current, colorRef.current,
-        t === "highlight" ? HIGHLIGHT_WIDTH : PEN_WIDTH,
+        ctx, activePtsRef.current, colorRef.current, activeWidth,
         OPACITY[t], t === "pen",
       );
     }
@@ -485,8 +504,9 @@ export default function EditorInkLayer({ pageId }: Props) {
 
   return (
     <>
-      {/* Display-only canvas — all input arrives via the editor container */}
-      <canvas ref={canvasRef} className="editor-ink-canvas" />
+      {/* Display-only canvas — all input arrives via the editor container.
+          Nothing until there is ink; render() sizes it from then on. */}
+      <canvas ref={canvasRef} className="editor-ink-canvas" width={0} height={0} style={{ height: 0 }} />
 
       {/* Tool pill — appears on first pen touch, dismissible, zero chrome
           while typing */}
