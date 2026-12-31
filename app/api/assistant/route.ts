@@ -36,6 +36,7 @@ import * as LLM from "@/lib/tafsir/llm";
 import { parseReference, findReference } from "@/lib/quran-search";
 import * as Qaf from "@/lib/qaf";
 import { tidyCites } from "@/lib/lab-markdown";
+import { cutBack, declined, joiner, withoutRepeat } from "@/lib/lab-continue";
 import { memoryLimit } from "@/lib/rate-limit";
 import { ASKS_PER_HOUR, waitText } from "@/lib/lab-limits";
 
@@ -114,6 +115,8 @@ interface Found {
   url?: string; printedUrl?: string;
   /** The part the model reads, where that is not simply the beginning. */
   read?: string;
+  /** The same part as the book spells it. */
+  quote?: string;
 }
 
 const fromQaf = (p: Qaf.QafPassage): Found => ({
@@ -130,6 +133,87 @@ const fromOwn = (h: Search.VerseTafsir): Found => ({
 const fail = (status: number, error: string) =>
   new Response(JSON.stringify({ error }), { status, headers: { "Content-Type": "application/json" } });
 
+const NDJSON = {
+  "Content-Type": "application/x-ndjson; charset=utf-8",
+  "Cache-Control": "no-store",
+  // Some proxies buffer, which would collapse the point of streaming.
+  "X-Accel-Buffering": "no",
+};
+
+/**
+ * The rest of an answer that ran out of room.
+ *
+ * From the passages the answer was written from, which come back with it.
+ * Searching again could find others, and then [2] in the second half would not
+ * be [2] in the first.
+ */
+function goOnWith(q: string, soFar: string, sent: unknown, open: string | undefined, history: LLM.ChatTurn[]): Response {
+  const passages: LLM.Passage[] = (Array.isArray(sent) ? sent : []).slice(0, 12).flatMap((p) => {
+    const { n, sourceName, verseKey, language, content } = (p ?? {}) as Record<string, unknown>;
+    if (!Number.isInteger(n) || typeof content !== "string" || !content.trim()) return [];
+    return [{
+      n: n as number, sourceName: String(sourceName ?? "").slice(0, 300), verseKey: verseRef(verseKey) ?? "",
+      language: language === "ar" ? "ar" : "en",
+      // As the first half read them: a page of their notes whole, Arabic unmarked.
+      content: (language === "ar" ? withoutMarks(content) : content).slice(0, LLM.aboutOwnMaterial(q) ? 4000 : LLM_MAX_CHARS_EACH),
+    }];
+  });
+  const stream = new ReadableStream({
+    async start(controller) {
+      const enc = new TextEncoder();
+      const send = (obj: unknown) => controller.enqueue(enc.encode(JSON.stringify(obj) + "\n"));
+      try {
+        send({ step: "answer", detail: "Going on" });
+        const number = await keptToSurah(q, history, open, undefined).catch(() => null);
+        const ctx = number && await surahContext(number);
+        const surah = ctx && ctx.verses ? { number: ctx.number, name: await surahNameOf(ctx.number), verses: ctx.verses } : undefined;
+
+        /* The first words are held back until it is plain whether they say the
+           last sentence over again, which has to be taken out before it shows. */
+        const HOLD = 200;
+        let raw = "", rest = "", started = false, cut = false;
+        const start = () => {
+          const own = withoutRepeat(soFar, raw);
+          rest = own ? joiner(soFar, /^\s*\n/.test(raw) ? `\n${own}` : own) + own : "";
+          started = true;
+          if (rest) send({ token: rest });
+        };
+        for await (const piece of LLM.goOn(q, soFar, passages, {
+          surah,
+          onWait: (s) => send({ step: "answer", detail: `Busy just now. Going on in about ${Math.ceil(s / 5) * 5} seconds` }),
+          onCut: () => { cut = true; },
+        })) {
+          if (started) { rest += piece; send({ token: piece }); continue; }
+          raw += piece;
+          if (raw.length >= HOLD) start();
+        }
+        if (!started) {
+          if (declined(raw)) throw new Error("the model would not go on");
+          start();
+        }
+
+        const whole = tidyCites(soFar + rest, Math.max(0, ...passages.map((p) => p.n)));
+        const cite = LLM.checkCitations(whole, passages);
+        send({ answerEnd: {
+          text: cut && rest.trim() ? cutBack(whole) : whole, more: cut,
+          // Only what can be judged here: a note of theirs is not sent back.
+          warning: passages.length && cite.invalid.length
+            ? "Part of this answer points to a source that was not found. Treat that part with care." : undefined,
+        } });
+        send({ done: true });
+      } catch (err) {
+        console.error("[assistant]", err instanceof Error ? err.message : "failed");
+        send({ done: true, note: err instanceof LLM.LimitError
+          ? `Lab AI has written all it can for now. Try again in ${waitText(err.retryAfter)}.`
+          : "Lab AI could not go on just now. Try again in a moment." });
+      } finally {
+        try { controller.close(); } catch { /* already closed */ }
+      }
+    },
+  });
+  return new Response(stream, { headers: NDJSON });
+}
+
 export async function POST(req: NextRequest) {
   let userId: string;
   try {
@@ -140,7 +224,7 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({})) as {
     question?: unknown; verseKey?: unknown; history?: unknown; scope?: unknown;
-    pageId?: unknown; surahName?: unknown;
+    pageId?: unknown; surahName?: unknown; soFar?: unknown; passages?: unknown;
   };
 
   /* Prior turns, so a follow-up ("what about the second view?") has something
@@ -176,6 +260,11 @@ export async function POST(req: NextRequest) {
 
   const q = question.slice(0, MAX_QUESTION);
   const scope = Qaf.asScope(body.scope);
+
+  const soFar = typeof body.soFar === "string" ? body.soFar.slice(-20_000) : "";
+  if (soFar.trim()) {
+    return goOnWith(q, soFar, body.passages, placeName(body.surahName), history);
+  }
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -283,7 +372,7 @@ export async function POST(req: NextRequest) {
         /* One list, in the order the model is given it, so passage 3 is the
            same thing to the model, the citation and the reader. */
         const worded: Found[] = (words?.found ?? []).map((h) => ({
-          ...fromQaf(h.passage), read: withoutMarks(h.excerpt),
+          ...fromQaf(h.passage), read: withoutMarks(h.excerpt), quote: h.excerpt.trim(),
         }));
         const picked = words ? worded.slice(0, words.max)
           : [...chosen.qaf.map(fromQaf), ...chosen.own.map(fromOwn)];
@@ -295,19 +384,20 @@ export async function POST(req: NextRequest) {
 
         // ── 3a. Nothing to read from: talk, or teach without sources ─────
         if (!picked.length && !usedNotes.length) {
-          let spoke = false;
+          let spoke = false, said = "", cut = false;
           if (mode !== "none") {
             send({ step: "answer", detail: plan.chat ? "Replying" : "No passage found, so answering without one" });
             send({ answerStart: { mode, cites: [] } });
             try {
-              for await (const piece of LLM.converse(q, history, place)) {
-                spoke = true;
+              for await (const piece of LLM.converse(q, history, place, () => { cut = true; })) {
+                spoke = true; said += piece;
                 send({ token: piece });
               }
             } catch (err) {
               console.error("[assistant]", err instanceof Error ? err.message : "failed");
               if (!spoke) { send({ done: true, note: generationFailure(err) }); return; }
             }
+            if (cut) send({ answerEnd: { text: cutBack(said), more: true } });
           }
           send({ done: true, note: aboutNotes
             ? "There is nothing written on this page or in your notes about that yet."
@@ -318,6 +408,7 @@ export async function POST(req: NextRequest) {
         // ── 3b. Answer from the passages ─────────────────────────────────
         const show = (p: Found) => ({
           sourceName: p.sourceName, verseKey: p.verseKey, language: p.language,
+          slug: p.book ? undefined : p.slug, quote: p.quote,
           book: p.book, author: p.author, at: p.at, url: p.url, printedUrl: p.printedUrl,
           text: p.content.length > SHOWN_CHARS ? `${p.content.slice(0, SHOWN_CHARS)}…` : p.content,
         });
@@ -340,11 +431,11 @@ export async function POST(req: NextRequest) {
 
         send({ step: "answer", detail: "Writing" });
         send({ answerStart: { mode, cites: numbered.map((p, i) => ({
-          n: p.n, sourceName: p.sourceName, verseKey: p.verseKey,
-          ...(picked[i] ? show(picked[i]) : {}),
+          n: p.n,
+          ...(picked[i] ? show(picked[i]) : { sourceName: p.sourceName, verseKey: p.verseKey, quote: p.content }),
         })) } });
 
-        let full = "", problem: string | undefined;
+        let full = "", problem: string | undefined, cut = false;
         try {
           if (mode === "none") throw new Error("no model configured");
           const waiting = (s: number) =>
@@ -358,7 +449,7 @@ export async function POST(req: NextRequest) {
                 })
             : LLM.answer(q, numbered, history, waiting,
                 surah?.ctx.verses ? { name: surah.name, number: surah.number, verses: surah.ctx.verses } : undefined,
-                words?.brief);
+                words?.brief, () => { cut = true; });
           for await (const piece of writing) {
             full += piece;
             send({ token: piece });
@@ -382,12 +473,13 @@ export async function POST(req: NextRequest) {
         }
 
         if (full) {
+          if (cut) full = cutBack(full);
           // Checked, not assumed. A [7] pointing at a passage that was never
           // supplied is exactly the failure a reader cannot catch.
           const cite = LLM.checkCitations(tidyCites(full, numbered.length), numbered);
           const quoted = words?.brief ? restoreQuotes(tidyCites(full, numbered.length), picked.map((p) => p.content)) : null;
           send({ answerEnd: {
-            text: quoted?.text,
+            text: quoted?.text ?? (cut ? full : undefined), more: cut,
             cited: cite.cited, invalid: cite.invalid,
             warning: cite.invalid.length
               ? "Part of this answer points to a source that was not found. Treat that part with care."
@@ -410,11 +502,6 @@ export async function POST(req: NextRequest) {
   });
 
   return new Response(stream, {
-    headers: {
-      "Content-Type": "application/x-ndjson; charset=utf-8",
-      "Cache-Control": "no-store",
-      // Some proxies buffer, which would collapse the point of streaming.
-      "X-Accel-Buffering": "no",
-    },
+    headers: NDJSON,
   });
 }

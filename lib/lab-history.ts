@@ -7,6 +7,7 @@
  * questions to the next.
  */
 import type { Turn } from "@/lib/lab-chat";
+import { cutBack } from "@/lib/lab-continue";
 import { KEEP_CHATS, KEEP_TURNS } from "@/lib/lab-limits";
 
 const PREFIX = "tl-lab-chat:";
@@ -35,6 +36,9 @@ function lighter(turns: Turn[]): Turn[] {
   });
 }
 
+/** What an answer that ran out of room used to say, before there was a button. */
+const OLD_ENDING = /…?\s*\*That is as much as one answer holds\. Ask me to go on\.\*\s*$/;
+
 /** A saved chat, or null. Reads the shapes older versions wrote. */
 export function readChat(id: string, raw: string | null): Chat | null {
   try {
@@ -51,6 +55,7 @@ export function readChat(id: string, raw: string | null): Chat | null {
       turns: turns.map((t) => ({
         ...t, running: false,
         cites: t.cites ?? [], others: t.others ?? [], sentences: t.sentences ?? [],
+        ...(OLD_ENDING.test(t.text ?? "") ? { text: cutBack(t.text.replace(OLD_ENDING, "")), more: true } : {}),
       })),
     };
   } catch { return null; }

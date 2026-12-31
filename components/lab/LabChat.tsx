@@ -29,11 +29,12 @@ import type { Scope } from "@/lib/qaf";
 import { carry, takeCarried } from "@/lib/lab-carry";
 import { asksToEditPage, asksToReadBoard } from "@/lib/lab-intent";
 import { describe, type PageEdit } from "@/lib/page-edit/edit";
+import type { Piece } from "@/lib/lab-pieces";
 import { pushWithSplash } from "@/lib/nav-splash";
 import type { PageEditing } from "@/components/workspace/editor/pageEditing";
 import { labelForStep, orbForStep } from "@/lib/orb-state";
 import { useDismissable } from "@/lib/use-dismissable";
-import { dropOldModel, followReply, historyOf, newTurn, stopTurn, type Turn } from "@/lib/lab-chat";
+import { dropOldModel, followReply, historyOf, newTurn, resumed, stillMore, stopTurn, type Turn } from "@/lib/lab-chat";
 import { chatForPage, deleteChat, listChats, newChat, saveChat, type Chat } from "@/lib/lab-history";
 import "./lab.css";
 
@@ -50,6 +51,8 @@ interface Props extends OfferProps {
   editing?: PageEditing;
   /** Show the document, when the board or the Mushaf is in its place. */
   onShowNotes?: () => void;
+  /** Put a card in the notes. Absent when there is no document to add to. */
+  onAdd?: (p: Piece) => boolean;
   onClose: () => void;
 }
 
@@ -63,7 +66,7 @@ const post = (url: string, body: object, signal: AbortSignal) => fetch(url, {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal,
 }).catch(() => null);
 
-export default function LabChat({ owner, pageId, place, hadith = false, alone = false, onAddToEditor, onAddToBoard, editing, onShowNotes, onClose }: Props) {
+export default function LabChat({ owner, pageId, place, hadith = false, alone = false, onAdd, onAddToBoard, editing, onShowNotes, onClose }: Props) {
   const router = useRouter();
   const [chat, setChat] = useState<Chat>(() => newChat(owner, pageId, place));
   const [chats, setChats] = useState<Chat[]>([]);
@@ -242,6 +245,22 @@ export default function LabChat({ owner, pageId, place, hadith = false, alone = 
     return () => clearTimeout(t);
   }, [pageId]);
 
+  /** The rest of an answer that ran out of room, written on to its end. */
+  const goOn = async (t: Turn) => {
+    if (busy) return;
+    const { signal } = abort.current = new AbortController();
+    unsaved.current = true;
+    const change = (fn: (x: Turn) => Turn) => patch(t.id, fn);
+    change(resumed);
+    await followReply(await post("/api/assistant", {
+      question: t.question, soFar: t.text, history: historyOf(turns.filter((x) => x.id !== t.id)),
+      surahName: chat.place ?? undefined,
+      // What it was written from, so that [2] is still the same book.
+      passages: t.cites.map((c) => ({ ...c, content: c.quote ?? c.text ?? t.boardText, text: undefined, quote: undefined })),
+    }, signal), change, signal);
+    change(stillMore);
+  };
+
   const stop = () => {
     abort.current?.abort();
     setChat((c) => ({ ...c, turns: c.turns.map(stopTurn) }));
@@ -342,7 +361,8 @@ export default function LabChat({ owner, pageId, place, hadith = false, alone = 
                       <LabAnswer
                         turn={t}
                         onRetry={last && !busy ? () => void ask(t.question, true) : undefined}
-                        onAddToNotes={onAddToEditor ? () => onAddToEditor(t.text, t.cites) : undefined}
+                        onContinue={last && !busy ? () => void goOn(t) : undefined}
+                        onAdd={onAdd}
                       />
                     )}
                     {t.sentences.length > 0 && <LabQuotes turn={t} />}
@@ -352,7 +372,7 @@ export default function LabChat({ owner, pageId, place, hadith = false, alone = 
                     {last && !t.running && !t.text && !proposals[t.id] && (
                       <button type="button" className="lab-again" onClick={() => void ask(t.question, true)}>Ask again</button>
                     )}
-                    <LabOffers turn={t} onAddToEditor={onAddToEditor} onAddToBoard={onAddToBoard} />
+                    <LabOffers turn={t} onAddToBoard={onAddToBoard} />
                   </div>
                 </article>
               );

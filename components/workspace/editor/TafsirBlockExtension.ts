@@ -23,6 +23,9 @@ export const TafsirBlockExtension = Node.create({
          the whole commentary. Attribution has to say so — quoting a fragment
          as if it were the full entry misrepresents the source. */
       partial:     { default: false },
+      /* A passage from a book that is not one of our tafsīrs (sourceSlug
+         "book", from Lab AI): no āyah it is filed under, but a page to open. */
+      url:         { default: "" },
     };
   },
 

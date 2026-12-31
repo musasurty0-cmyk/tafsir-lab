@@ -134,6 +134,20 @@ button.as-cite:hover { background: var(--accent); color: var(--bg-elev); }
 .lab-quotes blockquote { margin: 0; padding: 16px 18px; border-radius: 18px; background: var(--panel); }
 .lab-quotes cite { display: block; margin-top: 8px; font-style: normal; font-size: 13px; color: var(--ink-3); }
 
+/* What an answer stands on, to put in the notes a card at a time */
+.lab-more { align-self: flex-start; padding: 0 20px; }
+.lab-add { width: 100%; padding: 14px 18px 8px; border-radius: 18px; background: var(--panel); animation: lab-rise 240ms var(--ease-overlay) both; }
+.lab-add-head { margin: 0 0 4px; font-size: 13px; color: var(--ink-3); }
+.lab-add ul { margin: 0; padding: 0; list-style: none; }
+.lab-add-row { display: flex; align-items: center; gap: 12px; min-height: 54px; }
+.lab-add-icon { flex: none; color: var(--accent-ink); }
+.lab-add-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.4; }
+.lab-add-name > * { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lab-add-name strong { font-size: 14px; font-weight: 600; }
+.lab-add-name span { font-size: 12.5px; color: var(--ink-3); }
+.lab-add-go { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 13px; border: 0; border-radius: 11px; background: var(--panel-2); color: var(--ink); font-size: 13.5px; font-weight: 550; }
+.lab-add-go[data-added] { background: none; color: var(--accent-ink); }
+
 /* Offers to write into the reader's page, and the board read back */
 .lab-act, .lab-board-read { width: 100%; padding: 16px 18px; border-radius: 18px; background: var(--panel); display: flex; flex-direction: column; gap: 6px; }
 .lab-act[data-done="true"] { background: var(--accent-soft); }

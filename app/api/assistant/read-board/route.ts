@@ -22,6 +22,7 @@ import { NextRequest } from "next/server";
 import { getSession } from "@/lib/session";
 import * as LLM from "@/lib/tafsir/llm";
 import { transcribeBoard } from "@/lib/tafsir/vision";
+import { cutBack } from "@/lib/lab-continue";
 import type { Passage } from "@/lib/tafsir/answer";
 
 /** A PNG bigger than this is refused rather than posted to a vision API. */
@@ -124,14 +125,16 @@ export async function POST(req: NextRequest) {
           },
         });
 
-        let spoke = false;
+        let spoke = false, said = "", cut = false;
         try {
           for await (const piece of LLM.answer(
             question || "What does this say?", [passage], history,
+            undefined, undefined, undefined, () => { cut = true; },
           )) {
-            spoke = true;
+            spoke = true; said += piece;
             send({ token: piece });
           }
+          if (cut) send({ answerEnd: { text: cutBack(said), more: true } });
         } catch {
           send({ step: "answer", state: "degraded", detail: "Lab AI could not write an answer, but the reading above is yours" });
         }

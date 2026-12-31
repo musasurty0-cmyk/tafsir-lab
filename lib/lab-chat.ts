@@ -11,6 +11,10 @@ export interface Source {
   /** Set for a passage from Qaf; ours has only its name and verse. */
   book?: string; author?: string; at?: string;
   url?: string; printedUrl?: string;
+  /** Which tafsīr of ours it is, so it can be put in a page as a card. */
+  slug?: string;
+  /** Just the report or lines that matter, where the passage is a whole page. */
+  quote?: string;
 }
 export interface CiteRef extends Source { n: number }
 
@@ -30,6 +34,10 @@ export interface Turn {
   error?:    string;
   /** Transcribed handwriting, when this turn read the board. */
   boardText?: string;
+  /** It ran out of room, and can be gone on with. */
+  more?:     boolean;
+  /** Being gone on with, from this many characters. */
+  from?:     number;
   running:   boolean;
 }
 
@@ -39,7 +47,15 @@ export const newTurn = (question: string): Turn => ({
 
 /** The reader pressed Stop, or left while it was writing. */
 export const stopTurn = (t: Turn): Turn =>
-  t.running ? { ...t, running: false, note: "Stopped." } : t;
+  t.running ? { ...t, running: false, note: "Stopped.", more: t.from === t.text.length || undefined } : t;
+
+/** Set to go on from the end of what is there. */
+export const resumed = (t: Turn): Turn =>
+  ({ ...t, running: true, more: undefined, from: t.text.length, note: undefined, error: undefined, step: undefined });
+
+/** Nothing came of going on, so it can still be asked for. */
+export const stillMore = (t: Turn): Turn =>
+  t.from === t.text.length && !t.running ? { ...t, more: true } : t;
 
 /** The conversation so far, so a follow-up has something to refer to. */
 export function historyOf(turns: Turn[]) {
@@ -70,7 +86,9 @@ export function applyEvent(t: Turn, ev: Record<string, unknown>): Turn {
     next.text = "";
   }
   if (ev.answerEnd) {
-    const end = ev.answerEnd as { warning?: string; text?: string };
+    const end = ev.answerEnd as { warning?: string; text?: string; more?: boolean };
+    next.more = end.more || undefined;
+    next.from = undefined;
     if (end.warning) next.warning = end.warning;
     // The same answer, with its quotations put back as the books spell them.
     if (end.text) next.text = end.text;

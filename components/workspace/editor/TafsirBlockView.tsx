@@ -48,7 +48,8 @@ export default function TafsirBlockView({
   deleteNode,
   selected,
 }: NodeViewProps) {
-  const { verseKey, contentHtml, sourceName, sourceSlug, partial } = node.attrs as {
+  const { verseKey, contentHtml, sourceName, sourceSlug, partial, url } = node.attrs as {
+    url?:        string;
     verseKey:    string;
     contentHtml: string;
     partial:     boolean;
@@ -56,6 +57,7 @@ export default function TafsirBlockView({
     sourceSlug?: string;
   };
   const slug = sourceSlug || "ibn-kathir-en";
+  const book = slug === "book";
 
   const [fetching,   setFetching]   = useState(() => !contentHtml);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -163,8 +165,13 @@ export default function TafsirBlockView({
           {/* Header */}
           <div className="tafsir-block-head">
             <div className="tafsir-block-meta">
-              <span className="tafsir-block-ref">{verseKey}</span>
-              {sources.length > 0 ? (
+              {verseKey && <span className="tafsir-block-ref">{verseKey}</span>}
+              {/* A book of its own has no other tafsīr to be switched to. */}
+              {book ? (
+                url && /^https:\/\//.test(url)
+                  ? <a className="tafsir-block-book" href={url} target="_blank" rel="noopener noreferrer" title="Open the book" dir="auto">{sourceName}</a>
+                  : <span className="tafsir-block-book" dir="auto">{sourceName}</span>
+              ) : sources.length > 0 ? (
                 <select
                   className="tafsir-block-source-select"
                   value={slug}
@@ -197,7 +204,7 @@ export default function TafsirBlockView({
               {/* An excerpt must say it is one — including once the catalog has
                   loaded and the name moved into the picker, which is exactly
                   when the marker used to disappear. */}
-              {partial && <span className="tafsir-block-partial"> · excerpt</span>}
+              {partial && !book && <span className="tafsir-block-partial"> · excerpt</span>}
             </div>
             <button
               className="tafsir-block-tool tafsir-block-tool--danger"

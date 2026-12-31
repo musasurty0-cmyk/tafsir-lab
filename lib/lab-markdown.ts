@@ -34,7 +34,8 @@ export type Block =
   | { t: "p";  kids: Inline[] }
   | { t: "h";  level: 3 | 4 | 5; kids: Inline[] }
   | { t: "ul"; items: Inline[][] }
-  | { t: "ol"; items: Inline[][] };
+  /** `start` where it does not begin at 1: a list with something between its items. */
+  | { t: "ol"; items: Inline[][]; start?: number };
 
 /* Bold is matched before italic so `**x**` is never read as an empty pair of
    italics wrapped around nothing. Citations are capped at two digits: a
@@ -83,7 +84,7 @@ export function parseInline(src: string): Inline[] {
 export function parseBlocks(src: string): Block[] {
   const blocks: Block[] = [];
   let para: string[] = [];
-  let list: { ordered: boolean; items: string[] } | null = null;
+  let list: { ordered: boolean; items: string[]; start: number } | null = null;
 
   const flushPara = () => {
     if (!para.length) return;
@@ -94,7 +95,7 @@ export function parseBlocks(src: string): Block[] {
   const flushList = () => {
     if (!list) return;
     blocks.push(list.ordered
-      ? { t: "ol", items: list.items.map(parseInline) }
+      ? { t: "ol", items: list.items.map(parseInline), ...(list.start > 1 ? { start: list.start } : {}) }
       : { t: "ul", items: list.items.map(parseInline) });
     list = null;
   };
@@ -117,15 +118,15 @@ export function parseBlocks(src: string): Block[] {
     /* The space after the marker is what separates a bullet from *italics*
        opening a line, and from `**Bold:**` opening one. */
     const bullet  = /^\s*[*-]\s+(.*)$/.exec(line);
-    const ordered = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+    const ordered = /^\s*(\d+)[.)]\s+(.*)$/.exec(line);
     if (bullet || ordered) {
       flushPara();
       const isOrdered = ordered !== null;
       if (!list || list.ordered !== isOrdered) {
         flushList();
-        list = { ordered: isOrdered, items: [] };
+        list = { ordered: isOrdered, items: [], start: ordered ? Number(ordered[1]) : 1 };
       }
-      list.items.push((bullet ? bullet[1] : ordered![1]).trim());
+      list.items.push((bullet ? bullet[1] : ordered![2]).trim());
       continue;
     }
 

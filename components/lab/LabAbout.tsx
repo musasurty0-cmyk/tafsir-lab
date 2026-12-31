@@ -20,7 +20,9 @@ export default function LabAbout({ onDone }: { onDone: () => void }) {
         Tell it to change the notes you have open, or name another page:
         &ldquo;make every āyah a card, keep the headings, delete everything
         else&rdquo;. It can add āyah cards, remove, move, and make headings. It
-        shows you the change first, and it never rewrites your words.
+        shows you the change first, and it never rewrites your words. From an
+        answer you can add its āyāt, tafsīr and passages as cards. What the AI
+        wrote itself is never put in your notes.
       </p>
 
       <h3>Limits</h3>

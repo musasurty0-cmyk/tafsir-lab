@@ -157,7 +157,7 @@ export class LimitError extends Error {
   }
 }
 
-async function* readStream(res: Response): AsyncGenerator<string> {
+async function* readStream(res: Response, onCut?: () => void): AsyncGenerator<string> {
   const reader = res.body!.getReader();
   const dec = new TextDecoder();
   let buf = "";
@@ -176,12 +176,9 @@ async function* readStream(res: Response): AsyncGenerator<string> {
         const j = JSON.parse(payload);
         const piece = j.choices?.[0]?.delta?.content;
         if (piece) yield piece as string;
-        /* Out of room: the reply stopped mid-sentence ("while the second part
-           (wa iyy"), which read as the app breaking. Say it stopped. */
-        if (j.choices?.[0]?.finish_reason === "length") {
-          yield "…\n\n*That is as much as one answer holds. Ask me to go on.*";
-          return;
-        }
+        /* Out of room, which is often inside a word. The caller says so, and
+           offers to go on (lib/lab-continue). */
+        if (j.choices?.[0]?.finish_reason === "length") { onCut?.(); return; }
       } catch { /* keep-alive frame */ }
     }
   }
@@ -189,7 +186,7 @@ async function* readStream(res: Response): AsyncGenerator<string> {
 
 async function* streamOpenAICompatible(
   url: string, key: string, model: string,
-  messages: { role: string; content: string }[], maxTokens: number,
+  messages: { role: string; content: string }[], maxTokens: number, onCut?: () => void,
 ): AsyncGenerator<string> {
   const res = await fetch(url, {
     method: "POST",
@@ -197,7 +194,7 @@ async function* streamOpenAICompatible(
     body: JSON.stringify({ model, messages, stream: true, temperature: 0.2, max_tokens: maxTokens }),
   });
   if (!res.ok || !res.body) throw new Error(`llm ${res.status}`);
-  yield* readStream(res);
+  yield* readStream(res, onCut);
 }
 
 /* ── Groq: one allowance per model ─────────────────────────────────────────
@@ -239,7 +236,7 @@ const restingUntil = new Map<string, number>();
 
 async function* streamGroq(
   job: Job, messages: { role: string; content: string }[],
-  patience: number, maxTokens: number, onWait?: (seconds: number) => void,
+  patience: number, maxTokens: number, onWait?: (seconds: number) => void, onCut?: () => void,
 ): AsyncGenerator<string> {
   const models = modelsFor(job);
   for (let waited = 0; ;) {
@@ -260,7 +257,7 @@ async function* streamGroq(
       });
       if (res.ok && res.body) {
         if (job === "answer") console.info("[assistant] answered by", model);
-        yield* readStream(res);
+        yield* readStream(res, onCut);
         return;
       }
       const less = res.status === 429
@@ -288,7 +285,7 @@ async function* streamGroq(
 }
 
 async function* streamGemini(
-  key: string, messages: { role: string; content: string }[],
+  key: string, messages: { role: string; content: string }[], onCut?: () => void,
 ): AsyncGenerator<string> {
   // Gemini has no system role; the instruction goes in systemInstruction.
   const sys = messages.find((m) => m.role === "system")?.content ?? "";
@@ -327,6 +324,7 @@ async function* streamGemini(
         const j = JSON.parse(t.slice(5).trim());
         const piece = j.candidates?.[0]?.content?.parts?.[0]?.text;
         if (piece) yield piece as string;
+        if (j.candidates?.[0]?.finishReason === "MAX_TOKENS") { onCut?.(); return; }
       } catch { /* partial frame */ }
     }
   }
@@ -359,17 +357,17 @@ A few sentences, conversational. No headings, no bullet lists, no citations.`;
 /** Route a finished message list to whichever provider is configured. */
 async function* dispatch(
   messages: { role: string; content: string }[],
-  { job = "answer", patience = 25, maxTokens = 1200, onWait }:
-  { job?: Job; patience?: number; maxTokens?: number; onWait?: (seconds: number) => void } = {},
+  { job = "answer", patience = 25, maxTokens = 1200, onWait, onCut }:
+  { job?: Job; patience?: number; maxTokens?: number; onWait?: (seconds: number) => void; onCut?: () => void } = {},
 ): AsyncGenerator<string> {
   const p = provider();
 
   if (p === "groq") {
-    yield* streamGroq(job, messages, patience, maxTokens, onWait);
+    yield* streamGroq(job, messages, patience, maxTokens, onWait, onCut);
     return;
   }
   if (p === "gemini") {
-    yield* streamGemini(process.env.GEMINI_API_KEY!, messages);
+    yield* streamGemini(process.env.GEMINI_API_KEY!, messages, onCut);
     return;
   }
   if (p === "openai-compatible") {
@@ -377,7 +375,7 @@ async function* dispatch(
       `${process.env.OPENAI_BASE_URL!.replace(/\/+$/, "")}/chat/completions`,
       process.env.OPENAI_API_KEY!,
       process.env.OPENAI_MODEL ?? "gpt-4o-mini",
-      messages, maxTokens,
+      messages, maxTokens, onCut,
     );
     return;
   }
@@ -387,11 +385,32 @@ async function* dispatch(
 /** Streams the answer. Yields text pieces as they arrive. */
 export async function* answer(
   question: string, passages: Passage[], history: ChatTurn[] = [],
-  onWait?: (seconds: number) => void, surah?: AskedSurah, brief?: string,
+  onWait?: (seconds: number) => void, surah?: AskedSurah, brief?: string, onCut?: () => void,
 ): AsyncGenerator<string> {
   /* One full answer is most of a model's minute, so a quick second question
      waits up to 40 of the route's 60 seconds, and is told so. */
-  yield* dispatch(buildPrompt(question, passages, history, surah, brief), { patience: 40, onWait, maxTokens: 1200 });
+  yield* dispatch(buildPrompt(question, passages, history, surah, brief), { patience: 40, onWait, onCut, maxTokens: 1200 });
+}
+
+/** The most of an answer read back to go on from. Its end is what matters. */
+const SO_FAR_CHARS = 3500;
+
+/** The rest of an answer that ran out of room, from the same passages. */
+export async function* goOn(
+  question: string, soFar: string, passages: Passage[],
+  { surah, onWait, onCut }: { surah?: AskedSurah; onWait?: (seconds: number) => void; onCut?: () => void } = {},
+): AsyncGenerator<string> {
+  const asked = passages.length
+    ? buildPrompt(question, passages, [], surah)
+    : [{ role: "system", content: CHAT_SYSTEM }, { role: "user", content: question }];
+  /* In the reader's turn rather than as something the model has said: gpt-oss
+     took "go on" after its own words for a trick, and would not. */
+  const last = asked[asked.length - 1];
+  const written = soFar.length > SO_FAR_CHARS ? `…${soFar.slice(-SO_FAR_CHARS)}` : soFar;
+  yield* dispatch([...asked.slice(0, -1), {
+    role: "user",
+    content: `${last.content}\n\n---\n\nThe first part of the answer is written, and the reader has it:\n\n${written.trim()}\n\n---\n\nWrite only the second part, to be put straight after it. Begin with the next sentence. Repeat nothing from the first part, do not sum it up, and do not mention that there are two parts. Keep the same numbers for the passages, and go on with any numbered list from where it is. Start a new line for a new paragraph, heading or list item. When what is left is said, stop.`,
+  }], { patience: 40, onWait, onCut, maxTokens: 1200 });
 }
 
 /** A whole reply at once, for a caller that has its own instructions. */
@@ -425,7 +444,7 @@ export interface OpenPlace {
  * none and must not pretend otherwise.
  */
 export async function* converse(
-  question: string, history: ChatTurn[] = [], place: OpenPlace = {},
+  question: string, history: ChatTurn[] = [], place: OpenPlace = {}, onCut?: () => void,
 ): AsyncGenerator<string> {
   const where = place.verseKey
     ? `The reader is on ${place.surahName ?? "the Qur'an"}, verse ${place.verseKey}.`
@@ -441,7 +460,7 @@ export async function* converse(
   }
   messages.push({ role: "user", content: question });
 
-  yield* dispatch(messages, { job: "chat", maxTokens: 400 });
+  yield* dispatch(messages, { job: "chat", maxTokens: 400, onCut });
 }
 
 /**

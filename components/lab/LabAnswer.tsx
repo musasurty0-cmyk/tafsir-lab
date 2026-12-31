@@ -8,12 +8,16 @@
  * marked rather than drawn as though it were real, because that is the one
  * failure a reader cannot catch unaided.
  */
-import { Fragment, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Check, Copy, FilePlus2, RotateCcw } from "lucide-react";
+import ThinkingOrb from "@/components/ThinkingOrb";
 import { parseBlocks, mostlyArabic, type Block, type Inline } from "@/lib/lab-markdown";
 import { splitVerseRefs, type VerseRef } from "@/lib/verse-refs";
 import { useTypedText } from "@/lib/use-typed-text";
 import { answerForCopy, type CiteRef, type Turn } from "@/lib/lab-chat";
+import { asksForBoard, asksForNotes } from "@/lib/lab-intent";
+import { piecesOf, type Piece } from "@/lib/lab-pieces";
+import LabAdd from "./LabAdd";
 import LabSources, { sourceCount, sourceRowId } from "./LabSources";
 import LabVerse from "./LabVerse";
 
@@ -60,24 +64,31 @@ function Words({ kids, cites, onCite, onVerse }: {
   });
 }
 
-export default function LabAnswer({ turn, onRetry, onAddToNotes }: {
+export default function LabAnswer({ turn, onRetry, onContinue, onAdd }: {
   turn: Turn;
   /** Only the last answer can be asked again. */
   onRetry?: () => void;
-  /** False when there was nowhere to put it. */
-  onAddToNotes?: () => boolean;
+  /** Write the rest of an answer that ran out of room. */
+  onContinue?: () => void;
+  /** Put a card in the notes. False when there was nowhere to put it. */
+  onAdd?: (p: Piece) => boolean;
 }) {
   const shown = useTypedText(turn.text, turn.running);
   /* The caret outlives `running`: the stream closes before the last buffered
      letters are typed, and losing it mid-word looks like the answer was cut. */
   const typing = turn.running || shown.length < turn.text.length;
-  const [done, setDone] = useState<"copied" | "added" | null>(null);
+  const [done, setDone] = useState(false);
   const [sources, setSources] = useState(false);
   const [verse, setVerse] = useState<{ block: number; ref: VerseRef } | null>(null);
 
-  const say = (what: "copied" | "added") => {
-    setDone(what);
-    setTimeout(() => setDone(null), 1600);
+  const wanted = asksForNotes(turn.question) && !asksForBoard(turn.question);
+  // Open already when putting something in the notes is what they asked for.
+  const [adding, setAdding] = useState(wanted);
+  const pieces = useMemo(() => (onAdd && !turn.running ? piecesOf(turn) : []), [onAdd, turn]);
+
+  const say = () => {
+    setDone(true);
+    setTimeout(() => setDone(false), 1600);
   };
   const openCite = (n: number) => {
     setSources(true);
@@ -102,7 +113,7 @@ export default function LabAnswer({ turn, onRetry, onAddToNotes }: {
         return <Tag>{words(b.kids)}</Tag>;
       }
       case "ul": return <ul>{b.items.map((it, j) => <li key={j} dir={dir(it)}>{words(it)}</li>)}</ul>;
-      case "ol": return <ol>{b.items.map((it, j) => <li key={j} dir={dir(it)}>{words(it)}</li>)}</ol>;
+      case "ol": return <ol start={b.start}>{b.items.map((it, j) => <li key={j} dir={dir(it)}>{words(it)}</li>)}</ol>;
       default:   return <p dir={dir(b.kids)}>{words(b.kids)}</p>;
     }
   };
@@ -120,18 +131,28 @@ export default function LabAnswer({ turn, onRetry, onAddToNotes }: {
           </Fragment>
         ))}
       </div>
+      {turn.running && turn.from === turn.text.length && (
+        <div className="lab-thinking" role="status">
+          <ThinkingOrb size={64} displaySize={36} state="composing" className="lab-orb" aria-hidden />
+          <span>{turn.step?.detail ?? "Going on"}</span>
+        </div>
+      )}
+      {!typing && onContinue && turn.more && (
+        <button type="button" className="lab-act-apply lab-more" onClick={onContinue}>Continue</button>
+      )}
       {!typing && (
         <>
           {turn.warning && <p className="lab-note">{turn.warning}</p>}
           <div className="lab-tools">
             <button type="button" className="lab-tool" title="Copy" aria-label="Copy answer"
-                    onClick={() => { navigator.clipboard.writeText(answerForCopy(turn)).then(() => say("copied"), () => {}); }}>
-              {done === "copied" ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+                    onClick={() => { navigator.clipboard.writeText(answerForCopy(turn)).then(say, () => {}); }}>
+              {done ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
             </button>
-            {onAddToNotes && (
-              <button type="button" className="lab-tool" title="Add to notes" aria-label="Add answer to notes"
-                      onClick={() => { if (onAddToNotes()) say("added"); }}>
-                {done === "added" ? <Check size={16} aria-hidden /> : <FilePlus2 size={16} aria-hidden />}
+            {/* Only where the answer stands on something: never its own words. */}
+            {pieces.length > 0 && (
+              <button type="button" className="lab-tool" title="Add its āyāt and passages to notes"
+                      aria-label="Add its āyāt and passages to notes" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
+                <FilePlus2 size={16} aria-hidden />
               </button>
             )}
             {onRetry && (
@@ -145,8 +166,12 @@ export default function LabAnswer({ turn, onRetry, onAddToNotes }: {
                 {count === 1 ? "1 source" : `${count} sources`}
               </button>
             )}
-            <span className="sr-only" role="status">{done === "copied" ? "Copied" : done === "added" ? "Added to your notes" : ""}</span>
+            <span className="sr-only" role="status">{done ? "Copied" : ""}</span>
           </div>
+          {adding && pieces.length > 0 && <LabAdd pieces={pieces} onAdd={onAdd!} />}
+          {wanted && onAdd && !pieces.length && (
+            <p className="lab-note">This answer has no āyah or passage in it to add. My own words are not put in your notes, but you can copy them.</p>
+          )}
           {sources && <LabSources turn={turn} />}
         </>
       )}

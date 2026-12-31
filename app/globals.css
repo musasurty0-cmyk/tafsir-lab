@@ -15821,6 +15821,9 @@ body {
 .tafsir-block-meta { min-width: 0; flex: 0 1 auto; }
 .tafsir-block-meta > * { flex: none; }
 .tafsir-block-meta > .tafsir-block-source-select { flex: 0 1 auto; min-width: 0; text-overflow: ellipsis; }
+/* A passage from another book: its name and page, which open the book. */
+.tafsir-block-meta > .tafsir-block-book { flex: 1 1 auto; min-width: 0; font: 600 13px/1.5 var(--font-sans); color: var(--ink-2); text-decoration: none; overflow-wrap: anywhere; }
+a.tafsir-block-book:hover { color: var(--accent-ink); }
 .tafsir-block-tool { flex: none; }
 
 /* A line whose letters settle its direction now carries it as dir="ltr" or

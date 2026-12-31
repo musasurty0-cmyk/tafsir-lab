@@ -11,10 +11,10 @@ import { X } from "lucide-react";
 import { plainTranslation, verseArabic } from "@/lib/quran-text";
 import type { VerseRef } from "@/lib/verse-refs";
 
-interface Ayah { key: string; arabic: string; english: string }
+export interface Ayah { key: string; arabic: string; english: string }
 const seen = new Map<string, Promise<Ayah>>();
 
-function load(key: string): Promise<Ayah> {
+export function loadAyah(key: string): Promise<Ayah> {
   let p = seen.get(key);
   if (!p) {
     p = fetch(`/api/ayah/${key.replace(":", "_")}`).then(async (r) => {
@@ -34,7 +34,7 @@ export default function LabVerse({ verse, onClose }: { verse: VerseRef; onClose:
   useEffect(() => {
     let here = true;
     const keys = Array.from({ length: to - from + 1 }, (_, i) => `${surah}:${from + i}`);
-    Promise.all(keys.map(load)).then((a) => { if (here) setAyat(a); }, () => { if (here) setAyat("failed"); });
+    Promise.all(keys.map(loadAyah)).then((a) => { if (here) setAyat(a); }, () => { if (here) setAyat("failed"); });
     return () => { here = false; };
   }, [surah, from, to]);
 

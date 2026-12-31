@@ -77,6 +77,11 @@ function block(node: TNode, depth = 0): string {
     }
     case "tafsirBlock": {
       const a = node.attrs ?? {};
+      if (a.sourceSlug === "book") {
+        const words = String(a.contentHtml ?? "").replace(/<\/p>/g, "\n").replace(/<[^>]+>/g, "")
+          .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
+        return `> **${String(a.sourceName ?? "")}**\n${words.split("\n").map((l) => `> ${l}`).join("\n")}\n\n`;
+      }
       return `> **Tafsir ${String(a.sourceName ?? "")} — ${String(a.verseKey ?? "")}**\n> (see app for full commentary)\n\n`;
     }
     case "qiraatBlock": {

@@ -34,7 +34,7 @@ import LabChat from "@/components/lab/LabChat";
 import ModeAPage from "./ModeAPage";
 import EditorToolbar from "./editor/EditorToolbar";
 import type { Editor } from "@tiptap/core";
-import { labMarkdownToTiptap } from "@/lib/lab-to-tiptap";
+import { pieceNodes, type Piece } from "@/lib/lab-pieces";
 import { isCarried } from "@/lib/lab-carry";
 import { editingOf } from "./editor/pageEditing";
 import ModeBPage, { type PageUserPrefsData, type BoardsInfo } from "./ModeBPage";
@@ -171,31 +171,18 @@ export default function WorkspacePageView({
   const [activeEditor, setActiveEditor]     = useState<Editor | null>(null);
 
   /**
-   * Put a Lab AI answer into the page as notes.
-   *
-   * Inserted at the caret rather than appended, because the reader pressed the
-   * button while looking at a particular place in their notes. Citations are
-   * resolved to the source they stood for on the way in — a bare [1] means
-   * nothing once the answer is separated from the conversation that retrieved
-   * it, and the sourcing is the point of the whole app.
+   * Put something a Lab AI answer stands on into the page, as its card. At the
+   * caret, because the reader was looking at a particular place in their notes.
+   * Never the answer's own words (lib/lab-pieces).
    *
    * Returns whether it landed, so the panel can say so rather than looking
    * like a button that does nothing.
    */
-  const addAnswerToEditor = useCallback((
-    markdown: string,
-    cites: { n: number; sourceName: string; verseKey: string }[],
-  ): boolean => {
+  const addPiece = useCallback((p: Piece): boolean => {
     const ed = activeEditor;
-    if (!ed || ed.isDestroyed) return false;
-    const nodes = labMarkdownToTiptap(markdown, (n) => {
-      const c = cites.find((x) => x.n === n);
-      return c ? `${c.sourceName} ${c.verseKey}`.trim() : null;
-    });
-    if (!nodes.length) return false;
-    // One chain, so it is a single undo step rather than one per paragraph.
-    ed.chain().focus().insertContent(nodes).run();
-    return true;
+    if (!ed || ed.isDestroyed || !ed.isEditable) return false;
+    // One chain, so it is a single undo step.
+    return ed.chain().focus().insertContent(pieceNodes(p)).scrollIntoView().run();
   }, [activeEditor]);
 
 
@@ -940,7 +927,7 @@ export default function WorkspacePageView({
               /* Absent when there is no editor to add to — the canvas and
                  board modes have no document — so the panel hides the
                  control rather than offering one that cannot work. */
-              onAddToEditor={activeEditor ? addAnswerToEditor : undefined}
+              onAdd={activeEditor ? addPiece : undefined}
               /* The board always exists for a page, so unlike the editor this
                  is offered in every mode. */
               onAddToBoard={page ? addAnswerToBoard : undefined}
