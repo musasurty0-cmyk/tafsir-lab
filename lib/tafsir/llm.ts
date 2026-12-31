@@ -394,6 +394,15 @@ export async function* answer(
   yield* dispatch(buildPrompt(question, passages, history, surah, brief), { patience: 40, onWait, maxTokens: 1200 });
 }
 
+/** A whole reply at once, for a caller that has its own instructions. */
+export async function complete(
+  messages: { role: string; content: string }[], opts: { patience?: number; maxTokens?: number } = {},
+): Promise<string> {
+  let out = "";
+  for await (const piece of dispatch(messages, opts)) out += piece;
+  return out;
+}
+
 /** Lines of Arabic into English, and nothing else. */
 export async function* translate(task: string, onWait?: (seconds: number) => void): AsyncGenerator<string> {
   yield* dispatch([

@@ -35,6 +35,8 @@ import ModeAPage from "./ModeAPage";
 import EditorToolbar from "./editor/EditorToolbar";
 import type { Editor } from "@tiptap/core";
 import { labMarkdownToTiptap } from "@/lib/lab-to-tiptap";
+import { isCarried } from "@/lib/lab-carry";
+import { editingOf } from "./editor/pageEditing";
 import ModeBPage, { type PageUserPrefsData, type BoardsInfo } from "./ModeBPage";
 import WhiteboardPage from "./WhiteboardPage";
 import { EditorContextProvider } from "./editor/EditorContext";
@@ -196,6 +198,16 @@ export default function WorkspacePageView({
     return true;
   }, [activeEditor]);
 
+
+  const editing = useMemo(() => (activeEditor ? editingOf(activeEditor) : undefined), [activeEditor]);
+  const showNotes = useCallback(() => setMode("editor"), []);
+  // Lab AI opened this page to do something on it.
+  useEffect(() => {
+    if (!isCarried(activePageId)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAiOpen(true);
+    setMode("editor");
+  }, [activePageId]);
 
   // Persist formatting toolbar open/closed state
   useEffect(() => {
@@ -932,6 +944,8 @@ export default function WorkspacePageView({
               /* The board always exists for a page, so unlike the editor this
                  is offered in every mode. */
               onAddToBoard={page ? addAnswerToBoard : undefined}
+              editing={editing}
+              onShowNotes={arabic ? undefined : showNotes}
               onClose={() => setAiOpen(false)}
             />
           )}

@@ -15,6 +15,14 @@ export default function LabAbout({ onDone }: { onDone: () => void }) {
         Tafsir Lab. An AI model then writes the answer from them.
       </p>
 
+      <h3>Your page</h3>
+      <p>
+        Tell it to change the notes you have open, or name another page:
+        &ldquo;make every āyah a card, keep the headings, delete everything
+        else&rdquo;. It can add āyah cards, remove, move, and make headings. It
+        shows you the change first, and it never rewrites your words.
+      </p>
+
       <h3>Limits</h3>
       <dl>
         <div><dt>Answers a day, shared by everyone</dt><dd>About {ANSWERS_A_DAY}</dd></div>

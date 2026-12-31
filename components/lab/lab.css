@@ -146,6 +146,12 @@ button.as-cite:hover { background: var(--accent); color: var(--bg-elev); }
 .lab-act-apply:disabled { opacity: .6; cursor: default; }
 .lab-act-x { display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 11px; background: none; color: var(--ink-3); }
 .lab-act-x:hover { background: var(--hover); color: var(--ink); }
+/* What an edit would take away, in its own words */
+.lab-goes summary { width: fit-content; list-style: none; cursor: pointer; font-size: 13.5px; font-weight: 550; color: var(--accent-ink); }
+.lab-goes summary::-webkit-details-marker { display: none; }
+.lab-goes ul { margin: 8px 0 0; padding: 0; max-height: 220px; overflow-y: auto; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.lab-goes li { font-size: 13px; line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
+.lab-act .lab-again { display: inline-flex; align-items: center; gap: 7px; }
 /* The arrangement of a mindmap is part of what it says, so keep it. */
 .lab-board-read pre { margin: 0; max-height: 320px; overflow: auto; font-family: var(--font-mono, ui-monospace, Consolas, monospace); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 

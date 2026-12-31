@@ -12,6 +12,7 @@
  * commentary's authority by sitting in the same numbered list.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle, ArrowDown, BookOpen, FileText, History, Languages, Maximize2,
   Minimize2, Scale, ScanLine, ScrollText, SquarePen, X,
@@ -20,11 +21,16 @@ import ThinkingOrb from "@/components/ThinkingOrb";
 import LabAbout from "./LabAbout";
 import LabAnswer, { LabQuotes } from "./LabAnswer";
 import LabComposer from "./LabComposer";
+import LabEdit, { type Proposal } from "./LabEdit";
 import LabHistory from "./LabHistory";
 import LabMark from "./LabMark";
 import LabOffers, { type OfferProps } from "./LabOffers";
 import type { Scope } from "@/lib/qaf";
-import { asksToReadBoard } from "@/lib/lab-intent";
+import { carry, takeCarried } from "@/lib/lab-carry";
+import { asksToEditPage, asksToReadBoard } from "@/lib/lab-intent";
+import { describe, type PageEdit } from "@/lib/page-edit/edit";
+import { pushWithSplash } from "@/lib/nav-splash";
+import type { PageEditing } from "@/components/workspace/editor/pageEditing";
 import { labelForStep, orbForStep } from "@/lib/orb-state";
 import { useDismissable } from "@/lib/use-dismissable";
 import { dropOldModel, followReply, historyOf, newTurn, stopTurn, type Turn } from "@/lib/lab-chat";
@@ -40,14 +46,25 @@ interface Props extends OfferProps {
   hadith?: boolean;
   /** Always full screen: there is nothing to dock beside. */
   alone?:  boolean;
+  /** The page's own document, for changing what is on it. */
+  editing?: PageEditing;
+  /** Show the document, when the board or the Mushaf is in its place. */
+  onShowNotes?: () => void;
   onClose: () => void;
+}
+
+/** What /api/assistant/edit-page can answer. */
+interface EditReply {
+  open?: { pageId: string; title: string; href: string };
+  needPage?: true; edit?: PageEdit; note?: string; notEdit?: true; error?: string;
 }
 
 const post = (url: string, body: object, signal: AbortSignal) => fetch(url, {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal,
 }).catch(() => null);
 
-export default function LabChat({ owner, pageId, place, hadith = false, alone = false, onAddToEditor, onAddToBoard, onClose }: Props) {
+export default function LabChat({ owner, pageId, place, hadith = false, alone = false, onAddToEditor, onAddToBoard, editing, onShowNotes, onClose }: Props) {
+  const router = useRouter();
   const [chat, setChat] = useState<Chat>(() => newChat(owner, pageId, place));
   const [chats, setChats] = useState<Chat[]>([]);
   const [scope, setScope] = useState<Scope | "">("");
@@ -56,6 +73,11 @@ export default function LabChat({ owner, pageId, place, hadith = false, alone = 
   const [view, setView] = useState<"chat" | "about" | "history">("chat");
   const [asked, setAsked] = useState<string | null>(null);
   const [below, setBelow] = useState(false);
+  /* Kept out of the chat, which is saved: an edit is only good for the page as
+     it was when it was asked for. */
+  const [proposals, setProposals] = useState<Record<string, Proposal>>({});
+  const page = useRef(editing);
+  useEffect(() => { page.current = editing; }, [editing]);
 
   const { turns } = chat;
   const busy = turns.some((t) => t.running);
@@ -129,6 +151,51 @@ export default function LabChat({ owner, pageId, place, hadith = false, alone = 
     setChat((c) => ({ ...c, turns: c.turns.map((t) => (t.id === id ? fn(t) : t)) }));
   }, []);
 
+  /** Try a request as a change to the page. False when it was a question. */
+  const changePage = async (question: string, change: (fn: (t: Turn) => Turn) => void, id: string, signal: AbortSignal): Promise<boolean> => {
+    const step = (detail: string) => change((t) => ({ ...t, step: { step: "notes", detail } }));
+    const end = (note: string) => { change((t) => ({ ...t, running: false, note })); return true; };
+    const send = async (before: ReturnType<PageEditing["read"]> | undefined): Promise<EditReply | null> => {
+      const res = await post("/api/assistant/edit-page", {
+        question, pageId: chat.pageId ?? undefined, blocks: before ? describe(before) : undefined,
+      }, signal);
+      return res ? res.json().catch(() => null) : null;
+    };
+    step("Reading the page");
+    let target = page.current, before = target?.read();
+    let reply = await send(before);
+    if (reply?.needPage && !signal.aborted) {
+      /* The notes are not up yet, or the board is showing. A page is
+         read-only until its live copy has arrived, so that is waited for. */
+      onShowNotes?.();
+      for (let i = 0; i < 60 && !signal.aborted; i++) {
+        target = page.current; before = target?.read();
+        if (before) break;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      if (signal.aborted) return true;
+      if (!before) return end("I cannot change this page. It may be read-only for you, or still opening.");
+      reply = await send(before);
+    }
+    if (signal.aborted) return true;
+    if (!reply || reply.error) return end(reply?.error ?? "Could not reach Lab AI. Nothing was changed.");
+    if (reply.notEdit) return false;
+    if (reply.open) {
+      const { pageId: to, title, href } = reply.open;
+      carry(to, question);
+      end(`Opened “${title}” to do it there.`);
+      pushWithSplash(router, href);
+      return true;
+    }
+    if (reply.edit && before && target) {
+      const made = { before, edit: reply.edit, editing: target };
+      setProposals((p) => ({ ...p, [id]: made }));
+      change((t) => ({ ...t, running: false }));
+      return true;
+    }
+    return end(reply.note ?? "I could not work out what to change. Nothing was changed.");
+  };
+
   const ask = async (question: string, again = false) => {
     if (!question || busy) return;
     const before = again ? turns.slice(0, -1) : turns;
@@ -155,16 +222,31 @@ export default function LabChat({ owner, pageId, place, hadith = false, alone = 
       await followReply(await post("/api/assistant/read-board", { image: shot.base64, question, history }, signal), change, signal);
       return;
     }
+    if (!hadith && asksToEditPage(question) && await changePage(question, change, turn.id, signal)) return;
     await followReply(await post("/api/assistant", {
       question, history, scope: scope || undefined,
       surahName: chat.place ?? undefined, pageId: chat.pageId ?? undefined,
     }, signal), change, signal);
   };
 
+  /* Sent here from another page with something to do. After the chat for this
+     page is up, which the effects above see to. */
+  const askNow = useRef(ask);
+  useEffect(() => { askNow.current = ask; });
+  useEffect(() => {
+    if (!pageId) return;
+    const t = setTimeout(() => {
+      const question = takeCarried(pageId);
+      if (question) void askNow.current(question);
+    }, 200);
+    return () => clearTimeout(t);
+  }, [pageId]);
+
   const stop = () => {
     abort.current?.abort();
     setChat((c) => ({ ...c, turns: c.turns.map(stopTurn) }));
   };
+  const change = (id: string, note: string) => patch(id, (t) => ({ ...t, note }));
   const fresh = () => show(newChat(owner, pageId, place));
   const remove = (id: string) => {
     if (id === chat.id) { unsaved.current = false; abort.current?.abort(); }
@@ -264,8 +346,10 @@ export default function LabChat({ owner, pageId, place, hadith = false, alone = 
                       />
                     )}
                     {t.sentences.length > 0 && <LabQuotes turn={t} />}
-                    {t.note && <p className="lab-note">{t.note}</p>}
-                    {last && !t.running && !t.text && (
+                    {proposals[t.id]
+                      ? <LabEdit proposal={proposals[t.id]} onDone={(said) => { unsaved.current = true; change(t.id, said); }} />
+                      : t.note && <p className="lab-note">{t.note}</p>}
+                    {last && !t.running && !t.text && !proposals[t.id] && (
                       <button type="button" className="lab-again" onClick={() => void ask(t.question, true)}>Ask again</button>
                     )}
                     <LabOffers turn={t} onAddToEditor={onAddToEditor} onAddToBoard={onAddToBoard} />

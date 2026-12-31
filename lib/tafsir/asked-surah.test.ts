@@ -78,6 +78,12 @@ it("does not take a question for small talk", () => {
   }
 });
 
+it("does not take Allah's name for Sūrah al-Aʿlā", async () => {
+  expect(await surahsNamed("What does Allah say about patience?")).toEqual([]);
+  expect(await listedSurah("Hadith about Allah", [], OPEN)).toBeNull();
+  expect(await surahsNamed("themes of surah al-ala")).toEqual([{ number: 87, sure: true }]);
+});
+
 it("says which names may only be words", async () => {
   expect(await surahsNamed("How do I make tawbah?")).toEqual([{ number: 9, sure: false }]);
   expect(await surahsNamed("What is surah tawbah about?")).toEqual([{ number: 9, sure: true }]);

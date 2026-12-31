@@ -90,6 +90,34 @@ export function asksForBoard(question: string): boolean {
   return BOARD_PATTERNS.some((re) => re.test(q));
 }
 
+/* ── Changing the page ───────────────────────────────────────────────────
+   Not "add this answer" but "change what is there": make the verses cards,
+   drop the paragraphs, move a section. Nothing happens on a match but a
+   preview, and the model may still say it was a question after all. */
+
+const CHANGE = String.raw`(?:add|put|make|turn|convert|change|replace|insert|split|merge|join|combine|swap|group|create)`;
+const DROP = String.raw`(?:delete|remove|get rid of|clear|strip|take out|erase|keep(?: only)?|leave(?: only)?|only keep|move|merge|swap)`;
+const PART = String.raw`(?:head(?:ing|er)s?|titles?|paragraphs?|dividers?|lines?|bullets?|lists?|tables?|sections?|cards?|blocks?|translations?|sources?|references?|empty|blank|text|intro(?:duction)?s?|quotes?|commentary|everything|anything|all|rest|else|page|notes)`;
+
+const EDIT_PATTERNS: RegExp[] = [
+  // "add every ayah as an ayah card", "turn the verses into cards"
+  new RegExp(String.raw`\b${CHANGE}\b[\s\S]{0,90}?\b(?:[aā]yah?|[aā]y[aā]t|verses?|passages?|quran)?[\s-]*(?:cards?|blocks?)\b`, "i"),
+  // "delete everything else", "remove the empty lines", "keep only the headings"
+  new RegExp(String.raw`\b${DROP}\b[\s\S]{0,40}?\b${PART}\b`, "i"),
+  // "make line 3 a heading", "turn these into headings"
+  new RegExp(String.raw`\b(?:make|turn|change|convert)\b[\s\S]{0,60}?\b(?:into|an?|to)\s+(?:sub)?head(?:ing|er)s?\b`, "i"),
+];
+
+/** Did the reader ask for the page itself to be changed? */
+export function asksToEditPage(question: string): boolean {
+  const q = question.trim();
+  if (!q || q.length > 800 || asksForBoard(q)) return false;
+  /* "How do I delete a page?", "What breaks wudu?": asking, not telling.
+     "Can you delete…" is telling. */
+  if (/^(?:how|why|what|when|where|who|which|is|are|was|were|does|did|do|should|can i|may i)\b/i.test(q)) return false;
+  return EDIT_PATTERNS.some((re) => re.test(q));
+}
+
 /* ── Reading the board ───────────────────────────────────────────────────
    The opposite direction of travel: not "put something there" but "look at
    what is already there". Kept explicit rather than inferred from being on

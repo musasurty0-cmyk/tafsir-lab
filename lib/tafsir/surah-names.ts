@@ -160,6 +160,8 @@ export async function surahsNamed(typed: string): Promise<NamedSurah[]> {
   for (const token of text.match(/[\p{L}][\p{L}'’ʿʾ-]{3,24}/gu) ?? []) {
     const key = normalize(token);
     if (key.length < UNAMBIGUOUS_LEN) continue;
+    // Spelt loosely, "Allah" and al-Aʿlā come to the same letters.
+    if (/^(?:al)?alla+hs?$/.test(key)) continue;
     const hit = lookup(names, key);
     if (hit) add(hit, !ALSO_WORDS.has(hit));
   }

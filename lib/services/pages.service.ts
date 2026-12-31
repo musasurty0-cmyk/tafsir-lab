@@ -108,6 +108,28 @@ export async function assertPageAccess(
   return { workspaceId, role };
 }
 
+/** The titles of every study page this person may open, for finding one by
+ *  name. Archived pages are left out: nobody means one of those. */
+export async function openablePages(userId: string): Promise<{ id: string; title: string; surah: number; workspaceId: string }[]> {
+  const pages = await db.page.findMany({
+    where: {
+      status: { in: ["draft", "published"] },
+      workspaceSurah: { surahNumber: { gte: 1, lte: 114 }, workspace: { kind: "study", members: { some: { userId } } } },
+    },
+    select: {
+      id: true, title: true, status: true, createdById: true,
+      workspaceSurah: { select: { surahNumber: true, workspace: { select: {
+        id: true, type: true, ownerId: true, members: { where: { userId }, select: { role: true } },
+      } } } },
+    },
+    take: 3000,
+  });
+  return pages.filter((p) => {
+    const workspace = p.workspaceSurah.workspace;
+    return filterVisible([p], { workspace, userId, role: workspace.members[0].role as MemberRole }).length > 0;
+  }).map((p) => ({ id: p.id, title: p.title, surah: p.workspaceSurah.surahNumber, workspaceId: p.workspaceSurah.workspace.id }));
+}
+
 // ── Internal helpers ──────────────────────────────────────────
 
 /** Resolves page + its workspace in one query. Used by getPage. */
