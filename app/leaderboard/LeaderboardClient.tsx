@@ -11,7 +11,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import AppShell, { type ShellStreak } from "@/components/AppShell";
+import AppShell from "@/components/AppShell";
 import type { SidebarUser } from "@/components/AppSidebar";
 import type { RankRow } from "@/lib/services/social.service";
 import Avatar from "@/components/Avatar";
@@ -20,14 +20,12 @@ interface Props {
   user:        SidebarUser | null;
   isPublic:    boolean;
   initialRows: RankRow[];
-  streak:      ShellStreak;
 }
 
 type Scope = "global" | "friends";
 
-const MEDAL = ["🥇", "🥈", "🥉"];
 
-export default function LeaderboardClient({ user, isPublic, initialRows, streak }: Props) {
+export default function LeaderboardClient({ user, isPublic, initialRows }: Props) {
   const [scope, setScope] = useState<Scope>("global");
   const [rows, setRows]   = useState(initialRows);
   const [loading, setLoading] = useState(false);
@@ -64,7 +62,7 @@ export default function LeaderboardClient({ user, isPublic, initialRows, streak 
   }
 
   return (
-    <AppShell user={user} streak={streak}>
+    <AppShell user={user} title="Leaderboard." sub="Everyone’s notes on the Qurʾān, counted.">
       <div className="an-tabs" role="tablist">
         {(["global", "friends"] as Scope[]).map((s) => (
           <button
@@ -111,7 +109,7 @@ export default function LeaderboardClient({ user, isPublic, initialRows, streak 
                 data-self={r.isSelf ? "true" : "false"}
                 style={{ animationDelay: `${Math.min(i, 20) * 25}ms` }}
               >
-                <span className="lb-rank">{MEDAL[r.rank - 1] ?? r.rank}</span>
+                <span className="lb-rank" data-place={r.rank <= 3 ? r.rank : undefined}>{r.rank}</span>
                 <Avatar name={r.name} avatarUrl={r.avatarUrl} />
                 <span className="fr-name">{r.name}{r.isSelf && <span className="lb-you">You</span>}</span>
                 <span className="lb-total">{r.total}</span>

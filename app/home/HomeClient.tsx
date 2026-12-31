@@ -10,6 +10,7 @@
  *   JoinRow       — secondary invite-code action
  */
 
+import { Flame } from "lucide-react";
 import { pushWithSplash } from "@/lib/nav-splash";
 import { useRef, useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -149,7 +150,7 @@ function WelcomeHero({
         ? `Studying ${COLLECTION_ENGLISH} · ${lastPage.workspaceSurah.workspace.name}`
       : sn ? `Studying ${sn.name} · ${lastPage.workspaceSurah.workspace.name}` : subtitle;
   } else if (totalSurahs > 0) {
-    subtitle = `${totalSurahs} surah${totalSurahs > 1 ? "s" : ""} in progress.`;
+    subtitle = `${totalSurahs} sūrah${totalSurahs > 1 ? "s" : ""} in progress.`;
   }
 
   if (lastPage) {
@@ -210,7 +211,7 @@ function WelcomeHero({
             className={`hw-resume-btn${isNavigating ? " hw-resume-btn--loading" : ""}`}
             disabled={isNavigating}
             onClick={(e) => { e.stopPropagation(); if (!isNavigating) onNavigate(href); }}
-            aria-label={isNavigating ? "Opening workspace…" : "Resume Study"}
+            aria-label={isNavigating ? "Opening workspace…" : "Resume study"}
           >
             {isNavigating ? (
               <>
@@ -218,7 +219,7 @@ function WelcomeHero({
                 Opening…
               </>
             ) : (
-              <>Resume Study <ArrowIcon /></>
+              <>Resume study <ArrowIcon /></>
             )}
           </button>
         </div>
@@ -340,7 +341,7 @@ function WorkspaceCard({
     ? (ws._count.surahs === 0
         ? `${HADITH_COUNT} hadith`
         : `${ws._count.surahs} of ${HADITH_COUNT} hadith`)
-    : ws._count.surahs === 1 ? "1 surah" : `${ws._count.surahs} surahs`;
+    : ws._count.surahs === 1 ? "1 sūrah" : `${ws._count.surahs} sūrahs`;
   const lastDate    = ws.lastStudiedAt ? relativeDate(ws.lastStudiedAt) : null;
 
   const href        = `/workspaces/${ws.id}`;
@@ -539,7 +540,7 @@ export default function HomeClient({
       <header className="home-topbar home-topbar--shell">
         {streak && (
           <p className="home-streak">
-            <span aria-hidden>🔥</span> {streak.current} day{streak.current === 1 ? "" : "s"}
+            <Flame className="flame" size={16} strokeWidth={2} aria-hidden /> {streak.current} day{streak.current === 1 ? "" : "s"}
             {" · "}
             <span title="Annotations today, against your daily goal">
               {streak.today}/{streak.goal} today

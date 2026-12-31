@@ -37,7 +37,7 @@ const en: Dict = {
   "home.welcomeBackName":  "Welcome back, {name}",
   "home.continueStudying": "Continue studying",
   "home.continueBoard":    "Continue on your board",
-  "home.resume":           "Resume Study",
+  "home.resume":           "Resume study",
   "home.blankBoard":       "Blank board",
   "home.yourWorkspaces":   "Your workspaces",
   "home.createFirst":      "Create your first workspace",

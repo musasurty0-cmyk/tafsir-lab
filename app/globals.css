@@ -6877,9 +6877,8 @@ input, textarea { font: inherit; color: inherit; }
   display:       inline-flex;
   align-items:   center;
   gap:           5px;
-  font-size:     10.5px;
+  font-size:     12px;
   font-weight:   600;
-  letter-spacing: 0.02em;
   padding:       3px 0;
   /* A passive status had the same presence as the controls beside it. */
   border-radius: 0;
@@ -6907,7 +6906,7 @@ input, textarea { font: inherit; color: inherit; }
   animation:  live-dot-pulse 2.2s ease-in-out infinite;
 }
 .live-pill[data-status="connecting"] {
-  color: oklch(0.6 0.12 70);
+  color: oklch(0.5 0.11 70);
   border-color: oklch(0.6 0.12 70 / 0.35);
 }
 .live-pill[data-status="connecting"] .live-pill-dot {
@@ -11058,7 +11057,7 @@ body {
    (.hw-resume), by the owner's call: the card is the reference, the sidebar
    follows it. Same surface (--bg-elev), same hairline, radius and soft
    shadow, inset from the window edge. The place you are on is styled like
-   the card's Resume Study button: a soft green fill with green ink.
+   the card's Resume study button: a soft green fill with green ink.
    Three widths: wide (≥1240), an icon column (721–1239), and an iOS tab bar
    (≤720), all from this one component. */
 .app-sidebar {
@@ -11678,8 +11677,7 @@ body {
   font-size: 12.5px;
   font-weight: 650;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-4);
+  color: var(--ink-3);
   margin-top: var(--sp-2);
 }
 .set-input {
@@ -12637,14 +12635,14 @@ body {
 }
 /* Nine hues cycled by number, so the list has landmarks to scan by rather than
    604 identical rows. */
-.ex-num[data-n="0"] { background: oklch(0.55 0.10 210); }
-.ex-num[data-n="1"] { background: oklch(0.62 0.11 130); }
-.ex-num[data-n="2"] { background: oklch(0.64 0.12 350); }
-.ex-num[data-n="3"] { background: oklch(0.58 0.11 260); }
-.ex-num[data-n="4"] { background: oklch(0.62 0.12 60); }
-.ex-num[data-n="5"] { background: oklch(0.58 0.11 170); }
+.ex-num[data-n="0"] { background: oklch(0.52 0.10 210); }
+.ex-num[data-n="1"] { background: oklch(0.52 0.11 130); }
+.ex-num[data-n="2"] { background: oklch(0.53 0.13 350); }
+.ex-num[data-n="3"] { background: oklch(0.53 0.12 260); }
+.ex-num[data-n="4"] { background: oklch(0.53 0.11 60); }
+.ex-num[data-n="5"] { background: oklch(0.51 0.10 170); }
 .ex-num[data-n="6"] { background: oklch(0.56 0.12 300); }
-.ex-num[data-n="7"] { background: oklch(0.60 0.12 25); }
+.ex-num[data-n="7"] { background: oklch(0.53 0.13 25); }
 .ex-num[data-n="8"] { background: oklch(0.56 0.09 190); }
 
 .ex-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
@@ -17184,3 +17182,133 @@ a.tafsir-block-book:hover { color: var(--accent-ink); }
   35%  { opacity: 1; scale: 1; box-shadow: 0 0 0 0 color-mix(in oklch, var(--accent) 55%, transparent); }
   100% { box-shadow: 0 0 0 12px transparent; }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   A pass over the whole app, 31 Dec 2026: every screen photographed at laptop
+   and phone size in both themes, and what was wrong put right.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Pages name themselves (AppShell). */
+.app-shell-sub { max-width: 58ch; color: var(--ink-3); line-height: 1.5; text-wrap: pretty; }
+.app-shell-streak { display: flex; align-items: center; gap: 6px; }
+.flame, .app-shell-streak svg { flex: none; color: oklch(0.65 0.16 50); }
+.home-streak .flame, .an-progress-streak .flame { display: inline-block; vertical-align: -3px; }
+.app-shell-link { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 2px; min-height: 44px; font-size: 15px; font-weight: 600; color: var(--accent-ink); }
+.app-shell-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The first three places, without the emoji medals. */
+.lb-rank[data-place] { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-size: 15px; color: oklch(0.36 0.07 80); }
+.lb-rank[data-place="1"] { background: oklch(0.86 0.13 88); }
+.lb-rank[data-place="2"] { background: oklch(0.87 0.01 250); color: oklch(0.38 0.02 250); }
+.lb-rank[data-place="3"] { background: oklch(0.80 0.08 55); color: oklch(0.36 0.08 45); }
+
+/* Fields and choices are filled, not outlined: white on the tile they sit on,
+   and a ring only when they are in use. */
+.fr-search, .set-input, .ct-textarea, .ct-kind, .an-select { border-color: transparent; background-color: var(--bg-elev); }
+.fr-search:focus-within, .set-input:focus, .ct-textarea:focus { border-color: transparent; outline: 0; box-shadow: 0 0 0 2px color-mix(in oklch, var(--accent) 45%, transparent); }
+.ct-kind[data-active="true"] { border-color: transparent; background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+[data-theme="dark"] :is(.fr-search, .set-input, .ct-textarea, .ct-kind, .an-select) { background-color: color-mix(in oklch, var(--ink) 9%, var(--panel)); }
+[data-theme="dark"] .ct-kind[data-active="true"] { background: var(--accent-soft); }
+/* White on the lifted green of dark mode could not be read. */
+[data-theme="dark"] .an-btn:not(.an-btn--ghost) { color: var(--bg); }
+.an-btn--ghost { border-color: transparent; background: var(--hover); }
+.settings-seg--4 .settings-seg-btn:nth-child(1) { font-size: 12px; }
+.ws-filter-count { font-size: 12px; }
+
+/* The menu buttons on a page's row were kept a place even while they could not
+   be seen, and every name was cut short to leave it. */
+@media (hover: hover) and (pointer: fine) {
+  .tree-row-actions { position: absolute; right: 0; top: 0; bottom: 0; padding-left: 22px; pointer-events: none; border-radius: 0 7px 7px 0; background: linear-gradient(to right, transparent, var(--tree-under, var(--bg)) 20px); }
+  .tree-row[data-active="true"] { --tree-under: color-mix(in oklch, var(--accent) 15%, var(--bg)); }
+  .tree-row--with-actions:is(:hover, :focus-within) .tree-row-actions { opacity: 1; pointer-events: auto; }
+}
+
+/* Connections, on the same page as Notes. */
+.cxcat { max-width: 780px; padding: 0; gap: 14px; }
+.cxcat-head { justify-content: space-between; align-items: flex-end; flex-wrap: nowrap; gap: 16px; }
+.cxcat-sub { margin-bottom: 0; }
+.cxcat-new { flex: none; min-height: 42px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font: 600 14px/1 var(--font-sans); }
+[data-theme="dark"] .cxcat-new { color: var(--bg); }
+.cxcat-new:hover { color: #fff; filter: brightness(1.06); }
+[data-theme="dark"] .cxcat-new:hover { color: var(--bg); }
+.cxcat-search { flex: 1 1 240px; margin: 0; border: 0; color: var(--ink-4); }
+.cxcat-select, .an-select {
+  appearance: none; border: 0; border-radius: 12px; min-height: 42px; padding: 0 36px 0 14px; font-size: 13.5px; font-weight: 500; color: var(--ink-2);
+  background: var(--hover) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23888' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 14px center;
+}
+.cxcat-select:focus-visible, .an-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cxcat-select option, .an-select option { background: var(--bg-elev); color: var(--ink); }
+.cxcat-list { display: flex; flex-direction: column; gap: 10px; }
+.cxcat-item, .cxcat-item + .cxcat-item { padding: 16px 18px; border: 0; border-radius: 16px; background: var(--panel); }
+.cxcat-pair { font-size: 17px; }
+.cxcat-name { font-size: 14.5px; font-weight: 550; color: var(--ink); }
+.cxcat-comm { font-size: 14px; }
+.cxcat-meta { font-size: 12.5px; color: var(--ink-3); margin-top: 4px; }
+.cxcat-more { border: 0; border-radius: 12px; min-height: 42px; background: var(--hover); font-size: 14px; font-weight: 550; }
+
+.home-join-btn { min-height: 36px; opacity: 1; color: var(--ink-3); font-size: 14px; text-decoration: none; }
+.home-join-btn:hover { opacity: 1; color: var(--ink); text-decoration: underline; }
+
+.notes-review-page > .rail { flex: none; width: var(--rail); }
+/* The sūrah's name is short and is the crumb that says where you are. */
+@container topbar (min-width: 781px) { .crumbs > .crumb:nth-child(3) { flex-shrink: 0; max-width: 16ch; } }
+
+/* On a phone. */
+@media (max-width: 720px) {
+  /* The rail along the bottom here too, as on the workspace's own page: down
+     the side it took an eighth of the screen. */
+  .notes-review-page > .rail {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; width: auto;
+    flex-direction: row; justify-content: center; gap: 12px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    border-right: 0; border-top: 1px solid var(--line);
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .notes-review-page > .rail { height: auto; }
+  .notes-review-page > .rail > * { flex: none; margin-block: 0; }
+  .notes-review-page > .rail .rail-btn[data-active="true"]::before { display: none; }
+  .notes-review-main { padding: 24px 16px calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .notes-review-chip { min-height: 40px; }
+
+  /* A study page's tools. The view switch shared their row and left space for
+     one of the seven, so Tafsīr, Lab AI and the rest were behind it. Now the
+     switch sits beside the sūrah's name (the page's own title is the first
+     thing under the bar) and the tools have the row to themselves. */
+  .topbar .crumbs { flex: 1 1 0; min-width: 0; }
+  .crumbs > .crumb:first-child, .crumb-sep--ws, .crumb-sep--page, .crumbs > .crumb[data-current="true"] { display: none; }
+  .crumbs > .crumb { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .topbar > .mode-toggle { order: 0; margin-left: auto; }
+  .topbar .topbar-actions { flex: 1 0 100%; order: 10; justify-content: space-between; -webkit-mask-image: none; mask-image: none; }
+  .topbar .mode-toggle .mode-btn { padding: 0 9px; min-width: 38px; }
+  .topbar .mode-toggle .mode-btn[data-active="true"] { gap: 5px; }
+  .crumbs > .crumb { flex-shrink: 0; max-width: 100%; padding-inline: 2px; }
+  .topbar { gap: 4px; }
+  .topbar .live-pill { font-size: 0; gap: 0; margin: 0 6px 0 0; }
+  .topbar .live-pill-dot { width: 8px; height: 8px; }
+
+  /* Four numbers in two rows, not one tall column of them. */
+  .an-stats { grid-template-columns: 1fr 1fr; gap: var(--sp-2) 0; }
+  .an-hero .an-stat { padding: var(--sp-3) 0; background: none; }
+  .an-tabs { align-self: stretch; }
+  .an-tab { flex: 1 1 auto; padding: 8px 10px; min-height: 44px; }
+  .an-cal-nav { min-width: 44px; min-height: 44px; }
+  .settings-seg-btn { min-height: 40px; }
+  .ex-row-sub { white-space: nowrap; }
+  .fr-input { text-overflow: ellipsis; }
+
+  .ws-new-btn, .ws-filter-tab { min-height: 40px; }
+  /* The + in the bar below does this. */
+  .workspace-home .ws-new-btn[data-new-ws] { display: none; }
+
+  /* Above the tab bar, not over it. */
+  body:has(.app-sidebar):not(:has(.lab)) .tr-bubble { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Six fit the tab bar. The Leaderboard is on the Friends page. */
+  .app-sidebar .sb-row[data-place="leaderboard"] { display: none; }
+}
+
+[data-theme="dark"] .live-pill[data-status="connecting"] { color: oklch(0.8 0.11 75); }
+[data-theme="dark"] .live-pill[data-status="connected"] { color: oklch(0.78 0.12 155); }
+/* The chosen one is raised: lighter than its tray, not a hole in it. */
+[data-theme="dark"] :is(.an-tab, .cxcat-view-btn, .mode-toggle .mode-btn)[data-active="true"] { background: color-mix(in oklch, var(--ink) 18%, var(--panel)); box-shadow: none; }

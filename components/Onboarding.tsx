@@ -137,7 +137,7 @@ function DashboardMock() {
             <p className="obm-resume-surah">Al-Fatihah <span lang="ar" dir="rtl">الفاتحة</span></p>
             <p className="obm-muted">The Names of al-Fātiḥah</p>
           </div>
-          <span className="obm-btn">Resume Study <ArrowRight size="1em" aria-hidden /></span>
+          <span className="obm-btn">Resume study <ArrowRight size="1em" aria-hidden /></span>
         </div>
         <div className="obm-ws-head"><b>Your workspaces</b><span className="obm-chip">+ New</span></div>
         <div className="obm-ws">

@@ -14,7 +14,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ArrowLeft, Search } from "lucide-react";
+import Rail from "./Rail";
 import {
   parseObjectKey, ayahKey, surahKey, selectionKey, isSelfLink, type ObjectType,
 } from "@/lib/quran-objects";
@@ -233,20 +234,27 @@ export default function ConnectionsCatalogue({
   const hasMore = rows.length < total;
 
   return (
+    <div className="notes-review-page">
+    <Rail activeWorkspaceId={workspaceId} />
+    <main className="notes-review-main scroll">
     <div className="cxcat">
       <header className="cxcat-head">
-        <Link href={`/workspaces/${workspaceId}`} className="cxcat-back">
-          <ChevronLeft size={16} /> {workspaceName}
-        </Link>
-        <h1 className="cxcat-title">Connections</h1>
-        <span className="cxcat-total">{total}</span>
+        <div>
+          <Link href={`/workspaces/${workspaceId}`} className="notes-review-back">
+            <ArrowLeft size={14} aria-hidden /> {workspaceName}
+          </Link>
+          <h1 className="notes-review-title">Connections</h1>
+          <p className="notes-review-sub cxcat-sub">
+            {state === "loading" && !total ? "Loading…" : `${total} ${total === 1 ? "link" : "links"} between passages`}
+          </p>
+        </div>
         {/* Entry point into the SAME flow /link uses: pick both ends, then
             the existing form. */}
         <button
           className="cxcat-new"
           onClick={() => { setMakeErr(null); setMakeDupe(null); setMake({ step: "pick", which: "source" }); }}
         >
-          New Connection
+          New connection
         </button>
       </header>
 
@@ -256,7 +264,7 @@ export default function ConnectionsCatalogue({
         <div className="cxcat-make">
           <div className="cxcat-make-head">
             <span className="cxcat-make-step">
-              {make.which === "source" ? "Linking FROM" : "Linking TO"}
+              {make.which === "source" ? "Linking from" : "Linking to"}
             </span>
             {make.source && (
               <span className="cxcat-make-chosen">{make.source.label}</span>
@@ -324,14 +332,16 @@ export default function ConnectionsCatalogue({
       )}
 
       <div className="cxcat-filters">
-        <input
-          className="cxcat-search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search names, commentary or references…"
-          dir="auto"
-          aria-label="Search Connections"
-        />
+        <label className="notes-review-search cxcat-search">
+          <Search size={15} aria-hidden />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search connections"
+            dir="auto"
+            aria-label="Search connections"
+          />
+        </label>
         <select
           className="cxcat-select"
           value={type}
@@ -361,7 +371,7 @@ export default function ConnectionsCatalogue({
 
       {state === "error" && (
         <div className="cxcat-empty">
-          Could not load Connections.{" "}
+          Could not load the connections.{" "}
           <button className="cxp-link" onClick={() => load(0, false)}>Try again</button>
         </div>
       )}
@@ -369,8 +379,8 @@ export default function ConnectionsCatalogue({
       {state !== "error" && shown.length === 0 && state === "ready" && (
         <div className="cxcat-empty">
           {q || category || type
-            ? "No Connection matches these filters."
-            : "No Connections yet. Use /link in a note to relate two passages."}
+            ? "Nothing matches. Try other words or filters."
+            : "No connections yet. Link two passages here, or type /link in a note."}
         </div>
       )}
 
@@ -378,8 +388,7 @@ export default function ConnectionsCatalogue({
         {shown.map((r) => (
           /* A register entry, not a card. What a Connection IS is the pair of
              passages, so the pair leads; the name is the claim made about
-             them; commentary and provenance trail behind it. Rows are divided
-             by a hairline rather than each being boxed. */
+             them; commentary and provenance trail behind it. */
           <li key={r.id} className="cxcat-item">
             <div className="cxcat-pair">
               <span className="cxcat-end">{describe(r.sourceKey)}</span>
@@ -391,7 +400,7 @@ export default function ConnectionsCatalogue({
             <div className="cxcat-meta">
               {r.category && <span className="cxcat-cat">{r.category}</span>}
               {r.createdBy?.name && <span>{r.createdBy.name}</span>}
-              <span>{new Date(r.updatedAt).toLocaleDateString()}</span>
+              <span>{new Date(r.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
             </div>
           </li>
         ))}
@@ -404,6 +413,8 @@ export default function ConnectionsCatalogue({
           Load {Math.min(PAGE_SIZE, total - rows.length)} more
         </button>
       )}
+    </div>
+    </main>
     </div>
   );
 }

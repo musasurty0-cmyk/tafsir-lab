@@ -4,63 +4,32 @@
  * AppShell — sidebar + header + scrolling content, shared by every app-level
  * page (Home aside, which owns its own hero).
  *
- * The header is part of the shell rather than each page so the greeting, date
- * and streak do not re-mount — and therefore do not re-animate — when you move
- * between Analytics and Leaderboard. Only the content area changes, which is
- * what makes navigation feel like moving inside one app instead of loading
- * separate documents.
+ * The header names the page. It used to greet you by name on every one of them,
+ * so Friends, Explore and Settings all opened with the same words and none said
+ * where you were. Home does the greeting.
  */
 
 import type { ReactNode } from "react";
-import { useHydrated } from "@/lib/use-hydrated";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Flame, Search } from "lucide-react";
 import AppSidebar, { type SidebarUser } from "./AppSidebar";
 
 export interface ShellStreak { current: number; today: number; goal: number }
 
 interface Props {
   user:      SidebarUser | null;
+  /** What this page is, as a sentence: "Friends." */
+  title:     string;
+  /** One line under it, when the name does not say enough. */
+  sub?:      ReactNode;
+  /** Shown beside the title where it belongs to the page. */
   streak?:   ShellStreak | null;
-  /** Right of the greeting — a search button, a close button, whatever fits. */
+  /** Right of the title: a search button, a close button, whatever fits. */
   action?:   ReactNode;
   children:  ReactNode;
 }
 
-/**
- * Today, in the READER's timezone — which the server does not know.
- *
- * This is a client component, so React renders it twice: once on the server
- * and once in the browser. Vercel runs UTC, so anyone between midnight and
- * their own UTC offset had the server render one date and the browser another,
- * and React discarded the tree with a hydration error. Nobody notices at
- * midday; it fires every night.
- *
- * The non-breaking space keeps the line's height so the greeting does not jump
- * when the date arrives.
- */
-function useToday(): string {
-  const hydrated = useHydrated();
-  if (!hydrated) return " ";
-  return ordinalise(new Intl.DateTimeFormat("en-GB", {
-    weekday: "long", day: "numeric", month: "long", year: "numeric",
-  }).format(new Date()));
-}
-
-/** "29th" rather than "29" — the greeting reads as a sentence, not a log line. */
-function ordinalise(s: string) {
-  return s.replace(/\b(\d{1,2}) /, (_, d: string) => {
-    const n = Number(d);
-    const suffix = n % 100 >= 11 && n % 100 <= 13 ? "th"
-      : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th";
-    return `${n}${suffix} `;
-  });
-}
-
-export default function AppShell({ user, streak, action, children }: Props) {
-  const todayLabel = useToday();
-  const first = (user?.name ?? "").trim() || "friend";
-
+export default function AppShell({ user, title, sub, streak, action, children }: Props) {
   return (
     <div className="app-shell">
       <AppSidebar user={user} />
@@ -68,22 +37,14 @@ export default function AppShell({ user, streak, action, children }: Props) {
       <div className="app-shell-main">
         <header className="app-shell-head">
           <div className="app-shell-greet">
-            <h1 className="app-shell-title">Salaam, {first}</h1>
-            <p className="app-shell-sub">
-              Today is {todayLabel}
-              {streak && (
-                <>
-                  {" "}
-                  <span className="app-shell-streak" title={`${streak.current}-day streak`}>
-                    <span aria-hidden>🔥</span> {streak.current}
-                  </span>
-                  {" · "}
-                  <span className="app-shell-goal" title="Annotations today, against your daily goal">
-                    {streak.today}/{streak.goal}
-                  </span>
-                </>
-              )}
-            </p>
+            <h1 className="app-shell-title">{title}</h1>
+            {sub && <p className="app-shell-sub">{sub}</p>}
+            {streak && (
+              <p className="app-shell-sub app-shell-streak">
+                <Flame size={16} strokeWidth={2} aria-hidden />
+                {streak.current}-day streak, {streak.today} of {streak.goal} today
+              </p>
+            )}
           </div>
           {action ?? (
             <Link href="/explore" className="app-shell-search" title="Explore the Qur'an"

@@ -11,7 +11,8 @@
  *   - wide (≥1240px): a floating panel, the wordmark, labelled rows, and your
  *     account at the foot (avatar, name, "Settings", and Log out beside it);
  *   - compact (721–1239px): the same panel as an icon column, names in tooltips;
- *   - phone (≤720px): an iOS tab bar along the bottom: the four places plus You.
+ *   - phone (≤720px): an iOS tab bar along the bottom: five places plus You.
+ *     The Leaderboard is the sixth and is reached from Friends there.
  *
  * Nothing in here is decorative. Every row navigates somewhere that exists, so
  * there is no disabled state and no "coming soon".
@@ -19,7 +20,7 @@
 
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Home, Users, PieChart, Trophy, MessageSquare, LogOut, Languages } from "lucide-react";
+import { Home, Users, PieChart, Trophy, MessageSquare, LogOut, Languages, Sparkles } from "lucide-react";
 import { pushWithSplash } from "@/lib/nav-splash";
 import { signOut } from "@/lib/sign-out";
 import Avatar from "./Avatar";
@@ -35,12 +36,13 @@ interface Item {
   Icon:  typeof Home;
 }
 
-/* What you do (Home), who you do it with (Friends), how it is going
+/* What you do (Home), where you ask (Lab AI), who you do it with (Friends), how it is going
    (Analytics, Leaderboard). Settings is your account row at the foot.
    (The Library is experimental: it opens from a study page's top bar, and
    /library exists on its own, but it is not a place here yet.) */
 const PLACES: Item[] = [
   { href: "/home",        label: "Home",        Icon: Home },
+  { href: "/assistant",   label: "Lab AI",      Icon: Sparkles },
   { href: "/friends",     label: "Friends",     Icon: Users },
   { href: "/arabic",      label: "Arabic",      Icon: Languages },
   { href: "/analytics",   label: "Analytics",   Icon: PieChart },
@@ -64,6 +66,7 @@ export default function AppSidebar({ user }: { user: SidebarUser | null }) {
     return (
       <button
         key={href}
+        data-place={href.slice(1)}
         className={"sb-row" + (quiet ? " sb-row--quiet" : "")}
         data-active={here ? "true" : "false"}
         aria-current={here ? "page" : undefined}

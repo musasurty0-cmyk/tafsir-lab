@@ -10,8 +10,9 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Search, UserPlus, Check, X, Trash2 } from "lucide-react";
-import AppShell, { type ShellStreak } from "@/components/AppShell";
+import { Search, UserPlus, Check, X, Trash2, ChevronRight } from "lucide-react";
+import Link from "next/link";
+import AppShell from "@/components/AppShell";
 import type { SidebarUser } from "@/components/AppSidebar";
 import type { FriendEdge, PublicUser } from "@/lib/services/social.service";
 import Toast from "@/components/Toast";
@@ -20,10 +21,9 @@ import Avatar from "@/components/Avatar";
 interface Props {
   user:           SidebarUser | null;
   initialFriends: FriendEdge[];
-  streak:         ShellStreak;
 }
 
-export default function FriendsClient({ user, initialFriends, streak }: Props) {
+export default function FriendsClient({ user, initialFriends }: Props) {
   const [friends, setFriends] = useState(initialFriends);
   const [q, setQ]             = useState("");
   const [results, setResults] = useState<PublicUser[]>([]);
@@ -100,7 +100,8 @@ export default function FriendsClient({ user, initialFriends, streak }: Props) {
   }, [friends]);
 
   return (
-    <AppShell user={user} streak={streak}>
+    <AppShell user={user} title="Friends." sub="Add the people you study with, and keep each other going."
+      action={<Link href="/leaderboard" className="app-shell-link">Leaderboard <ChevronRight size={16} aria-hidden /></Link>}>
       <section className="an-card">
         <h2 className="an-card-title">Add a friend</h2>
         <label className="fr-search">

@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, ChevronLeft, ChevronRight } from "lucide-react";
+import { Download, ChevronLeft, ChevronRight, Flame } from "lucide-react";
 import AppShell from "@/components/AppShell";
 import type { SidebarUser } from "@/components/AppSidebar";
 import type { AnalyticsSummary, DayCount, MapRow, MapScope } from "@/lib/services/analytics.service";
@@ -125,6 +125,7 @@ export default function AnalyticsClient({ user, initialSummary, workspaces }: Pr
   return (
     <AppShell
       user={user}
+      title="Analytics."
       streak={{ current: summary.streak, today: summary.todayCount, goal: summary.dailyGoal }}
     >
       <div className="an-tabs" role="tablist">
@@ -137,7 +138,7 @@ export default function AnalyticsClient({ user, initialSummary, workspaces }: Pr
             data-active={tab === t ? "true" : "false"}
             onClick={() => setTab(t)}
           >
-            {t === "activity" ? "Activity" : "Annotation Map"}
+            {t === "activity" ? "Activity" : "Annotation map"}
           </button>
         ))}
       </div>
@@ -148,20 +149,20 @@ export default function AnalyticsClient({ user, initialSummary, workspaces }: Pr
           <section className="an-card an-hero">
             <h2 className="an-hero-title">
               {summary.total === 0
-                ? "No reflections captured yet"
-                : `You have captured ${summary.total} reflection${summary.total === 1 ? "" : "s"}!`}
+                ? "Nothing written yet"
+                : `You have written ${summary.total} annotation${summary.total === 1 ? "" : "s"}.`}
             </h2>
             <div className="an-stats">
-              <Stat value={summary.total} label="Total" tone="sky" />
-              <Stat value={`${summary.surahs}/${summary.surahsTotal}`} label="Surahs" tone="emerald" />
+              <Stat value={summary.total} label="Annotations" tone="sky" />
+              <Stat value={`${summary.surahs}/${summary.surahsTotal}`} label="Sūrahs" tone="emerald" />
               <Stat value={`${summary.pages}/${summary.pagesTotal}`} label={`Pages (${pct}%)`} tone="violet" />
-              <Stat value={summary.streak} label="Day Streak" tone="amber" />
+              <Stat value={summary.streak} label="Day streak" tone="amber" />
             </div>
             {summary.total === 0 && (
               <p className="an-empty-cta">
                 Open a sūrah and write your first note. It will show up here straight away.{" "}
                 <button className="an-link" onClick={() => pushWithSplash(router, "/home")}>
-                  Go to your notebooks →
+                  Go to your workspaces ›
                 </button>
               </p>
             )}
@@ -206,17 +207,17 @@ export default function AnalyticsClient({ user, initialSummary, workspaces }: Pr
             </section>
 
             <section className="an-card an-progress">
-              <h3 className="an-card-title">Daily Progress</h3>
+              <h3 className="an-card-title">Today</h3>
               <div className="an-bar" role="img" aria-label={`${summary.todayCount} of ${summary.dailyGoal} annotations today`}>
                 <span className="an-bar-fill" style={{ width: `${goalPct}%` }} />
               </div>
               <p className="an-progress-count">
-                {summary.todayCount}/{summary.dailyGoal} Annotations
+                {summary.todayCount} of {summary.dailyGoal} annotations
               </p>
 
               <div className="an-progress-streak">
-                <span>Your Streak</span>
-                <strong>{summary.streak} <span aria-hidden>🔥</span></strong>
+                <span>Your streak</span>
+                <strong>{summary.streak} <Flame className="flame" size={19} strokeWidth={2} aria-hidden /></strong>
               </div>
               <p className="an-progress-best">Best run: {summary.bestStreak} day{summary.bestStreak === 1 ? "" : "s"}</p>
 
@@ -227,7 +228,7 @@ export default function AnalyticsClient({ user, initialSummary, workspaces }: Pr
               )}
 
               <button className="an-btn" onClick={() => pushWithSplash(router, "/friends")}>
-                Streaks with friends →
+                Compare with friends
               </button>
             </section>
           </div>
@@ -243,14 +244,14 @@ export default function AnalyticsClient({ user, initialSummary, workspaces }: Pr
                 className="an-select"
                 value={wsFilter}
                 onChange={(e) => setWsFilter(e.target.value)}
-                aria-label="Notebook"
+                aria-label="Workspace"
               >
-                <option value="">All notebooks</option>
+                <option value="">All workspaces</option>
                 {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>
 
               <a className="an-btn an-btn--ghost" href="/api/analytics/export" download>
-                <Download size={16} aria-hidden /> Export Annotations
+                <Download size={16} aria-hidden /> Export annotations
               </a>
             </div>
 
@@ -273,12 +274,12 @@ export default function AnalyticsClient({ user, initialSummary, workspaces }: Pr
           <section className="an-card">
             <h3 className="an-card-title">Summary</h3>
             <div className="an-stats">
-              <Stat value={summary.total} label="Total Annotations" tone="sky" />
-              <Stat value={`${summary.surahs}/${summary.surahsTotal}`} label="Surahs" tone="emerald" />
+              <Stat value={summary.total} label="Annotations" tone="sky" />
+              <Stat value={`${summary.surahs}/${summary.surahsTotal}`} label="Sūrahs" tone="emerald" />
               <Stat value={`${summary.pages}/${summary.pagesTotal}`} label="Pages" tone="violet" />
               <Stat
                 value={summary.mostAnnotated ? `Sūrah ${summary.mostAnnotated.surahNumber}` : "N/A"}
-                label="Most Annotated" tone="amber"
+                label="Most annotated" tone="amber"
               />
             </div>
           </section>

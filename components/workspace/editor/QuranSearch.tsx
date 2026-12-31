@@ -487,7 +487,7 @@ export default function QuranSearch({
           <div className="qs-empty">
             {loading ? "Searching…"
              : q.trim().length >= 2 ? "No matches"
-             : "Type a reference, a Surah name, or Arabic text"}
+             : "Type a reference, a sūrah name, or Arabic text"}
           </div>
         )}
 

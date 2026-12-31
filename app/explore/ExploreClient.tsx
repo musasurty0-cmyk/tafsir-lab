@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, BookOpen, Layers, FileText } from "lucide-react";
-import AppShell, { type ShellStreak } from "@/components/AppShell";
+import AppShell from "@/components/AppShell";
 import type { SidebarUser } from "@/components/AppSidebar";
 import type { Chapter } from "@/lib/types";
 import { JUZ_STARTS, juzEnd } from "@/lib/quran-meta";
@@ -26,13 +26,12 @@ interface Props {
   user:       SidebarUser | null;
   chapters:   Chapter[];
   workspaces: { id: string; name: string }[];
-  streak:     ShellStreak;
 }
 
 type Tab = "surah" | "juz" | "page";
 const TABS: { key: Tab; label: string; Icon: typeof BookOpen }[] = [
-  { key: "surah", label: "Surah", Icon: BookOpen },
-  { key: "juz",   label: "Juz",   Icon: Layers },
+  { key: "surah", label: "Sūrah", Icon: BookOpen },
+  { key: "juz",   label: "Juzʾ",   Icon: Layers },
   { key: "page",  label: "Page",  Icon: FileText },
 ];
 
@@ -41,7 +40,7 @@ interface VerseHit {
   arabic: string; translation?: string;
 }
 
-export default function ExploreClient({ user, chapters, workspaces, streak }: Props) {
+export default function ExploreClient({ user, chapters, workspaces }: Props) {
   const router = useRouter();
   const [tab, setTab]     = useState<Tab>("surah");
   const [q, setQ]         = useState("");
@@ -92,11 +91,8 @@ export default function ExploreClient({ user, chapters, workspaces, streak }: Pr
   const pages = useMemo(() => Array.from({ length: 604 }, (_, i) => i + 1), []);
 
   return (
-    <AppShell user={user} streak={streak}>
+    <AppShell user={user} title="Explore the Qurʾān." sub="Find a place by sūrah, page, verse or phrase, and open it." action={null}>
       <section className="an-card">
-        <h2 className="ex-heading">Explore the Qur&#x2019;an</h2>
-        <p className="an-muted">Search by sūrah, page, or verse reference.</p>
-
         <label className="fr-search ex-search">
           <Search size={19} aria-hidden />
           <input
@@ -119,7 +115,7 @@ export default function ExploreClient({ user, chapters, workspaces, streak }: Pr
         )}
         {workspaces.length === 0 && (
           <p className="an-muted">
-            You have no study notebooks yet, so there is nowhere to open a sūrah.
+            You have no workspaces yet, so there is nowhere to open a sūrah.
             Create one from Home first.
           </p>
         )}
@@ -188,7 +184,7 @@ export default function ExploreClient({ user, chapters, workspaces, streak }: Pr
                     <span className="ex-row-main">
                       <span className="ex-row-title">{c.name_simple}</span>
                       <span className="ex-row-sub">
-                        {c.verses_count} verses · {c.revelation_place === "makkah" ? "Meccan" : "Medinan"} · Page {c.pages[0]}
+                        {c.revelation_place === "makkah" ? "Makki" : "Madani"} · {c.verses_count} āyāt · p. {c.pages[0]}
                       </span>
                     </span>
                     <span className="ex-row-ar" dir="rtl">{c.name_arabic}</span>

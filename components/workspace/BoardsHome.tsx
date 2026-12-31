@@ -140,7 +140,7 @@ export default function BoardsHome({ workspaceId, workspace, role, boards: initi
             <button className="ws-new-btn ws-new-btn--ghost" title="All notes across this workspace" onClick={() => pushWithSplash(router, `/workspaces/${workspaceId}/notes`)}>{t("ws.notes")}</button>
             <button className="ws-new-btn ws-new-btn--ghost" title="Every Connection recorded in this workspace" onClick={() => pushWithSplash(router, `/workspaces/${workspaceId}/connections`)}>Connections</button>
             <button className="ws-new-btn ws-new-btn--ghost" title="Workspace settings and members" onClick={() => setSettingsOpen(true)}>{t("ws.settings")}</button>
-            <button className="ws-new-btn" onClick={() => setModalOpen(true)} title="Create new workspace">{t("ws.newWorkspace")}</button>
+            <button className="ws-new-btn" onClick={() => setModalOpen(true)} title="Create new workspace" data-new-ws="">{t("ws.newWorkspace")}</button>
           </div>
         </div>
 

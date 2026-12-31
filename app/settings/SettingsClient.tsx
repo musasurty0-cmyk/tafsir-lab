@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import AppShell, { type ShellStreak } from "@/components/AppShell";
+import AppShell from "@/components/AppShell";
 import Toast from "@/components/Toast";
 import { squareToDataUrl } from "@/lib/avatar-image";
 import Onboarding, { clearOnboarded } from "@/components/Onboarding";
@@ -27,7 +27,7 @@ interface UserRow {
   publicLeaderboard: boolean; dailyGoal: number;
 }
 
-interface Props { user: UserRow | null; streak: ShellStreak }
+interface Props { user: UserRow | null }
 
 type Tab = "theme" | "account" | "plan" | "contact";
 const TABS: { key: Tab; label: string }[] = [
@@ -37,7 +37,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "contact", label: "Contact" },
 ];
 
-export default function SettingsClient({ user, streak }: Props) {
+export default function SettingsClient({ user }: Props) {
   const [tab, setTab] = useState<Tab>("theme");
   const [avatar, setAvatar] = useState<string | null>(user?.avatarUrl ?? null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -103,7 +103,7 @@ export default function SettingsClient({ user, streak }: Props) {
   const dirty = name.trim() !== (user?.name ?? "") && name.trim().length > 0;
 
   return (
-    <AppShell user={user ? { name: user.name, avatarUrl: user.avatarUrl } : null} streak={streak}>
+    <AppShell user={user ? { name: user.name, avatarUrl: user.avatarUrl } : null} title="Settings.">
       <div className="an-tabs" role="tablist">
         {TABS.map((t) => (
           <button

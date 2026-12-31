@@ -277,7 +277,7 @@ export default function TopBar({
           {workspaceName}
         </Link>
 
-        <span className="crumb-sep">/</span>
+        <span className="crumb-sep crumb-sep--ws">/</span>
 
         <Link
           href={`/workspaces/${workspaceId}/surahs/${surahNumber}`}
@@ -292,7 +292,7 @@ export default function TopBar({
 
         {activePageTitle && (
           <>
-            <span className="crumb-sep">/</span>
+            <span className="crumb-sep crumb-sep--page">/</span>
             <span className="crumb" data-current="true">{activePageTitle}</span>
           </>
         )}

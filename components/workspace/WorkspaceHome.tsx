@@ -286,6 +286,7 @@ export default function WorkspaceHome({
             <button
               className="ws-new-btn"
               onClick={() => setModalOpen(true)}
+              data-new-ws=""
               title="Create new workspace"
             >
               {t("ws.newWorkspace")}

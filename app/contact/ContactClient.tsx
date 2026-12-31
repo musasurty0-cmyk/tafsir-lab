@@ -10,10 +10,10 @@
 
 import { useState } from "react";
 import { Bug, Lightbulb, BookOpen, MessageSquare } from "lucide-react";
-import AppShell, { type ShellStreak } from "@/components/AppShell";
+import AppShell from "@/components/AppShell";
 import type { SidebarUser } from "@/components/AppSidebar";
 
-interface Props { user: SidebarUser | null; email: string; streak: ShellStreak }
+interface Props { user: SidebarUser | null; email: string }
 
 const KINDS = [
   { key: "bug",     label: "Something is broken", Icon: Bug },
@@ -25,7 +25,7 @@ const KINDS = [
 type Kind = typeof KINDS[number]["key"];
 type State = { phase: "form" } | { phase: "sent"; delivered: boolean } | { phase: "error"; message: string };
 
-export default function ContactClient({ user, email, streak }: Props) {
+export default function ContactClient({ user, email }: Props) {
   const [kind, setKind]       = useState<Kind>("bug");
   const [message, setMessage] = useState("");
   const [state, setState]     = useState<State>({ phase: "form" });
@@ -49,11 +49,12 @@ export default function ContactClient({ user, email, streak }: Props) {
     setState({ phase: "sent", delivered: d?.delivered !== false });
   }
 
-  return (
-    <AppShell user={user} streak={streak}>
-      <section className="an-card">
-        <h2 className="an-card-title">Contact us</h2>
+  // A demo account's address is made up, so nothing could be sent to it.
+  const address = email.endsWith("@demo.tafsirlab.local") ? "" : email;
 
+  return (
+    <AppShell user={user} title="Contact us." sub={state.phase === "sent" || !address ? undefined : `We reply to ${address}.`}>
+      <section className="an-card">
         {state.phase === "sent" ? (
           <div className="an-empty">
             <p className="an-empty-title">
@@ -61,7 +62,7 @@ export default function ContactClient({ user, email, streak }: Props) {
             </p>
             <p className="an-muted">
               {state.delivered
-                ? <>Thank you — we read every one, and we will reply to {email || "your account address"}.</>
+                ? <>Thank you. We read every one{address ? `, and we will reply to ${address}` : ""}.</>
                 : <>Our mail is not configured right now, so this did not reach the team.
                     Please send it to <a className="an-link" href="mailto:hello@tafsirlab.com">hello@tafsirlab.com</a> instead.</>}
             </p>
@@ -71,10 +72,6 @@ export default function ContactClient({ user, email, streak }: Props) {
           </div>
         ) : (
           <>
-            <p className="an-muted">
-              Replies go to {email || "the address on your account"}.
-            </p>
-
             <div className="ct-kinds" role="radiogroup" aria-label="What is this about?">
               {KINDS.map(({ key, label, Icon }) => (
                 <button
