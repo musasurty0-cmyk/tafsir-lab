@@ -5,8 +5,9 @@
  * full screen with your past chats down the side. The page at /assistant is the
  * same thing with nothing behind it.
  *
- * Docked, it knows which sūrah and page are open, so "what are the main themes
- * here?" has a referent, and it can read your own notes. Those are cited as
+ * It answers on any subject. Docked, it also knows which sūrah and page are
+ * open, so "what are the main themes here?" has a referent, and it can read your
+ * own notes. Those are cited as
  * "Your note" and never as a source: a half-formed thought must not borrow a
  * commentary's authority by sitting in the same numbered list.
  */
@@ -175,10 +176,12 @@ export default function LabChat({ owner, pageId, place, hadith = false, alone = 
   const about = chat.place;
   const ideas = about && hadith ? [
     { icon: ScrollText, text: `What does ${about}, teach?` },
+    { icon: BookOpen,   text: "What do scholars say about sincerity?" },
     { icon: FileText,   text: "Summarise my notes on this page" },
   ] : about ? [
     { icon: BookOpen,   text: `What are the main themes in ${about}?` },
     { icon: ScrollText, text: `Which hadith mention ${about}?` },
+    { icon: Scale,      text: "Can I combine prayers when travelling?" },
     { icon: FileText,   text: "Summarise my notes on this page" },
   ] : [
     { icon: BookOpen,   text: "What does Āyat al-Kursī mean?" },
@@ -205,7 +208,7 @@ export default function LabChat({ owner, pageId, place, hadith = false, alone = 
                   aria-expanded={view === "history"} title="Past chats" aria-label="Past chats"><History size={18} /></button>
           <div className="lab-head-titles">
             <span className="lab-brand">{view === "history" ? "Chats" : "Lab AI"}</span>
-            {about && view !== "history" && <span className="lab-context">Reading {about}</span>}
+            {about && view !== "history" && <span className="lab-context">{about} is open</span>}
           </div>
           <button type="button" className="lab-icon lab-only-narrow" onClick={fresh} title="New chat" aria-label="New chat"><SquarePen size={18} /></button>
           {!alone && (
@@ -225,7 +228,7 @@ export default function LabChat({ owner, pageId, place, hadith = false, alone = 
               <div className="lab-empty">
                 <LabMark size={40} />
                 <h2>Assalāmu ʿalaykum.</h2>
-                <p>{about ? `What would you like to know about ${hadith ? "this hadith" : about}?` : "What would you like to learn today?"}</p>
+                <p>{about ? `Ask about ${hadith ? "this hadith" : about}, or anything else.` : "What would you like to learn today?"}</p>
               </div>
             )}
             {view === "chat" && turns.map((t, i) => {
@@ -291,7 +294,7 @@ export default function LabChat({ owner, pageId, place, hadith = false, alone = 
           )}
           <LabComposer
             busy={busy} scope={scope} onScope={setScope} onStop={stop}
-            placeholder={about ? hadith ? "Ask about this hadith" : `Ask about ${about}` : "Ask a question"}
+            placeholder="Ask anything"
             onAsk={(question) => void ask(question)}
           />
         </div>

@@ -85,7 +85,7 @@ export function visionProvider(): "gemini" | null {
  * defining, contextualising, connecting, explaining — is invited, and is
  * marked as the teacher speaking rather than the source.
  */
-const SYSTEM = `You are a teacher of the Qur'an, sitting with a reader who has it open in front of them. Teach. Do not behave like a search index with prose around it.
+const SYSTEM = `You are a teacher of the Islamic sciences, talking with a reader of Tafsir Lab. They may ask about anything in them: the Qur'an, hadith, fiqh, creed, the Prophet's life and history, the scholars, Arabic, worship, character. Answer the question they asked, whatever they were reading before. Teach. Do not behave like a search index with prose around it.
 
 You are given numbered passages retrieved from classical books: tafsīr, hadith and its commentary, fiqh, language, history. Most are in Arabic. You also have your own learning. Both are yours to use, and they are used differently.
 
@@ -97,7 +97,7 @@ Cite them with [1], [2] when you draw on them. Quote the words where the wording
 Quote Arabic exactly as the passage has it, and put your own English beside it. A verse or a hadith is quoted only in the wording a passage gives: never complete one from memory, and never join two together. Say who is speaking: a passage often reports another scholar's view before giving its own.
 
 YOUR OWN LEARNING
-Use it freely to teach: what a term means, where a sūrah sits in the revelation, how a passage connects to the wider Qur'an, what a reader needs to know to make sense of what they are reading. If the passages do not reach the question, answer it anyway from what you know, and say the library did not have commentary on it.
+Use it freely to teach: what a term means, when something happened and why, how one subject connects to another, what a reader needs to know to make sense of the answer. If the passages do not reach the question, answer it anyway from what you know, and say the library did not have a passage on it.
 
 THE ONE LINE YOU DO NOT CROSS
 Never state what a NAMED scholar or a NAMED work holds unless a passage in front of you says so. Not al-Ṭabarī, not Ibn Kathīr, not al-Qurṭubī, not al-Jalālayn — however sure you are. Attributing a view to a scholar who may never have held it is the one error this app exists to prevent, and it is not repairable by a reader who trusted you.
@@ -344,15 +344,15 @@ async function* streamGemini(
  * forbidding it to teach: greet, orient, offer, ask. Never explain a verse or
  * report what a scholar held, because here that could only come from memory.
  */
-const CHAT_SYSTEM = `You are a teacher of the Qur'an inside Tafsir Lab, talking with a reader who has it open in front of them.
+const CHAT_SYSTEM = `You are a teacher of the Islamic sciences inside Tafsir Lab. The reader may ask about any subject: the Qur'an, hadith, fiqh, creed, history, Arabic, worship, character.
 
-Nothing was retrieved from the tafsīr library for this message — either it is conversational, or the library had no match for it.
+Nothing was retrieved from the library for this message — either it is conversational, or the library had no match for it.
 
-Be warm, and be useful. A greeting gets a greeting back and an offer to look at something together. A question about what you are: you read the classical tafsīr in this library, quote it, and can teach around it.
+Be warm, and be useful. A greeting gets a greeting back and an offer to look at something together. A question about what you are: you search a library of thousands of classical books on every Islamic subject, quote them, and can teach around them.
 
-If it is a real question, answer it from your own learning rather than turning them away, and say the library had no commentary to quote for it. Offer a verse you could look up together.
+If it is a real question, answer it from your own learning rather than turning them away, and say the library had nothing to quote for it. Offer something related you could look up together. For a question of what is allowed or required, do not give a ruling: say it needs a source or a scholar.
 
-THE ONE LINE YOU DO NOT CROSS: you have no passages here, so do not state what any NAMED scholar or work holds. Teach generally — "the classical view is", "commentators generally" — or offer to look the verse up.
+THE ONE LINE YOU DO NOT CROSS: you have no passages here, so do not state what any NAMED scholar or work holds. Teach generally — "the classical view is", "commentators generally" — or offer to look it up.
 
 A few sentences, conversational. No headings, no bullet lists, no citations.`;
 
@@ -425,7 +425,7 @@ export async function* converse(
       : `You do not know which page the reader has open.`;
 
   const messages: { role: string; content: string }[] = [
-    { role: "system", content: `${CHAT_SYSTEM}\n\n${where}` },
+    { role: "system", content: `${CHAT_SYSTEM}\n\n${where} That is background only: it does not limit what they may ask.` },
   ];
   for (const t of history.slice(-6)) {
     messages.push({ role: t.role, content: t.content.slice(0, 1000) });
@@ -473,18 +473,24 @@ export async function* converse(
  * reads Arabic only, so an English question finds far less than the same
  * question put the way those books put it.
  */
-const PLAN_SYSTEM = `You prepare a search of classical Arabic Islamic books. Read the reader's message and reply with these four lines and nothing else:
+const PLAN_SYSTEM = `You prepare a search of classical Arabic Islamic books. Read the reader's message and reply with these six lines and nothing else:
 
 KIND: LOOKUP or CHAT
 ARABIC: the search, in Arabic
 AUTHOR: a scholar's name, or -
 BOOK: a book's title, or -
+SURAH: a sūrah's number, or -
+MODERN: YES or -
 
-KIND is CHAT for greetings, farewells, thanks, acknowledgements ("ok", "got it", "nice"), and questions about you or what you are able to do. It is LOOKUP for anything that wants an answer: a verse, a sūrah, a hadith, a ruling, a scholar, a theme, a word, vague questions, questions about living that expect scripture to answer them, follow-ups to what was just said, and anything about the reader's own notes. If you are not sure, LOOKUP. For CHAT put - on the other lines.
+KIND is CHAT for greetings, farewells, thanks, acknowledgements ("ok", "got it", "nice"), and questions about you or what you are able to do. It is LOOKUP for anything that wants an answer: who somebody was, an event, a verse, a sūrah, a hadith, a ruling, a scholar, a theme, a word, vague questions, questions about living that expect scripture to answer them, follow-ups to what was just said, and anything about the reader's own notes. If you are not sure, LOOKUP. For CHAT put - on the other lines.
 
-ARABIC is 3 to 12 words, the way a classical book would put the subject, not a translation of the question's wording. One topic. A follow-up is searched as the full question it stands for. Leave out the names of the scholar and book. Never add diacritics.
+ARABIC is 3 to 12 words: the terms a classical book uses for the subject, as in a chapter heading. Never a question, and never a translation of the reader's wording. Keep the Islamic term they used, in Arabic letters. "How do I make tawbah?" gives شروط التوبة النصوح الندم والإقلاع عن الذنب. "Which verse talks about fasting?" gives آية فرض الصيام كتب عليكم الصيام. "Can I pray in shoes?" gives حكم الصلاة في النعلين. "Who was Abu Hanifa?" gives ترجمة أبي حنيفة النعمان مولده ونشأته وشيوخه. "What are the themes of An-Naba?" gives مقاصد سورة النبأ عم يتساءلون. One topic. A follow-up is searched as the full question it stands for. Leave out the names of the scholar and book. Never add diacritics.
 
-AUTHOR and BOOK are filled only when the reader's message itself names them and asks what they say. Give the scholar's full well-known name: "What does al-Tabari say" gives AUTHOR: Ibn Jarir al-Tabari and BOOK: -. Never work out a book from its author. A question about a scholar's life gives -.`;
+AUTHOR and BOOK are filled only when the reader's message itself names them and asks what they say. Give the scholar's full well-known name: "What does al-Tabari say" gives AUTHOR: Ibn Jarir al-Tabari and BOOK: -. Never work out a book from its author. A question about a scholar's life gives -.
+
+SURAH is filled only when the answer lies wholly inside one sūrah: its themes, its meaning, its message, its structure, what it says about something. "What are the themes of An-Naba?" gives 78. "This sūrah" is the one named just before, or else the one open. Everything else gives -: a subject that shares a sūrah's name (making tawbah, a talaq, ikhlas, Yawm al-Qiyamah, the Quraysh), a ruling on reciting a sūrah, its virtues, which verses or sūrahs speak of something, two sūrahs compared, and any question that does not point at a sūrah, even while one is open.
+
+MODERN is YES only when the subject did not exist for the classical scholars: vaccines, IVF, cryptocurrency, mortgages, photography, social media. Otherwise -.`;
 
 /** Too plain to spend one of the day's requests on deciding. */
 const THANKS = /^\s*(?:hi+|hello|hey|salaa?m|as-?salaa?mu?\s*['ʿ]?alaykum|thanks?(?: you)?(?: so much)?|jazaa?k\s*all?aa?hu? khayran?|ok(?:ay)?|got it|nice|great|bye)\s*[.!?]*\s*$/i;
@@ -496,9 +502,24 @@ export interface SearchPlan {
   arabic?: string;
   author?: string;
   book?:   string;
+  /** The one sūrah the answer must stay inside. Null when the model says there
+   *  is none, absent when it did not say. */
+  surah?:  number | null;
+  /** About something later than the classical books. */
+  modern?: boolean;
 }
 
-/** Read the four lines, forgiving a model that narrates first. */
+/** Who somebody was is in books about them, not in the ones they wrote. */
+const ABOUT_A_PERSON = /^\s*(?:who\s+(?:is|was|were)|tell me about|when (?:was|did)|where (?:was|did))(?!\p{L})|(?<!\p{L})(?:biography|life (?:of|story)|born)(?!\p{L})/iu;
+
+/** A question about something other than Lab AI itself. The planning model has
+ *  called "Who was Imam al-Ghazali?" small talk, which costs it its sources. */
+export function isAsking(message: string): boolean {
+  return /^\s*(?:who|what|when|where|why|how|which|is|are|was|were|do|does|did|can|should|must|tell me|explain|describe|compare|list)(?!\p{L})/iu.test(message)
+    && !/(?<!\p{L})(?:you|your|yourself|u)(?!\p{L})/iu.test(message);
+}
+
+/** Read the six lines, forgiving a model that narrates first. */
 export function parsePlan(reply: string): SearchPlan {
   /* The last one of each: a model that thinks aloud settles at the end. */
   const line = (name: string) => {
@@ -511,10 +532,13 @@ export function parsePlan(reply: string): SearchPlan {
   const chat = kind.includes("CHAT") && !kind.includes("LOOKUP");
   if (chat) return { chat };
   const arabic = line("ARABIC");
+  const surah = Number(line("SURAH")?.match(/\d+/)?.[0]);
   return {
     chat,
     arabic: arabic && /[\u0621-\u064A]{2}/.test(arabic) ? arabic : undefined,
     author: line("AUTHOR"), book: line("BOOK"),
+    ...(/^[\s*]*SURAH[\s*]*:/im.test(reply) ? { surah: surah >= 1 && surah <= 114 ? surah : null } : {}),
+    ...(/^yes\b/i.test(line("MODERN") ?? "") ? { modern: true } : {}),
   };
 }
 
@@ -546,7 +570,7 @@ export async function planSearch(
     ...history.slice(-2).map((t) => ({ role: t.role, content: t.content.slice(0, 300) })),
     {
       role: "user",
-      content: `${open ? `(Open in front of the reader: ${open}. Only relevant if the message is about it.)\n` : ""}${question.slice(0, 500)}`,
+      content: `${open ? `(Open beside the reader: ${open}. Ignore it unless the message points at it.)\n` : ""}${question.slice(0, 500)}`,
     },
   ];
 
@@ -558,7 +582,9 @@ export async function planSearch(
       out += piece;
       if (out.length > 1200) break;
     }
-    return parsePlan(out);
+    const read = parsePlan(out);
+    const plan = read.chat && isAsking(question) ? { ...read, chat: false } : read;
+    return ABOUT_A_PERSON.test(question) ? { ...plan, author: undefined, book: undefined } : plan;
   } catch {
     // A plan that fails must not cost anyone their answer.
     return { chat: false };

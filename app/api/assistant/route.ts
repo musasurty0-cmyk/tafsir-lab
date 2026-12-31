@@ -29,7 +29,8 @@ import {
   restoreQuotes,
   surahHadithQueries, translateList, withoutMarks, writeList,
 } from "@/lib/tafsir/hadith-search";
-import { findSurahInText, surahNameOf, surahNumberOf } from "@/lib/tafsir/surah-names";
+import { surahNameOf } from "@/lib/tafsir/surah-names";
+import { keptToSurah, listedSurah } from "@/lib/tafsir/asked-surah";
 import { selectSentences, verifyExtractive } from "@/lib/tafsir/answer";
 import * as LLM from "@/lib/tafsir/llm";
 import { parseReference, findReference } from "@/lib/quran-search";
@@ -105,16 +106,6 @@ async function verseWords(verseKey: string): Promise<string | null> {
     const { verse } = await res.json() as { verse?: { text_imlaei_simple?: string } };
     return verse?.text_imlaei_simple?.split(/\s+/).slice(0, 12).join(" ") || null;
   } catch { return null; }
-}
-
-/** The sūrah a question is about: the one it names, or the one open beside it
- *  when it says "this". */
-async function askedSurah(q: string, open?: string): Promise<{ name: string; number: number } | null> {
-  const named = await findSurahInText(q);
-  if (named) return { number: named, name: await surahNameOf(named) };
-  if (!open || !/(?<!\p{L})(this|these|here|s[uū]rah|chapter|passage|verses?|[aā]yah|[aā]y[aā]t)(?!\p{L})/iu.test(q)) return null;
-  const number = await surahNumberOf(open);
-  return number ? { number, name: await surahNameOf(number) } : null;
 }
 
 interface Found {
@@ -237,8 +228,9 @@ export async function POST(req: NextRequest) {
               brief: `${PASTED_BRIEF}\n${await names(found.slice(0, LLM_MAX_PASSAGES))}` } : null;
           }
           if (ref?.ayah != null || !(asksForHadith(q) || scope === "hadith")) return null;
-          const about = await askedSurah(q, place.surahName);
-          if (!about) return null;
+          const listed = await listedSurah(q, history, place.surahName);
+          if (!listed) return null;
+          const about = { number: listed, name: await surahNameOf(listed) };
           send({ step: "search", detail: `Searching the hadith books for ${about.name}` });
           const found = hadithMentioning(about.number, await Qaf.searchWords(surahHadithQueries(about.number)));
           return found.length ? { found, max: found.length,
@@ -248,7 +240,7 @@ export async function POST(req: NextRequest) {
           return null;
         });
         const plan$: Promise<LLM.SearchPlan> = words$.then((w) => w || aboutNotes
-          ? { chat: false } : LLM.planSearch(q, history, place));
+          ? { chat: false, surah: null } : LLM.planSearch(q, history, place));
         const qaf$ = (async (): Promise<Qaf.QafResult & { notice?: string }> => {
           if (aboutNotes || !Qaf.qafConfigured() || await words$) return { passages: [] };
           const [plan, words] = await Promise.all([plan$, verseKey ? verseWords(verseKey) : null]);
@@ -260,7 +252,7 @@ export async function POST(req: NextRequest) {
               /* The question itself only when there is nothing better: in
                  English it reaches less, and beside a verse it is noise. */
               query: [words, plan.arabic].filter(Boolean).join(" ") || q,
-              author: plan.author, book: plan.book, scope,
+              author: plan.author, book: plan.book, scope, modern: plan.modern,
             });
           } catch (err) {
             console.error("[assistant]", err instanceof Error ? err.message : "qaf failed");
@@ -268,9 +260,9 @@ export async function POST(req: NextRequest) {
           }
         })();
         const surah$ = verseKey || aboutNotes ? null
-          : words$.then((w) => w ? null : askedSurah(q, place.surahName)).then(async (s) => {
-              const ctx = s && await surahContext(s.number);
-              return ctx ? { ...s!, ctx } : null;
+          : plan$.then((plan) => plan.chat ? null : keptToSurah(q, history, place.surahName, plan.surah)).then(async (number) => {
+              const ctx = number && await surahContext(number);
+              return ctx ? { number, name: await surahNameOf(number), ctx } : null;
             }, () => null);
         const [notes, plan, qaf, ownFound, surah, words] = await Promise.all([
           notes$, plan$, qaf$,

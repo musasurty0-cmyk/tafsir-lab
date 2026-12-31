@@ -8,8 +8,10 @@ export default function LabAbout({ onDone }: { onDone: () => void }) {
     <section className="lab-about" aria-label="How Lab AI works">
       <h2>How Lab AI works.</h2>
       <p>
-        It searches Qaf, a library of over 8,000 books, and reads the closest
-        passages by classical scholars. For a verse it also reads the tafsīr in
+        Ask about any subject, whatever page is open: Qur&rsquo;an, hadith,
+        fiqh, belief, history, Arabic. It searches Qaf, a library of over 8,000
+        books, and reads the closest passages by classical scholars, or by later
+        ones for something modern. For a verse it also reads the tafsīr in
         Tafsir Lab. An AI model then writes the answer from them.
       </p>
 

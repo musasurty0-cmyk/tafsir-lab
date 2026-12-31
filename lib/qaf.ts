@@ -147,12 +147,12 @@ async function call(path: string, init: RequestInit = {}): Promise<unknown> {
 
 /* Errors are thrown, so a failure is never what gets kept. */
 const searchKept = unstable_cache(
-  async (query: string, authorId: number | null, bookId: string | null, scope: Scope | "reports" | null, limit = LIMIT): Promise<QafPassage[]> => {
+  async (query: string, authorId: number | null, bookId: string | null, scope: Scope | "reports" | null, limit = LIMIT, modern = false): Promise<QafPassage[]> => {
     const filters = {
       ...(scope ? { genres: scope === "reports" ? ["hadith-collections"] : SCOPES[scope] } : {}),
       ...(authorId ? { authorIds: [authorId] } : {}),
       ...(bookId ? { bookIds: [bookId] } : {}),
-      ...(authorId || bookId ? {} : { deathYearAH: { lt: CLASSICAL_BEFORE_AH } }),
+      ...(authorId || bookId || modern ? {} : { deathYearAH: { lt: CLASSICAL_BEFORE_AH } }),
     };
     const data = await call("/search", {
       method: "POST",
@@ -173,7 +173,11 @@ const lookupKept = unstable_cache(
   ["qaf-lookup-2"], { revalidate: KEEP_S },
 );
 
-export interface QafQuery { query: string; author?: string; book?: string; scope?: Scope }
+export interface QafQuery {
+  query: string; author?: string; book?: string; scope?: Scope;
+  /** A subject the classical books cannot have: later scholars are read too. */
+  modern?: boolean;
+}
 
 export interface QafResult {
   passages: QafPassage[];
@@ -186,7 +190,7 @@ export interface QafResult {
  * if that finds nothing the whole library is searched and `within` is left out,
  * so nobody is told a scholar was searched when they were not.
  */
-export async function searchQaf({ query, author, book, scope }: QafQuery): Promise<QafResult> {
+export async function searchQaf({ query, author, book, scope, modern }: QafQuery): Promise<QafResult> {
   const text = query.replace(/\s+/g, " ").trim().slice(0, 600);
   if (!text) return { passages: [] };
 
@@ -205,6 +209,7 @@ export async function searchQaf({ query, author, book, scope }: QafQuery): Promi
       });
     if (passages.length) return { passages, within: (b ?? a)!.label };
   }
+  if (modern) return { passages: await searchKept(text, null, null, scope ?? null, LIMIT, true) };
   return { passages: await searchKept(text, null, null, scope ?? null) };
 }
 

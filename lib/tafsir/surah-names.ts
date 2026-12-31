@@ -56,9 +56,15 @@ function withoutArticle(normalized: string): string | null {
   return m && m[1].length >= 2 ? m[1] : null;
 }
 
-/** Sūrahs named after people. "Who was Ibrahim" is not about sūrah 14, so these
- *  count only when the word "surah" introduces them. */
-const PEOPLE = new Set([10, 11, 12, 14, 19, 31, 47, 71]);
+/** Names that are also ordinary subjects. "How do I make tawbah", "is a talaq
+ *  said in anger valid", "qiyam al-layl" and "who was Ibrahim" are not about
+ *  sūrahs, and each was once answered from inside one. Without the word "surah"
+ *  in front, these are only a guess (`sure: false`). */
+const ALSO_WORDS = new Set([
+  3, 4, 8, 9, 10, 11, 12, 13, 14, 17, 19, 21, 22, 23, 24, 25, 26, 28, 30, 31, 32, 33, 35, 42, 47, 48, 50,
+  53, 54, 55, 57, 58, 62, 63, 64, 65, 66, 68, 71, 72, 75, 76, 86, 89, 92, 93, 94, 95, 96, 97, 99, 103, 105,
+  106, 107, 108, 109, 110, 111, 112, 113, 114,
+]);
 
 interface Row { surah_number: number; surah_name: string }
 
@@ -103,30 +109,50 @@ function load(): Promise<Map<string, number>> {
   return cache;
 }
 
+/** Names people type as two words, joined: "ya sin", "ali imran", "al ikhlas".
+ *  "As" and "at" are English too, so those need the word "surah" in front. */
+export function joinNames(text: string): string {
+  return text
+    .replace(/(?<!\p{L})y[aā][\s-]+s[iī]n(?!\p{L})/giu, "Yasin")
+    .replace(/(?<!\p{L})t[aā][\s-]+h[aā](?!\p{L})/giu, "Taha")
+    .replace(/(?<!\p{L})[aā]li?\s+['ʿ’]?imr[aā]n(?!\p{L})/giu, "Ali-Imran")
+    .replace(/(?<!\p{L})(s[uū]rah?|surat|chapter)\s+(al|an|as|ash|ar|at|az|ad|adh)\s+(?=\p{L})/giu, "$1 $2-")
+    .replace(/(?<!\p{L})(al|an|ash|ar|az|ad|adh)\s+(?=\p{L})/giu, "$1-");
+}
+
+export interface NamedSurah {
+  number: number;
+  /** False for a name that may just be the word: "tawbah", "al-Qadr". */
+  sure: boolean;
+}
+
 /**
- * The sūrah a question names, or null.
+ * Every sūrah a question names, the surest first.
  *
- * Tries, in order: an explicit "surah <n>", a name introduced by the word
- * surah, then any sufficiently distinctive name appearing on its own.
+ * An explicit "surah <n>", a name introduced by the word surah, then any
+ * sufficiently distinctive name appearing on its own.
  */
-export async function findSurahInText(text: string): Promise<number | null> {
-  if (!text) return null;
+export async function surahsNamed(typed: string): Promise<NamedSurah[]> {
+  if (!typed) return [];
+  const text = joinNames(typed);
   const names = await load();
+  const found = new Map<number, boolean>();
+  const add = (n: number | null, sure: boolean) => { if (n) found.set(n, sure || !!found.get(n)); };
 
   /* "surah 61", "chapter 2". The number is trusted outright — nobody writes
      it by accident next to that word. */
-  const numbered = text.match(/\b(?:s(?:u|ū)rahs?|s(?:u|ū)rat|sura|chapter)\s*[.:#]?\s*(\d{1,3})\b/i);
-  if (numbered) {
-    const n = Number(numbered[1]);
-    if (n >= 1 && n <= 114) return n;
+  for (const m of text.matchAll(/\b(?:s(?:u|ū)rahs?|s(?:u|ū)rat|sura|chapter)\s*[.:#]?\s*(\d{1,3})\b/gi)) {
+    const n = Number(m[1]);
+    if (n >= 1 && n <= 114) add(n, true);
   }
 
-  /* "surah saf", "sūrat al-baqarah". Introduced by the word, so even a short
-     name is safe here. Hyphenated names arrive as one token. */
-  const named = text.match(/\b(?:s(?:u|ū)rahs?|s(?:u|ū)rat|sura|chapter)\s+([\p{L}][\p{L}'’ʿʾ-]{1,24})/iu);
-  if (named) {
-    const hit = lookup(names, normalize(named[1]));
-    if (hit) return hit;
+  /* "surah saf", "sūrat al-baqarah", "surahs mulk and naba". Introduced by the
+     word, so even a short name is safe here. Hyphenated names arrive as one
+     token. */
+  const NAME = "[\\p{L}][\\p{L}'’ʿʾ-]{1,24}";
+  const introduced = new RegExp(`\\b(?:s(?:u|ū)rahs?|s(?:u|ū)rat|sura|chapter)\\s+(${NAME}(?:\\s*(?:,|&|\\band\\b|\\bor\\b|\\bwith\\b|\\bvs\\b)\\s*${NAME})*)`, "giu");
+  for (const m of text.matchAll(introduced)) {
+    for (const name of m[1].split(/\s*(?:,|&|\band\b|\bor\b|\bwith\b|\bvs\b)\s*/i)) add(lookup(names, normalize(name)), true);
   }
 
   /* No introducing word: "what is al-baqarah about". Only names long enough
@@ -135,10 +161,15 @@ export async function findSurahInText(text: string): Promise<number | null> {
     const key = normalize(token);
     if (key.length < UNAMBIGUOUS_LEN) continue;
     const hit = lookup(names, key);
-    if (hit && !PEOPLE.has(hit)) return hit;
+    if (hit) add(hit, !ALSO_WORDS.has(hit));
   }
 
-  return null;
+  return [...found].map(([number, sure]) => ({ number, sure })).sort((a, b) => Number(b.sure) - Number(a.sure));
+}
+
+/** The one sūrah a question certainly names, or null. */
+export async function findSurahInText(text: string): Promise<number | null> {
+  return (await surahsNamed(text)).find((s) => s.sure)?.number ?? null;
 }
 
 /** "An-Naba" for 78. */
