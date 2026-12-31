@@ -88,6 +88,11 @@ const nextConfig: NextConfig = {
         { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
         { key: "Content-Security-Policy-Report-Only", value: csp },
       ],
+    }, {
+      /* The typefaces never change under one name: a new one gets a new folder
+         (app/fonts.css). Unmarked, every visit asked again for each of them. */
+      source: "/fonts/v1/:file*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
     }];
   },
 
