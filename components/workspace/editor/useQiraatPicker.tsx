@@ -2,8 +2,9 @@
 
 /**
  * /qiraat: the āyah as each of the ten readers reads it, as large cards that
- * scroll sideways, with the words read differently from Ḥafṣ marked. Choosing
- * a card puts that reading into the note as a qiraatBlock.
+ * scroll sideways, with the words read differently from Ḥafṣ marked. Pressing
+ * a card puts that reading into the note as a qiraatBlock; ticking several
+ * (from this āyah or others) puts them all in together, one block each.
  *
  * Shared by the page editor and the text boxes on the Mushaf, the way /link
  * shares useConnectionLink: each surface intercepts the command and hands the
@@ -51,6 +52,16 @@ function step(key: string, dir: 1 | -1): string | null {
 }
 
 const narratorLine = (c: QiraatCard) => c.narrators.map((n) => n.en).join(" and ");
+
+/** A reading ticked in the picker: the card, whose āyah it is, and its place in the row. */
+type Choice = { verseKey: string; at: number; card: QiraatCard };
+/** By the card's place, not its reader: the āyah's cards never change while it is cached. */
+const choiceId = (verseKey: string, at: number) => `${verseKey}|${at}`;
+/** They go into the note in the Muṣḥaf's order and the readers', not the order ticked. */
+const inOrder = (a: Choice, b: Choice) => {
+  const [as, aa] = a.verseKey.split(":").map(Number), [bs, ba] = b.verseKey.split(":").map(Number);
+  return as - bs || aa - ba || a.at - b.at;
+};
 
 /* The āyah the writing is about at `pos`: the last āyah, tafsīr or qirāʾāt
    block before it. A run ("78:19-20") counts as its first āyah. */
@@ -103,13 +114,13 @@ export function useQiraatPicker({ editor, defaultKey }: { editor: Editor | null;
     else editor?.commands.focus();
   }, [editor, open, typedRange]);
 
-  const pick = useCallback((card: QiraatCard, verseKey: string) => {
-    if (!open || !editor || editor.isDestroyed) { setOpen(null); return; }
+  const add = useCallback((choices: Choice[]) => {
+    if (!open || !editor || editor.isDestroyed || !choices.length) { setOpen(null); return; }
     const r = typedRange(open.range);
     setOpen(null);
     const chain = editor.chain().focus();
     (r ? chain.deleteRange(r) : chain).insertContent([
-      {
+      ...[...choices].sort(inOrder).map(({ card, verseKey }) => ({
         type: "qiraatBlock",
         attrs: {
           verseKey,
@@ -118,10 +129,10 @@ export function useQiraatPicker({ editor, defaultKey }: { editor: Editor | null;
           narrators: narratorLine(card),
           segs: JSON.stringify(card.segs.map((s) => ({ text: s.text, diff: s.diff || undefined, note: s.note || undefined }))),
         },
-      },
+      })),
       { type: "paragraph" },
     ]).scrollIntoView().run();
-  }, [editor, open]);
+  }, [editor, open, typedRange]);
 
   // A destroyed editor can never receive the reading.
   useEffect(() => {
@@ -135,7 +146,7 @@ export function useQiraatPicker({ editor, defaultKey }: { editor: Editor | null;
     <QiraatPicker
       verseKey={open.verseKey}
       onVerse={(k) => setOpen((o) => (o ? { ...o, verseKey: k } : o))}
-      onPick={pick}
+      onAdd={add}
       onCancel={cancel}
     />
   ) : null;
@@ -143,10 +154,10 @@ export function useQiraatPicker({ editor, defaultKey }: { editor: Editor | null;
   return { openQiraat, qiraatUI, qiraatOpen: open !== null };
 }
 
-function QiraatPicker({ verseKey, onVerse, onPick, onCancel }: {
+function QiraatPicker({ verseKey, onVerse, onAdd, onCancel }: {
   verseKey: string;
   onVerse: (k: string) => void;
-  onPick: (card: QiraatCard, verseKey: string) => void;
+  onAdd: (choices: Choice[]) => void;
   onCancel: () => void;
 }) {
   const [data, setData] = useState<QiraatAyah | null>(null);
@@ -158,6 +169,26 @@ function QiraatPicker({ verseKey, onVerse, onPick, onCancel }: {
   const railRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState<number | null>(null);
+  /* Kept while the arrows move to another āyah, so readings of several can go
+     in together. */
+  const [chosen, setChosen] = useState<Map<string, Choice>>(new Map());
+
+  const toggle = useCallback((at: number) => {
+    if (!data?.cards[at]) return;
+    const id = choiceId(data.verseKey, at), choice = { verseKey: data.verseKey, at, card: data.cards[at] };
+    setChosen((m) => {
+      const next = new Map(m);
+      if (!next.delete(id)) next.set(id, choice);
+      return next;
+    });
+  }, [data]);
+  /* With nothing ticked a press adds that reading at once; after the first
+     tick a press ticks, so a second reading never closes the cards. */
+  const press = (at: number) => {
+    if (!data?.cards[at]) return;
+    if (chosen.size) toggle(at);
+    else onAdd([{ verseKey: data.verseKey, at, card: data.cards[at] }]);
+  };
 
   useEffect(() => { setDraft(verseKey); }, [verseKey]);
 
@@ -234,7 +265,11 @@ function QiraatPicker({ verseKey, onVerse, onPick, onCancel }: {
     if (e.key === "Escape") { e.preventDefault(); onCancel(); }
     else if (e.key === "ArrowRight" && n) { e.preventDefault(); goTo(Math.min(n - 1, active + 1)); }
     else if (e.key === "ArrowLeft" && n) { e.preventDefault(); goTo(Math.max(0, active - 1)); }
-    else if (e.key === "Enter" && data && data.cards[active]) { e.preventDefault(); onPick(data.cards[active], data.verseKey); }
+    // A button reached with Tab answers Enter and Space itself.
+    else if ((e.target as HTMLElement).closest("button")) return;
+    else if (e.key === " " && n) { e.preventDefault(); toggle(active); }
+    else if (e.key === "Enter" && chosen.size) { e.preventDefault(); onAdd([...chosen.values()]); }
+    else if (e.key === "Enter" && n) { e.preventDefault(); press(active); }
   }
 
   function play(i: number, url: string) {
@@ -246,12 +281,22 @@ function QiraatPicker({ verseKey, onVerse, onPick, onCancel }: {
   }
 
   const differing = data ? new Set(data.cards.filter((c) => c.differs).map((c) => c.reader.n)).size : 0;
+  const others = data ? data.cards.flatMap((c, at) => (c.differs && !chosen.has(choiceId(data.verseKey, at)) ? [{ verseKey: data.verseKey, at, card: c }] : [])) : [];
+  const ayat = new Set([...chosen.values()].map((c) => c.verseKey)).size;
   const prev = step(verseKey, -1), next = step(verseKey, 1);
 
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className="qr-overlay" onPointerDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
-      <div ref={rootRef} className="qr-sheet" role="dialog" aria-modal="true" aria-label={`The ten readings of ${verseKey}`} tabIndex={-1} onKeyDown={onKey}>
+      <div ref={rootRef} className="qr-sheet" role="dialog" aria-modal="true" aria-label={`The ten readings of ${verseKey}`} tabIndex={-1} onKeyDown={onKey}
+        /* A click on a button leaves the keys with the sheet, so Enter after
+           ticking adds the readings instead of unticking the last one. */
+        onMouseDown={(e) => {
+          if (!(e.target as HTMLElement).closest("button")) return;
+          e.preventDefault();
+          rootRef.current?.focus({ preventScroll: true });
+        }}
+      >
         <header className="qr-head">
           <div className="qr-title">
             <h2>The ten readings</h2>
@@ -259,7 +304,7 @@ function QiraatPicker({ verseKey, onVerse, onPick, onCancel }: {
               {!data ? " "
                 : !data.recorded ? "The source records no difference between the readers here."
                 : differing === 0 ? "All ten read this āyah as Ḥafṣ does."
-                : `${differing} of the ten read it differently from Ḥafṣ. Choose a reading to add it.`}
+                : `${differing} of the ten read it differently from Ḥafṣ. Press a reading to add it, or tick several.`}
             </p>
           </div>
           <div className="qr-nav">
@@ -297,16 +342,17 @@ function QiraatPicker({ verseKey, onVerse, onPick, onCancel }: {
             {[0, 1, 2].map((i) => <div key={i} className="qr-card qr-card--ghost" />)}
           </div>
         ) : (
-          <div ref={railRef} className="qr-rail" role="listbox" aria-label="Readings" onScroll={onRailScroll}>
+          <div ref={railRef} className="qr-rail" role="listbox" aria-label="Readings" aria-multiselectable="true" onScroll={onRailScroll}>
             {data.cards.map((c, i) => (
               <div
                 key={`${c.reader.n}-${narratorLine(c)}`}
                 className="qr-card"
                 role="option"
-                aria-selected={i === active}
+                aria-selected={chosen.has(choiceId(data.verseKey, i))}
+                data-chosen={chosen.has(choiceId(data.verseKey, i)) ? "true" : "false"}
                 data-active={i === active ? "true" : "false"}
                 data-differs={c.differs ? "true" : "false"}
-                onClick={() => onPick(c, data.verseKey)}
+                onClick={() => press(i)}
               >
                 <div className="qr-card-head">
                   <div>
@@ -314,6 +360,15 @@ function QiraatPicker({ verseKey, onVerse, onPick, onCancel }: {
                     <div className="qr-narr">{narratorLine(c)}</div>
                   </div>
                   <div className="qr-reader-ar" lang="ar">{c.reader.ar}</div>
+                  <button
+                    type="button"
+                    className="qr-tick"
+                    aria-pressed={chosen.has(choiceId(data.verseKey, i))}
+                    aria-label={`Select ${c.reader.en}, ${narratorLine(c)}`}
+                    onClick={(e) => { e.stopPropagation(); toggle(i); }}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                  </button>
                 </div>
                 <div className="qr-card-body">
                   <QiraatText segs={c.segs} size={c.segs.length > 45 ? "md" : "lg"} notes={false} />
@@ -344,7 +399,24 @@ function QiraatPicker({ verseKey, onVerse, onPick, onCancel }: {
             ))}
           </div>
         )}
-        <p className="qr-credit">Readings from Quranpedia</p>
+        <footer className="qr-foot">
+          <p className="qr-credit" aria-live="polite">
+            {chosen.size ? `${chosen.size} selected${ayat > 1 ? ` from ${ayat} āyāt` : ""}` : "Readings from Quranpedia"}
+          </p>
+          {others.length > 1 && (
+            <button type="button" className="qr-link" onClick={() => setChosen((m) => new Map([...m, ...others.map((c) => [choiceId(c.verseKey, c.at), c] as const)]))}>
+              Select all that differ
+            </button>
+          )}
+          {chosen.size > 0 && (
+            <>
+              <button type="button" className="qr-link" onClick={() => setChosen(new Map())}>Clear</button>
+              <button type="button" className="qr-add" onClick={() => onAdd([...chosen.values()])}>
+                {chosen.size === 1 ? "Add reading" : `Add ${chosen.size} readings`}
+              </button>
+            </>
+          )}
+        </footer>
       </div>
     </div>,
     document.body,
