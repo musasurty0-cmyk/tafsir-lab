@@ -205,3 +205,42 @@
 .og-form .og-block { margin-top: 14px; }
 .og-assign-acts { display: inline-flex; align-items: center; gap: 14px; justify-self: end; }
 .og-assign-who .og-muted { font-size: 13px; }
+
+/* The browser's own arrow sat hard against the edge. */
+.og-form select, .og-inline select, .og-members select {
+  appearance: none; padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23888' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
+}
+.og-role { font-size: 12px; }
+@media (max-width: 720px) {
+  /* All ten points in view, rather than half of them and a scroll. */
+  .og-grid th, .og-grid td { padding: 11px 3px; }
+  .og-grid th:first-child { padding-left: 12px; white-space: normal; }
+  .og-grid td:last-child, .og-grid thead th:last-child { padding-inline: 12px; }
+  .og-dot { width: 11px; height: 11px; }
+  .og-role { display: block; margin: 1px 0 0; }
+  .og-remove { width: 40px; height: 40px; }
+  .og-members li { grid-template-columns: minmax(0, 1fr) 128px 40px; }
+  .og-viewas, .og-chip--link { min-height: 36px; display: inline-flex; align-items: center; }
+  .og-link-btn { min-height: 42px; }
+  .og-assign > li > .og-link-btn { justify-self: end; }
+}
+
+/* Dark mode lifts the green, and white on it could not be read. */
+[data-theme="dark"] .y :is(
+  .y-btn:not(.y-btn--light), .y-announce, .y-pack-btn--fill, .y-field button, .y-tile-done, .y-check[aria-pressed="true"],
+  .og-btn, .og-chip--accent, .og-pick[aria-pressed="true"], .og-by button[aria-checked="true"]
+) { color: var(--y-night); }
+[data-theme="dark"] .y .y-state[data-state="started"] { color: oklch(0.8 0.11 75); }
+[data-theme="dark"] .y .og-chip[data-state="started"] { background: oklch(0.36 0.05 75); color: oklch(0.88 0.08 80); }
+
+@media (max-width: 720px) {
+  /* A PDF's name on a line of its own: beside its buttons it was "Readin…". */
+  .og-pack-list li { flex-wrap: wrap; gap: 2px 18px; padding: 10px 14px; }
+  .og-pack-t { flex-basis: 100%; flex-wrap: wrap; gap: 0 10px; }
+  .og-pack-t b { white-space: normal; overflow-wrap: anywhere; }
+  .og-form label:has(input[placeholder^="Postcode"]) { grid-column: 1 / -1; }
+  .og-pack-add .og-btn { justify-content: center; }
+}
+.og-pack-list .og-link-btn { display: inline-flex; align-items: center; }

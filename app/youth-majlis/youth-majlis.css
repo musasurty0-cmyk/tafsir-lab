@@ -17,6 +17,9 @@
   font-family: "KFGQPC HAFS Uthmanic Script";
   src: url("/fonts/UthmanicHafs1Ver18.woff2") format("woff2");
   font-display: block;
+  /* Not the Arabic comma, semicolon or question mark. The muṣḥaf has none, and
+     the face draws a rosette (◉) where a comma should be. */
+  unicode-range: U+0000-060B, U+060D-061A, U+061C-061E, U+0620-FFFF;
 }
 
 .y {
@@ -138,10 +141,10 @@
   display: flex; align-items: center; gap: 24px;
 }
 .y-nav-brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; font-size: 15px; letter-spacing: -0.015em; white-space: nowrap; }
-.y-nav-links { display: flex; gap: 26px; margin-left: auto; }
-.y-nav-links a { font-size: 12.5px; color: var(--ink-2); white-space: nowrap; transition: color 200ms ease; }
+.y-nav-links { display: flex; gap: 6px; margin-left: auto; }
+.y-nav-links a { padding: 14px 9px; font-size: 14px; color: var(--ink-2); white-space: nowrap; transition: color 200ms ease; }
 .y-nav-links a:hover { color: var(--ink); }
-.y-leave { font-size: 12.5px; color: var(--ink-3); transition: color 200ms ease; }
+.y-leave { padding: 14px 0; font-size: 14px; color: var(--ink-3); transition: color 200ms ease; }
 .y-leave:hover { color: var(--ink); }
 .y-nav--dark { background: color-mix(in oklch, var(--y-night) 82%, transparent); color: var(--y-on-night); }
 .y-nav--dark .y-nav-links a, .y-nav--dark .y-leave { color: color-mix(in oklch, var(--y-on-night) 72%, transparent); }
@@ -149,7 +152,7 @@
 .y-nav--dark .y-mark { background: var(--y-on-night); color: var(--y-night); }
 
 /* ═══ Bands ════════════════════════════════════════════════════════════════ */
-.y-band { padding: clamp(88px, 12vw, 150px) 0; }
+.y-band { padding: clamp(72px, 9vw, 116px) 0; }
 .y-band--alt { background: var(--panel); }
 .y-band--dark { background: var(--y-night); color: var(--y-on-night); }
 .y-band--dark .y-h2-sub, .y-band--dark .y-hero-sub { color: color-mix(in oklch, var(--y-on-night) 62%, transparent); }
@@ -206,12 +209,13 @@ a.y-tile:hover { transform: scale(1.015); }
 .y-tile--locked { background: color-mix(in oklch, var(--bg) 45%, transparent); color: var(--ink-3); }
 
 /* ═══ Module bands ═════════════════════════════════════════════════════════ */
-.y-module { scroll-margin-top: 48px; }
+.y-module { scroll-margin-top: 48px; padding: clamp(64px, 7.5vw, 96px) 0; }
 .y-module-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(40px, 6vw, 88px); align-items: start; }
 .y-themes { margin-top: 44px; display: flex; flex-direction: column; gap: 18px; }
 .y-themes li { font-size: 21px; line-height: 1.38; letter-spacing: -0.018em; font-weight: 500; color: var(--ink-2); max-width: 30ch; text-wrap: pretty; }
 .y-module-side { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
-.y-module-ar { font-size: clamp(76px, 10vw, 128px); line-height: 1.4 !important; }
+/* On one line, two words or one: broken in two it stood lower than its module. */
+.y-module-ar { font-size: clamp(64px, 7.4vw, 96px); line-height: 1.5 !important; white-space: nowrap; }
 .y-module-range { font-size: 15px; color: var(--ink-3); margin-top: 2px; }
 .y-exercise {
   align-self: stretch; text-align: left; margin-top: 40px;
@@ -257,7 +261,7 @@ a.y-tile:hover { transform: scale(1.015); }
 
 /* ═══ ʿIlmī promo (home) ═══════════════════════════════════════════════════ */
 .y-promo-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: clamp(32px, 6vw, 88px); }
-.y-promo-book { display: flex; justify-content: center; }
+.y-promo-book { display: flex; flex-direction: column; align-items: center; }
 
 /* ═══ ʿIlmī page ═══════════════════════════════════════════════════════════ */
 .y-ilmi-hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: clamp(56px, 8vw, 88px); padding-inline: 22px; }
@@ -381,9 +385,27 @@ a.y-tile:hover { transform: scale(1.015); }
 }
 @media (max-width: 720px) {
   .y { font-size: 16px; }
-  .y-nav-links a:not(:last-child) { display: none; }
+  /* The sections in a row of their own under the name. They were hidden here,
+     on a page of twenty screens. */
+  .y-nav-in { height: auto; flex-wrap: wrap; gap: 0; padding: 0; }
+  .y-nav-brand { padding: 11px 22px 9px; }
+  .y-leave { margin-left: auto; padding: 11px 22px 9px; }
+  .y-nav-links {
+    order: 3; width: 100%; margin: 0; padding: 0 14px; gap: 0; position: relative;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .y-nav-links::-webkit-scrollbar { display: none; }
+  .y-nav-links a { padding: 10px 9px 12px; font-size: 15px; }
+  .y-nav-links a::after { left: 9px; right: 9px; bottom: 3px; }
+  .y-band, .y-module { scroll-margin-top: 44px; }
   .y-module-grid, .y-promo-grid, .y-questions { grid-template-columns: 1fr; }
-  .y-module-side { align-items: flex-start; text-align: left; order: -1; }
+  /* The sūrah's name, then the module, then its exercises. The side column
+     used to come first whole, so the exercises stood above their own title. */
+  .y-module-grid { gap: 0; }
+  .y-module-side { display: contents; text-align: left; }
+  .y-module-ar { order: -2; justify-self: start; }
+  .y-module-range { order: -1; margin: 0 0 26px; }
+  .y-exercise { order: 1; margin-top: 36px; }
   .y-questions { gap: 36px; }
   .y-reads li { grid-template-columns: 1fr; }
   .y-read-why { grid-column: 1; grid-row: auto; margin-top: 8px; }

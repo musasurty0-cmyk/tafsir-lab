@@ -66,7 +66,7 @@
 .y-pack-t small { font-size: 13px; color: var(--ink-3); }
 .y-pack-btn {
   flex: none; height: 34px; padding: 0 14px; border-radius: 17px; display: inline-flex; align-items: center;
-  font-size: 14px; font-weight: 600; color: var(--accent); text-decoration: none;
+  font-size: 14px; font-weight: 600; color: var(--accent-ink); text-decoration: none;
   background: color-mix(in oklch, var(--accent) 12%, transparent);
   transition: transform 140ms ease, filter 140ms ease;
 }
@@ -123,6 +123,11 @@
 .y-sess-n { font-weight: 700; font-size: 17px; }
 .y-sess-date { font-size: 15px; color: var(--ink-3); }
 .y-sess[data-when="next"] .y-sess-date { color: color-mix(in oklch, var(--y-on-night) 65%, transparent); }
+/* On the dark card everything that is green elsewhere takes the light green:
+   its links and its points could not be read. */
+.y-sess[data-when="next"] :is(.y-more, .y-sess-ayat, .y-sess-takeaways li::before) { color: var(--y-mint); }
+.y-sess[data-when="next"] .y-sess-takeaways li::before { color: var(--y-mint); }
+.y-sess[data-when="next"] .y-sess-foot { color: color-mix(in oklch, var(--y-on-night) 65%, transparent); }
 .y-sess-tag { font-size: 12px; font-weight: 700; color: var(--y-mint); }
 .y-sess-ayat { font-size: 13px; color: var(--accent-ink); font-weight: 600; }
 .y-sess-takeaways { counter-reset: tk; display: flex; flex-direction: column; gap: 8px; }
@@ -178,4 +183,31 @@
 @media (max-width: 720px) {
   .y-projects { grid-template-columns: 1fr; }
   .y-project { padding: 22px; border-radius: 24px; }
+}
+
+.y-sess-mod-h .y-notes-link { white-space: nowrap; }
+@media (max-width: 720px) {
+  .y-sess-mod-h { gap: 10px; font-size: 21px; }
+  .y-sess-mod-h [lang="ar"] { font-size: 28px; }
+  .y-pack-btn { height: 42px; border-radius: 21px; }
+  .y-sess-foot { gap: 10px 18px; }
+}
+
+/* When and where, and the way in, on the first screen of a laptop. The name
+   took the whole of it and the date began at its foot. */
+@media (min-width: 721px) and (max-height: 920px) {
+  .y-hero { padding-top: 34px; }
+  .y-hero .y-basmala { font-size: 24px; margin-bottom: 14px; }
+  .y-hero:not(.yn-hero) .y-hero-ar { font-size: clamp(84px, 9vw, 116px); margin-bottom: 0; }
+  .y-hero .y-display { font-size: clamp(48px, 6vw, 76px); }
+  .y-hero .y-hero-sub { font-size: 24px; margin-top: 4px; }
+  .y-when { margin-top: 24px; }
+  .y-when .y-cta { margin-top: 20px; }
+}
+@media (max-width: 720px) {
+  .y-hero { padding-top: 34px; }
+  .y-hero .y-basmala { font-size: 24px; margin-bottom: 20px; }
+  .y-hero .y-hero-ar { font-size: clamp(76px, 23vw, 104px); }
+  .y-when { margin-top: 28px; }
+  .y-when .y-cta { margin-top: 20px; }
 }

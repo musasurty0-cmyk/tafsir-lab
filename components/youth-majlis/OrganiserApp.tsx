@@ -85,7 +85,7 @@ export default function OrganiserApp({
         <h2 id="og-ready" className="og-h">Who’s ready.</h2>
         <p className="og-sub">
           {next ? <>For <strong>{fmt(next.date)}</strong>, Sūrah {readinessFor.surahEn}. </> : <>Sūrah {readinessFor.surahEn}. </>}
-          Each dot is one of the ten points in the student’s own workspace: filled once it has real writing, half when started. Counts only. You never see what anyone wrote.
+          Each dot is one of the ten points: filled once they have written something real there, half when they have started. Counts only. You never see here what anyone wrote.
         </p>
         {active.length === 0 ? (
           <p className="og-empty">Nobody has joined yet. Students join the first time they open the portal signed in to TafsirLab.</p>
@@ -110,7 +110,7 @@ export default function OrganiserApp({
                       {m.tabs.map((t) => (
                         <td key={t.n}><span className="og-dot" data-state={t.state} title={`${t.title}: ${t.words} words${t.notes ? `, ${t.notes} notes` : ""}`} /></td>
                       ))}
-                      <td className="og-num">{m.workspaceId ? `${written}/10` : <span className="og-muted">not opened</span>}</td>
+                      <td className="og-num">{written}/10</td>
                       {next && (
                         <td>{mine.length
                           ? mine.map((a) => <span key={a.id} className="og-chip">{a.point ? `${a.point}. ${tabTitles[a.point - 1].replace(/^\d+\.\s*/, "")}` : a.ayahFrom ? `Āyāt ${a.ayahFrom}–${a.ayahTo ?? a.ayahFrom}` : "Research"}</span>)
@@ -236,7 +236,7 @@ function SessionRow({ s, isNext, run }: { s: SessionView; isNext: boolean; run: 
         <span className="og-row-meta">
           {isNext && <span className="og-chip og-chip--accent">Next</span>}
           {scopeText(s) && <span className="og-chip">{scopeText(s)}</span>}
-          {s.takeaways.length > 0 && <span className="og-chip">{s.takeaways.length} takeaways</span>}
+          {s.takeaways.length > 0 && <span className="og-chip">{s.takeaways.length} {s.takeaways.length === 1 ? "takeaway" : "takeaways"}</span>}
           {s.recordingUrl && <span className="og-chip">Recording</span>}
           {s.prep.length > 0 && <span className="og-chip">Prep pack</span>}
           {s.packs.length > 0 && <span className="og-chip">{s.packs.length} PDF{s.packs.length === 1 ? "" : "s"}</span>}
@@ -506,7 +506,7 @@ function Assignments({ sessions, members, tabTitles, defaultSession, run }: {
                   return (
                     <a key={x.userId} className="og-chip og-chip--link" data-state={t?.state} href={asStudent(x.userId)}
                        title={`See this as ${x.name} does`}>
-                      {x.name}{t ? ` · ${t.words}w` : ""}
+                      {x.name}{t ? ` · ${t.words} ${t.words === 1 ? "word" : "words"}` : ""}
                     </a>
                   );
                 })}

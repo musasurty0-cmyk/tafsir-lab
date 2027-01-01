@@ -170,7 +170,7 @@
   .yn-layout { grid-template-columns: minmax(0, 1fr); margin-top: 40px; gap: 28px; }
   /* The index becomes a strip under the nav. */
   .yn-index {
-    top: 48px; z-index: 10; min-width: 0; margin: 0 -22px; padding: 8px 0;
+    top: 84px; z-index: 10; min-width: 0; margin: 0 -22px; padding: 8px 0;
     background: color-mix(in oklch, var(--bg) 86%, transparent);
     -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
   }
@@ -178,10 +178,10 @@
   .yn-index ol { flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: 0 22px; gap: 6px; }
   .yn-index ol::-webkit-scrollbar { display: none; }
   .yn-index li { flex: none; }
-  .yn-index a { display: flex; gap: 6px; padding: 7px 12px; white-space: nowrap; background: var(--panel); font-size: 14px; }
+  .yn-index a { display: flex; gap: 6px; padding: 10px 14px; white-space: nowrap; background: var(--panel); font-size: 14px; }
   .yn-index a[aria-current] { background: var(--ink); color: var(--bg); }
   .yn-index a[aria-current] .yn-index-n { color: inherit; }
-  .yn-point { scroll-margin-top: 112px; }
+  .yn-point { scroll-margin-top: 152px; }
   .yn-prose { font-size: 17px; }
   .yn-prose blockquote, .yn-prose .refl { padding: 20px; }
   .yn-prose .src { padding-left: 20px; }

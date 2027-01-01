@@ -372,7 +372,7 @@ export default async function YouthMajlisPage({ searchParams }: { searchParams: 
         <section id="method" className="y-band y-band--dark" aria-labelledby="y-q-h">
           <div className="y-wrap">
             <Words id="y-q-h" className="y-h2" text={"Ten questions.\nEvery sūrah."} />
-            <p className="y-h2-sub" data-reveal>How to research each point, and how far you’ve really got with it.</p>
+            <p className="y-h2-sub" data-reveal>What to ask of every sūrah, and how to go about finding the answer.</p>
             <div data-reveal>
               <QuestionExplorer questions={QUESTIONS} modules={slim} current={modN} />
             </div>

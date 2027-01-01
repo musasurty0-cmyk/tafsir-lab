@@ -7,6 +7,7 @@
  * words counted; the question a tab opens with does not count as an answer.
  */
 
+import { wordsBy } from "./written";
 import { db } from "@/lib/db";
 import { isDemoUser } from "@/lib/demo/identity";
 import { MODULES, QUESTIONS, TAB_TITLES } from "@/lib/youth-majlis/content";
@@ -325,16 +326,40 @@ export interface MemberView {
   workspaceId: string | null; tabs: TabStat[];
 }
 
-/** Everyone in the cohort, with how far each has prepared the given sūrah.
- *  Counts only — the organiser never sees what anyone wrote. */
+/**
+ * Everyone in the cohort, with how far each has prepared the given sūrah.
+ * Counts only: the organiser never sees what anyone wrote.
+ *
+ * Read from the shared workspace, by whose name is on each line. It used to
+ * count each student's own workspace, which nobody has written in since the
+ * portal began opening sūrahs in the shared one, so everyone stood at nought.
+ * Somebody's own workspace still counts where it holds more.
+ */
 export async function cohort(surah: number): Promise<MemberView[]> {
-  const rows = await db.youthMajlisProgress.findMany({
-    include: { user: { select: { name: true, email: true } } },
-    orderBy: { joinedAt: "asc" },
+  const [rows, settings] = await Promise.all([
+    db.youthMajlisProgress.findMany({
+      include: { user: { select: { name: true, email: true } } },
+      orderBy: { joinedAt: "asc" },
+    }),
+    getSettings(),
+  ]);
+  const shared = settings.cohortWorkspaceId ? await db.page.findMany({
+    where: { workspaceSurah: { workspaceId: settings.cohortWorkspaceId, surahNumber: surah } },
+    select: { title: true, tiptapContent: true, notes: { select: { authorId: true } } },
+  }) : [];
+  const points = shared.flatMap((p) => {
+    const n = tabNumber(p.title);
+    return n ? [{ n, words: wordsBy(p.tiptapContent), notes: p.notes }] : [];
+  });
+  const together = (own: TabStat[], userId: string): TabStat[] => own.map((t) => {
+    const p = points.find((x) => x.n === t.n);
+    const words = Math.max(t.words, p?.words.get(userId) ?? 0);
+    const notes = Math.max(t.notes, p?.notes.filter((x) => x.authorId === userId).length ?? 0);
+    return { ...t, words, notes, state: stateOf(words, notes) };
   });
   return Promise.all(rows.map(async (r) => ({
     userId: r.userId, name: r.user.name, email: r.user.email, role: r.role as Role,
     joinedAt: r.joinedAt.toISOString(), workspaceId: r.workspaceId,
-    tabs: await tabStats(r.workspaceId, surah),
+    tabs: together(await tabStats(r.workspaceId, surah), r.userId),
   })));
 }
