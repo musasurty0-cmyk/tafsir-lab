@@ -29,38 +29,49 @@ function openDB(): Promise<IDBDatabase> {
   });
 }
 
+/* The cover sits in the same store under its own key, so an existing browser
+   needs no new database version. */
+const coverKey = (bookId: string) => `${bookId}:cover`;
+
+async function put(key: string, data: Blob): Promise<void> {
+  const db = await openDB();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).put(data, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror    = () => reject(tx.error);
+    });
+  } finally { db.close(); }
+}
+
+async function get(key: string): Promise<Blob | null> {
+  const db = await openDB();
+  try {
+    return await new Promise<Blob | null>((resolve, reject) => {
+      const req = db.transaction(STORE, "readonly").objectStore(STORE).get(key);
+      req.onsuccess = () => resolve((req.result as Blob) ?? null);
+      req.onerror   = () => reject(req.error);
+    });
+  } finally { db.close(); }
+}
+
 /** Store the uploaded PDF bytes for a book (keyed by page id). */
-export async function putBookPdf(bookId: string, data: Blob): Promise<void> {
-  const db = await openDB();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).put(data, bookId);
-    tx.oncomplete = () => resolve();
-    tx.onerror    = () => reject(tx.error);
-  });
-  db.close();
-}
-
+export const putBookPdf = (bookId: string, data: Blob) => put(bookId, data);
 /** Get the uploaded PDF for a book, or null if not on this device. */
-export async function getBookPdf(bookId: string): Promise<Blob | null> {
-  const db = await openDB();
-  const blob = await new Promise<Blob | null>((resolve, reject) => {
-    const tx = db.transaction(STORE, "readonly");
-    const req = tx.objectStore(STORE).get(bookId);
-    req.onsuccess = () => resolve((req.result as Blob) ?? null);
-    req.onerror   = () => reject(req.error);
-  });
-  db.close();
-  return blob;
-}
+export const getBookPdf = (bookId: string) => get(bookId);
+/** The small picture of its first page (lib/books/cover makes it). */
+export const putBookCover = (bookId: string, data: Blob) => put(coverKey(bookId), data);
+export const getBookCover = (bookId: string) => get(coverKey(bookId));
 
-/** Remove an uploaded PDF (when a book is deleted). */
+/** Remove an uploaded PDF and its cover (when a book is deleted). */
 export async function deleteBookPdf(bookId: string): Promise<void> {
   try {
     const db = await openDB();
     await new Promise<void>((resolve) => {
       const tx = db.transaction(STORE, "readwrite");
       tx.objectStore(STORE).delete(bookId);
+      tx.objectStore(STORE).delete(coverKey(bookId));
       tx.oncomplete = () => resolve();
       tx.onerror    = () => resolve();
     });

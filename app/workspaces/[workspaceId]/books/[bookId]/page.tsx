@@ -34,6 +34,7 @@ export default async function BookRoute({
       workspaceName={workspace.name}
       pageId={book.id}
       bookTitle={book.title}
+      canRename={WorkspacesService.canManagePages(role, workspace.membersCanManagePages)}
       pdfUrl={book.pdfUrl}
       role={role}
       currentUserId={userId}

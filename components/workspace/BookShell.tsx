@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, Upload } from "lucide-react";
+import { ChevronLeft, Pencil, Upload } from "lucide-react";
 import type { MemberRole } from "@/lib/services/workspaces.service";
 import { withVersion } from "@/lib/poll-version";
 import { shouldPoll } from "@/lib/idle";
@@ -21,17 +21,21 @@ import { EditorContextProvider, type EditorContextValue } from "./editor/EditorC
 import { useRoom } from "@/lib/collab/useRoom";
 import { usePresence } from "@/lib/collab/usePresence";
 import { getBookPdf, putBookPdf } from "@/lib/books/pdf-store";
+import { makeCover } from "@/lib/books/cover";
 import WhiteboardPage from "./WhiteboardPage";
 import PdfPages from "./PdfPages";
 import PdfFilmstrip from "./PdfFilmstrip";
 import type { PdfPageBox, PdfThumbApi } from "./PdfPages";
 import TafsirDrawer from "./TafsirDrawer";
+import Toast from "@/components/Toast";
 
 interface Props {
   workspaceId:     string;
   workspaceName:   string;
   pageId:          string;
   bookTitle:       string;
+  /** May this person rename it (owner, admin, or a member where the workspace allows). */
+  canRename:       boolean;
   pdfUrl:          string;   // "/books/slug.pdf" or "local"
   role:            MemberRole;
   currentUserId:   string;
@@ -44,9 +48,25 @@ type Source =
   | { kind: "missing" };
 
 export default function BookShell({
-  workspaceId, workspaceName, pageId, bookTitle, pdfUrl,
+  workspaceId, workspaceName, pageId, bookTitle: savedTitle, canRename, pdfUrl,
   currentUserId, currentUserName, role,
 }: Props) {
+  /* The name, changed here or on the shelf. */
+  const [bookTitle, setBookTitle] = useState(savedTitle);
+  const [draftTitle, setDraftTitle] = useState<string | null>(null);
+  const [titleNote, setTitleNote] = useState<string | null>(null);
+  async function saveTitle(next: string) {
+    setDraftTitle(null);
+    const title = next.trim();
+    if (!title || title === bookTitle) return;
+    const was = bookTitle;
+    setBookTitle(title);
+    const ok = await fetch(`/api/pages/${pageId}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }), keepalive: true,   // saved even if they leave at once
+    }).then((r) => r.ok).catch(() => false);
+    if (!ok) { setBookTitle(was); setTitleNote("Couldn’t rename the book. Please try again."); }
+  }
+
   const [notes, setNotes] = useState<NoteData[]>([]);
   const recentCreatedRef  = useRef<Map<string, number>>(new Map());
   // Library books resolve synchronously to their static URL; uploaded ("local")
@@ -94,6 +114,7 @@ export default function BookShell({
     e.target.value = "";
     if (!file) return;
     await putBookPdf(pageId, file);
+    void makeCover(pageId, file);
     setSource({ kind: "ready", data: await file.arrayBuffer() });
   }
 
@@ -165,16 +186,33 @@ export default function BookShell({
 
   return (
     <div className="whiteboard-shell">
-      <header className="whiteboard-shell-bar">
-        <Link href={`/workspaces/${workspaceId}`} className="whiteboard-shell-back">
-          <ChevronLeft size={16} className="wsb-chev" /> <span className="wsb-name">{workspaceName}</span>
+      <Toast message={titleNote} onDismiss={() => setTitleNote(null)} tone="error" />
+      {/* No bar: the book has the whole screen, and where you are floats over it with the tools. */}
+      <header className="book-island">
+        <Link href={`/workspaces/${workspaceId}`} className="book-back" title={`Back to ${workspaceName}`} aria-label={`Back to ${workspaceName}`}>
+          <ChevronLeft size={18} strokeWidth={2.1} aria-hidden />
         </Link>
-        <span className="whiteboard-shell-title">📚 {bookTitle}</span>
-        <div className="whiteboard-shell-presence">
+        {draftTitle !== null ? (
+          <input
+            className="book-title-input" autoFocus value={draftTitle} maxLength={200} dir="auto" aria-label="Book name"
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setDraftTitle(e.target.value)}
+            onBlur={() => void saveTitle(draftTitle)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); }
+              if (e.key === "Escape") { e.stopPropagation(); setDraftTitle(null); }
+            }}
+          />
+        ) : canRename ? (
+          <button type="button" className="book-title" title="Rename" aria-label={`${bookTitle}. Rename`} onClick={() => setDraftTitle(bookTitle)}>
+            <span dir="auto">{bookTitle}</span><Pencil size={13} strokeWidth={2.2} aria-hidden />
+          </button>
+        ) : <span className="book-title" dir="auto"><span>{bookTitle}</span></span>}
+        {others.length > 0 && <div className="whiteboard-shell-presence">
           {others.slice(0, 4).map((p, i) => (
             <span key={i} className="whiteboard-shell-pip" style={{ background: p.color }} title={p.name} />
           ))}
-        </div>
+        </div>}
       </header>
 
       <div className="whiteboard-shell-body">

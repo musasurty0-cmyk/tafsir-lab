@@ -12,15 +12,16 @@
 import { pushWithSplash } from "@/lib/nav-splash";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import type { MemberRole } from "@/lib/services/workspaces.service";
 import { LIBRARY_BOOKS, libraryBookUrl, type LibraryBook } from "@/lib/books/library-catalog";
 import { putBookPdf } from "@/lib/books/pdf-store";
+import { makeCover } from "@/lib/books/cover";
+import BookCard from "./BookCard";
 import WorkspaceSettings from "./WorkspaceSettings";
 import Rail from "./Rail";
 import NewWorkspaceModal from "@/components/NewWorkspaceModal";
 import Toast from "@/components/Toast";
-import { BookOpen, Check, Upload } from "lucide-react";
+import { BookOpen, Upload } from "lucide-react";
 import { useHydrated } from "@/lib/use-hydrated";
 
 interface Book {
@@ -85,6 +86,21 @@ export default function BooksHome({ workspaceId, workspace, role, books: initial
     return data?.book ?? null;
   }
 
+  /* As the server has it (canManagePages): owners and admins, and members where the workspace lets them. */
+  const canRename = role !== "member" || workspace.membersCanManagePages;
+  async function renameBook(id: string, title: string): Promise<boolean> {
+    const was = books.find((b) => b.id === id)?.title ?? "";
+    setBooks((all) => all.map((b) => (b.id === id ? { ...b, title } : b)));
+    const ok = await fetch(`/api/pages/${id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }), keepalive: true,   // saved even if they leave at once
+    }).then((r) => r.ok).catch(() => false);
+    if (!ok) {
+      setBooks((all) => all.map((b) => (b.id === id ? { ...b, title: was } : b)));
+      setNotice("Couldn’t rename the book. Please try again.");
+    }
+    return ok;
+  }
+
   async function addLibraryBook(lb: LibraryBook) {
     if (busy) return;
     setBusy(true);
@@ -107,6 +123,7 @@ export default function BooksHome({ workspaceId, workspace, role, books: initial
       const book = await createBook({ title, pdfUrl: "local", pdfName: file.name });
       if (!book) { setNotice("Couldn’t add the book. Please try again."); return; }
       await putBookPdf(book.id, file); // keep the bytes on this device
+      await makeCover(book.id, file);  // and its first page, for the shelf
       pushWithSplash(router, `/workspaces/${workspaceId}/books/${book.id}`);
     } finally { setBusy(false); }
   }
@@ -202,22 +219,17 @@ export default function BooksHome({ workspaceId, workspace, role, books: initial
               {books.map((b) => {
                 const lb = LIBRARY_BOOKS.find((l) => libraryBookUrl(l.slug) === b.pdfUrl);
                 return (
-                  <Link
+                  <BookCard
                     key={b.id}
+                    bookId={b.id}
+                    slug={lb?.slug}
+                    title={b.title}
+                    titleArabic={lb?.titleArabic}
+                    detail={lb?.author ?? (hydrated ? `Added ${fmt(b.createdAt)}` : " ")}
+                    tone={lb ? subjectTone(lb.category) : "local"}
                     href={`/workspaces/${workspaceId}/books/${b.id}`}
-                    className="book-obj"
-                    data-subject={lb ? subjectTone(lb.category) : "local"}
-                  >
-                    <span className="book-obj-spine" aria-hidden />
-                    <span className="book-obj-face">
-                      {lb?.titleArabic && <span className="book-obj-ar" dir="rtl" lang="ar">{lb.titleArabic}</span>}
-                      <span className="book-obj-en">{b.title}</span>
-                      <span className="book-obj-meta">
-                        <span className="book-obj-subject">{lb ? lb.category : "Your PDF"}</span>
-                        <span className="book-obj-author">{hydrated ? `Added ${fmt(b.createdAt)}` : " "}</span>
-                      </span>
-                    </span>
-                  </Link>
+                    onRename={canRename ? (title) => renameBook(b.id, title) : undefined}
+                  />
                 );
               })}
             </div>
@@ -225,11 +237,7 @@ export default function BooksHome({ workspaceId, workspace, role, books: initial
         </section>
 
         {/* ── Library ──
-            A shelf, not a list of rectangles. Each mutn is a book object: a
-            spine, its Arabic name as the cover title, then the English title,
-            subject and author. The tone varies by SUBJECT rather than at
-            random, so ʿAqīdah texts sit together — there is no invented cover
-            art, only the text's own name. */}
+            Each text by its own title page (public/books/covers). */}
         <section className="bk-section" aria-labelledby="bk-library">
           <div className="bk-section-head">
             <h2 className="bk-section-title" id="bk-library">Library</h2>
@@ -239,30 +247,19 @@ export default function BooksHome({ workspaceId, workspace, role, books: initial
             {LIBRARY_BOOKS.map((lb) => {
               const added = addedBySlug.get(lb.slug);
               return (
-                <button
+                <BookCard
                   key={lb.slug}
-                  className="book-obj"
-                  data-subject={subjectTone(lb.category)}
-                  data-added={added ? "true" : "false"}
-                  onClick={() => added
+                  slug={lb.slug}
+                  title={lb.title}
+                  titleArabic={lb.titleArabic}
+                  detail={lb.author ?? lb.category}
+                  tone={subjectTone(lb.category)}
+                  added={!!added}
+                  disabled={busy}
+                  onPick={() => added
                     ? pushWithSplash(router, `/workspaces/${workspaceId}/books/${added.id}`)
                     : addLibraryBook(lb)}
-                  disabled={busy}
-                  title={`${added ? "Open" : "Add"} ${lb.title}${lb.author ? " — " + lb.author : ""}`}
-                >
-                  <span className="book-obj-spine" aria-hidden />
-                  <span className="book-obj-face">
-                    {lb.titleArabic && (
-                      <span className="book-obj-ar" dir="rtl" lang="ar">{lb.titleArabic}</span>
-                    )}
-                    <span className="book-obj-en">{lb.title}</span>
-                    <span className="book-obj-meta">
-                      <span className="book-obj-subject">{lb.category}</span>
-                      {lb.author && <span className="book-obj-author">{lb.author}</span>}
-                    </span>
-                  </span>
-                  {added && <span className="bk-added"><Check size={11} strokeWidth={3} aria-hidden /> On your shelf</span>}
-                </button>
+                />
               );
             })}
           </div>

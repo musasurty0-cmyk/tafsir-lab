@@ -21,7 +21,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
 import type { Editor } from "@tiptap/core";
 import type { MemberRole } from "@/lib/services/workspaces.service";
 import { withVersion } from "@/lib/poll-version";
@@ -216,10 +215,11 @@ export default function WhiteboardShell({
   return (
     <div className="whiteboard-shell">
       <header className="whiteboard-shell-bar">
-        <Link href={back?.href ?? `/workspaces/${workspaceId}`} className="whiteboard-shell-back">
-          <ChevronLeft size={16} className="wsb-chev" /> <span className="wsb-name">{back?.label ?? workspaceName}</span>
-        </Link>
-        <span className="whiteboard-shell-title">{notesOnly ? "" : "◇ "}{boardTitle ?? "Whiteboard"}</span>
+        <nav className="crumbs" aria-label="Where you are">
+          <Link href={back?.href ?? `/workspaces/${workspaceId}`} className="crumb crumb--link">{back?.label ?? workspaceName}</Link>
+          <span className="crumb-sep" aria-hidden>/</span>
+          <span className="crumb" data-current="true" dir="auto">{boardTitle ?? "Whiteboard"}</span>
+        </nav>
 
         <div className="whiteboard-shell-tools">
           {!notesOnly && (<>

@@ -15,23 +15,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-
-type Mupdf = typeof import("mupdf");
-// Load + instantiate the MuPDF WASM once for the whole app. mupdf.js hands the
-// Emscripten module `globalThis["$libmupdf_wasm_Module"]` as its config, so we
-// set a locateFile there to fetch the .wasm from /public/mupdf (the bundler's
-// default `new URL("mupdf-wasm.wasm", import.meta.url)` points at the hashed
-// chunk dir, where the binary isn't served).
-let mupdfMod: Promise<Mupdf> | null = null;
-function loadMupdf(): Promise<Mupdf> {
-  if (!mupdfMod) {
-    (globalThis as unknown as { $libmupdf_wasm_Module?: unknown }).$libmupdf_wasm_Module = {
-      locateFile: (path: string) => `/mupdf/${path}`,
-    };
-    mupdfMod = import("mupdf");
-  }
-  return mupdfMod;
-}
+import { loadMupdf, type Mupdf } from "@/lib/books/mupdf";
 
 /** Where a page sits in world space, so a caller can navigate to it. */
 export interface PdfPageBox { index: number; x: number; y: number; w: number; h: number }

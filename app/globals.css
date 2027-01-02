@@ -9929,6 +9929,7 @@ input, textarea { font: inherit; color: inherit; }
 
 /* ── Standalone whiteboard shell (/workspaces/[id]/whiteboard) ───────────── */
 .whiteboard-shell {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -9961,41 +9962,42 @@ input, textarea { font: inherit; color: inherit; }
    different hosts. */
 
 
+/* The same bar the sūrah pages have: one height, the page's own colour, and
+   breadcrumbs for where you are. */
 .whiteboard-shell-bar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 10px 18px;
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in oklch, var(--bg) 82%, transparent);
-  backdrop-filter: blur(14px) saturate(140%);
-  flex: none;
-  z-index: 20;
+  display: flex; align-items: center; gap: 10px;
+  min-height: var(--bar-h); padding: 0 20px;
+  border-bottom: 1px solid var(--line); background: var(--bg);
+  flex: none; z-index: 20;
 }
-.whiteboard-shell-back {
-  /* The chevron stays; a long workspace name truncates rather than pushing
-     the bar's controls off the edge. */
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 40%;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13.5px;
-  color: var(--ink-2);
-  padding: 5px 8px;
-  border-radius: 7px;
-  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+@media (pointer: coarse) { .whiteboard-shell-bar .crumb--link { padding-block: 11px; } }
+/* On a phone the names keep their room: the switch shows its icons alone. */
+@media (max-width: 720px) {
+  .whiteboard-shell-bar { padding: 0 10px; gap: 6px; }
+  .whiteboard-shell-bar .crumbs { flex: 1 1 0; min-width: 0; }
+  /* The sūrah bar hides these two on a phone; here the page's name IS the
+     second, and the first, drawn as a back arrow, is the way out. */
+  .whiteboard-shell-bar .crumbs > .crumb[data-current="true"] { display: block; flex: 1 1 0; }
+  .whiteboard-shell-bar .crumbs > .crumb:first-child {
+    display: grid; place-items: center; flex: none; width: 40px; height: 40px; min-width: 40px; padding: 0; font-size: 0;
+  }
+  .whiteboard-shell-bar .crumbs > .crumb:first-child::before { content: "‹"; font-size: 25px; font-weight: 400; line-height: 1; margin-top: -1px; }
+  .whiteboard-shell-bar .crumb-sep { display: none; }
+  .whiteboard-shell-bar .mode-btn-label { display: none; }
+  .whiteboard-shell-bar :is(.whiteboard-shell-tools, .hd-bar-actions) { flex: none; }
 }
-.whiteboard-shell-back:hover { background: var(--hover); color: var(--ink); }
-.whiteboard-shell-back .wsb-chev { flex: none; }
-.whiteboard-shell-back .wsb-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.whiteboard-shell-title {
-  font-family: var(--font-serif);
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--ink);
+
+/* A book has no bar. Where you are, and its name, sit on a small island over
+   the page, in the same dress as the tool rail. */
+.book-island {
+  position: absolute; z-index: 30; top: 14px; left: 19px;   /* in line with the tool rail */
+  display: flex; align-items: center; gap: 2px;
+  max-width: min(560px, calc(100% - 34px)); height: 46px; padding: 3px;
+  border-radius: 14px; background: var(--bg-elev); box-shadow: var(--shadow-lg);
 }
+.book-back { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; color: var(--ink-2); }
+.book-back:hover { background: var(--hover); color: var(--ink); }
+.book-island .whiteboard-shell-presence { margin: 0 8px 0 4px; }
 .whiteboard-shell-presence {
   margin-left: auto;
   display: flex;
@@ -10449,78 +10451,8 @@ input, textarea { font: inherit; color: inherit; }
   padding: var(--sp-1) var(--sp-1) var(--sp-3);
   margin-top: var(--sp-3);
 }
-.book-obj {
-  position: relative;
-  display: flex;
-  min-height: 178px;
-  padding: 0;
-  cursor: pointer;
-  text-align: start;
-  background: var(--panel);
-  border: 1px solid var(--line-strong);
-  /* Only the outer edge is rounded — the spine edge stays square, which is
-     what makes it read as a bound object rather than a card. */
-  border-radius: 2px var(--radius) var(--radius) 2px;
-  overflow: hidden;
-  transition: transform var(--dur-hover) var(--ease-flow),
-              border-color var(--dur-hover) var(--ease-soft),
-              box-shadow var(--dur-hover) var(--ease-soft);
-}
-.book-obj:hover:not(:disabled) {
-  /* Lifts off the shelf slightly, the way a book tips out when pulled. */
-  transform: translateY(-3px);
-  border-color: var(--accent);
-  box-shadow: var(--shadow-md);
-}
-.book-obj:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.book-obj:disabled { opacity: 0.5; cursor: default; }
-
-.book-obj-spine {
-  flex: none;
-  width: 10px;
-  background: var(--book-tone, var(--accent));
-  /* The board edge: a hairline of lighter tone where the spine meets the face. */
-  box-shadow: inset -1px 0 0 oklch(1 0 0 / 0.14);
-}
-.book-obj-face {
-  flex: 1; min-width: 0;
-  display: flex; flex-direction: column;
-  gap: var(--sp-2);
-  padding: var(--sp-4) var(--sp-3);
-}
-.book-obj-ar {
-  font-family: var(--font-arabic);
-  font-size: 19px; line-height: 1.7;
-  color: var(--ink);
-  /* Arabic titles are long; wrap rather than clip so the name stays whole. */
-  overflow-wrap: anywhere;
-}
-.book-obj-en {
-  font-family: var(--font-serif);
-  font-size: 12.5px; font-weight: 600; line-height: 1.35;
-  color: var(--ink-2);
-}
-.book-obj-meta {
-  margin-top: auto;
-  display: flex; flex-direction: column; gap: 1px;
-  font-size: 10.5px; line-height: 1.35;
-}
-.book-obj-subject { color: var(--book-tone, var(--accent-ink)); font-weight: 500; }
-.book-obj-author  { color: var(--ink-4); }
-
-/* Restrained subject tones — muted, in the same family as the app accent
-   rather than a decorative rainbow. */
-.book-obj[data-subject="0"] { --book-tone: oklch(0.62 0.09 160); }
-.book-obj[data-subject="1"] { --book-tone: oklch(0.60 0.09 245); }
-.book-obj[data-subject="2"] { --book-tone: oklch(0.64 0.09  70); }
-.book-obj[data-subject="3"] { --book-tone: oklch(0.60 0.09 320); }
-.book-obj[data-subject="4"] { --book-tone: oklch(0.62 0.08  25); }
-
-/* Narrow widths: two per row, shorter, Arabic a touch smaller. */
 @media (max-width: 560px) {
   .book-shelf { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: var(--sp-3); }
-  .book-obj { min-height: 150px; }
-  .book-obj-ar { font-size: 16.5px; }
 }
 
 /* An EMPTY container shows no chrome at all, even while focused. Clicking a
@@ -14573,39 +14505,67 @@ body {
 
 .bk-shelf {
   max-height: none; overflow: visible; margin-top: 0; padding: 0;
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 28px 20px;
 }
-.book-obj {
-  min-height: 210px; border: 0;
-  background: var(--panel);
-  border-radius: 3px 14px 14px 3px;
-  text-decoration: none;
+/* A book is its front cover with its name under it. The cover is a real title
+   page (public/books/covers, or made from the upload): it floats, so it has a
+   shadow; its left edge is square, as a spine is. */
+.bk-card { position: relative; min-width: 0; }
+.bk-row { display: flex; align-items: flex-start; gap: 2px; padding-top: 10px; }
+.bk-open { flex: 1; min-width: 0; padding: 0 2px; text-align: start; text-decoration: none; color: inherit; cursor: pointer; }
+.bk-open::after { content: ""; position: absolute; inset: 0; border-radius: 6px 12px 12px 6px; }
+.bk-open:disabled { cursor: default; }
+.bk-open:focus-visible { outline: none; }
+.bk-open:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 4px; }
+.bk-cover {
+  position: relative; display: block; width: 100%; aspect-ratio: 5 / 7; overflow: hidden;
+  border-radius: 4px 12px 12px 4px; background: #fdfcf9;
+  box-shadow: 0 1px 2px oklch(0 0 0 / .12), 0 8px 20px -10px oklch(0 0 0 / .34);
+  transition: transform var(--dur-hover, 160ms) var(--ease-flow, ease), box-shadow var(--dur-hover, 160ms) ease;
 }
-.book-obj:hover:not(:disabled) {
-  border-color: transparent;
-  background: var(--panel-2);
-  box-shadow: var(--float-shadow);
-  transform: translateY(-3px);
+.bk-cover img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+/* Where the board folds back at the spine. */
+.bk-cover::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 14px; pointer-events: none;
+  background: linear-gradient(to right, oklch(0 0 0 / .13), oklch(0 0 0 / .03) 45%, oklch(1 0 0 / .2) 60%, transparent);
 }
-.book-obj-spine { width: 9px; box-shadow: inset -1px 0 0 oklch(1 0 0 / 0.12); }
-.book-obj-face { padding: 18px 16px 16px 14px; gap: 8px; }
-.book-obj-ar {
-  font-family: var(--font-kfgqpc); font-size: 23px; line-height: 1.55;
+.bk-card:has(.bk-open:hover:not(:disabled)) .bk-cover { transform: translateY(-3px); box-shadow: 0 2px 4px oklch(0 0 0 / .12), 0 16px 28px -12px oklch(0 0 0 / .4); }
+:root[data-theme="dark"] .bk-cover img { filter: brightness(.9); }
+/* No picture here (an upload made on another device): its name stands on a plain board. */
+.bk-cover[data-plain] { display: flex; align-items: center; justify-content: center; padding: 18px 16px 18px 24px; background: var(--bk-tone, var(--panel-2)); }
+.bk-cover-name {
+  font-family: var(--font-serif); font-size: 19px; line-height: 1.5; text-align: center; color: var(--ink);
+  overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow-wrap: anywhere;
 }
-.book-obj-en { font-size: 13.5px; line-height: 1.35; color: var(--ink); }
-.book-obj-meta { font-size: 11.5px; gap: 2px; }
-.book-obj[data-subject="local"] { --book-tone: var(--ink-4); }
-.book-obj[data-added="true"] .book-obj-face { padding-bottom: 40px; }
-.bk-added {
-  position: absolute; left: 23px; bottom: 13px;
-  display: inline-flex; align-items: center; gap: 5px;
-  font-size: 11.5px; font-weight: 600; color: var(--accent-ink);
+.bk-cover-name[lang="ar"] { font-family: var(--font-kfgqpc); font-size: 22px; }
+.bk-words { display: block; }
+.bk-name {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  font-size: 14.5px; font-weight: 600; line-height: 1.35; letter-spacing: -0.006em; color: var(--ink); overflow-wrap: anywhere;
+  text-align: left;   /* an Arabic name too: it sits over the date, on the card's own edge */
 }
+.bk-detail { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 12.5px; line-height: 1.35; color: var(--ink-3); }
+.bk-rename {
+  position: relative; z-index: 1; flex: none; display: grid; place-items: center;
+  width: 40px; height: 40px; margin: -9px -8px 0 0; border-radius: 10px; color: var(--ink-3); cursor: pointer;
+}
+.bk-rename:hover { background: var(--panel-2); color: var(--ink); }
+.bk-name-input, .book-title-input {
+  width: 100%; margin-top: 6px; height: 40px; padding: 0 11px; border: 0; border-radius: 10px;
+  background: var(--panel-2); color: var(--ink); font-size: 16px; font-weight: 600; outline: 2px solid var(--accent); outline-offset: 0;
+}
+.book-title-input { width: min(400px, calc(100vw - 96px)); margin: 0; height: 40px; outline-offset: -2px; }
+.book-title {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 40px; padding: 0 12px 0 6px; border-radius: 11px;
+  font-size: 14.5px; font-weight: 600; letter-spacing: -0.006em; color: var(--ink);
+}
+.book-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.book-title svg { flex: none; color: var(--ink-4); }
+button.book-title { cursor: pointer; }
+button.book-title:hover { background: var(--hover); }
 @media (max-width: 560px) {
-  .bk-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .book-obj { min-height: 180px; }
-  .book-obj-ar { font-size: 19px; }
+  .bk-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
 }
 
 /* Board tiles on the Boards home: solid, no outline, no mono date. */
@@ -15907,7 +15867,6 @@ a.tafsir-block-book:hover { color: var(--accent-ink); }
 @media (pointer: coarse) {
   button.an-link { display: inline-flex; align-items: center; min-height: 36px; }
   .notes-review-back, .cxcat-back { min-height: 40px; }
-  .whiteboard-shell-back { min-width: 40px; min-height: 40px; }
 }
 
 /* ── Not found, no access, an error ──────────────────────────────────────

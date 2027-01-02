@@ -209,12 +209,11 @@ export default function HadithShell({
   return (
     <div className="whiteboard-shell">
       <header className="whiteboard-shell-bar">
-        <Link href={`/workspaces/${workspaceId}`} className="whiteboard-shell-back">
-          <ChevronLeft size={16} className="wsb-chev" /> <span className="wsb-name">{workspaceName}</span>
-        </Link>
-        <span className="whiteboard-shell-title">
-          Hadith {hadith.number} · {hadith.title}
-        </span>
+        <nav className="crumbs" aria-label="Where you are">
+          <Link href={`/workspaces/${workspaceId}`} className="crumb crumb--link">{workspaceName}</Link>
+          <span className="crumb-sep" aria-hidden>/</span>
+          <span className="crumb" data-current="true">Ḥadīth {hadith.number}: {hadith.title}</span>
+        </nav>
         <div className="hd-bar-actions">
           {/* Walking the collection, without a trip back to the grid. */}
           <Link
