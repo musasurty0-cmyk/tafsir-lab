@@ -124,7 +124,7 @@ export default function BookReader({ bookId, chapters: given, initialSurah, init
   useEffect(() => {
     let live = true;
     setData(null); setError(null);
-    fetch(`/api/library/${bookId}/${surah}${piece ? `?p=${piece}` : ""}`)
+    fetch(`/api/library/${bookId}/${surah}?${new URLSearchParams({ ...(piece ? { p: String(piece) } : {}), ...(book.rev ? { v: String(book.rev) } : {}) })}`)
       .then((r) => r.ok ? r.json() : r.json().then((j) => Promise.reject(new Error(j.error ?? "Could not load this sūrah."))))
       .then((d: LibrarySurah) => {
         if (!live) return;
@@ -150,7 +150,7 @@ export default function BookReader({ bookId, chapters: given, initialSurah, init
       window.history.replaceState(null, "", url);
     }
     return () => { live = false; };
-  }, [bookId, surah, piece, retry, syncUrl]);
+  }, [bookId, book.rev, surah, piece, retry, syncUrl]);
 
   // Where a sūrah in parts was left, and the address of that part.
   const partFrom = data?.parts?.[data.part ?? 0]?.from ?? null;

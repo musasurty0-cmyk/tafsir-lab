@@ -20,6 +20,8 @@ export interface Book {
   edition:  string;
   /** The text is our own edition in R2, at library/<id>/text/<NNN>.json, made from the publisher's PDFs. */
   stored?:  boolean;
+  /** Raise this when a stored book's text changes: it is part of the address, so no browser can show an old copy. */
+  rev?:     number;
   /** Its English is written for it, sūrah by sūrah, and kept in the database; the small translation model is never asked. The sūrahs done. */
   ownEnglish?: number[];
   /** Who publishes the book, credited and linked in the reader. */
@@ -122,6 +124,7 @@ export const BOOKS: Book[] = [
     cover: "/library/covers/balaghi.jpg",
     edition: "balaghi",
     stored: true,
+    rev: 2,
     ownEnglish: [1, 78],
     title: "Encyclopedia of Rhetorical Tafsīr",
     arabic: "موسوعة التفسير البلاغي",

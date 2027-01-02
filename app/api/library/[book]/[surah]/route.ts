@@ -18,7 +18,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ book
     const part = Number(req.nextUrl.searchParams.get("p") ?? 0);
     const data = await librarySurah(book, surah, Number.isInteger(part) && part >= 0 && part < 200 ? part : 0);
     return NextResponse.json(data, {
-      headers: { "Cache-Control": "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800" },
+      // The CDN keeps it a month and drops it on a deploy; a browser cannot be told to, so it checks again within minutes.
+      headers: { "Cache-Control": `public, max-age=${book.stored ? 300 : 86400}, s-maxage=2592000${book.stored ? "" : ", stale-while-revalidate=604800"}` },
     });
   } catch (e) {
     console.error("[library]", bookId, surah, e);
