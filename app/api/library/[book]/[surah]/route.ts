@@ -1,5 +1,5 @@
 /**
- * GET /api/library/<book>/<surah> — one sūrah of a Library book, grouped
+ * GET /api/library/<book>/<surah>?p=<part> — one sūrah of a Library book (or one part of a long one), grouped
  * (lib/library/text.ts). Public, unchanging text: cached on the CDN for a
  * month, so a sūrah is fetched from the source once per region, and the
  * database is never touched.
@@ -9,13 +9,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { bookById } from "@/lib/library/books";
 import { librarySurah } from "@/lib/library/text";
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ book: string; surah: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ book: string; surah: string }> }) {
   const { book: bookId, surah: s } = await params;
   const book = bookById(bookId);
   const surah = /^\d{1,3}$/.test(s) ? Number(s) : 0;
   if (!book || surah < 1 || surah > 114) return NextResponse.json({ error: "Not found" }, { status: 404 });
   try {
-    const data = await librarySurah(book, surah);
+    const part = Number(req.nextUrl.searchParams.get("p") ?? 0);
+    const data = await librarySurah(book, surah, Number.isInteger(part) && part >= 0 && part < 200 ? part : 0);
     return NextResponse.json(data, {
       headers: { "Cache-Control": "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800" },
     });

@@ -1,4 +1,4 @@
-/** The last place read (and heard) in each Library book, on this device. */
+/** The last place read (and heard; `ayah` is for a sūrah that comes in parts) in each Library book, on this device. */
 
 export interface Place { surah: number; ayah?: number; t?: number }
 

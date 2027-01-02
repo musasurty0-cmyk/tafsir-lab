@@ -18,7 +18,7 @@ import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionOrNull } from "@/lib/session";
 import { bookById } from "@/lib/library/books";
-import { storedGroups } from "@/lib/library/text";
+import { storedGroup } from "@/lib/library/text";
 import { forTranslation, needsEnglish, splitBlocks, unvowelled } from "@/lib/library/wrap";
 import { db } from "@/lib/db";
 
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
 
   let paras: { text: string; quotes: string[] }[];
   try {
-    const g = (await storedGroups(book.id, surah)).find((x) => x.from === from);
+    const g = await storedGroup(book.id, surah, from);
     if (!g) return NextResponse.json({ error: "Not found" }, { status: 404 });
     paras = splitBlocks(g.html).filter(needsEnglish).slice(a, b + 1).map((x) => forTranslation(x.html));
   } catch {

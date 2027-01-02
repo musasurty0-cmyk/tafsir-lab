@@ -24,7 +24,7 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, useS
 import {
   ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Plus, Check, RotateCcw, RotateCw, Search, X, Captions, BookOpen,
 } from "lucide-react";
-import { bookById, hasSurah } from "@/lib/library/books";
+import { bookById, inEnglish } from "@/lib/library/books";
 import { readPlace, writePlace } from "@/lib/library/place";
 import type { LibraryGroup, LibrarySurah } from "@/lib/library/text";
 import { chunkParas, forTranslation, headingInEnglish, needsEnglish, splitBlocks, unvowelled, wrapWords } from "@/lib/library/wrap";
@@ -80,10 +80,12 @@ const timesUrl = (book: string, surah: number | "index") => mediaUrl(book, "time
 
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export default function BookReader({ bookId, chapters: given, initialSurah, onBack, backLabel = "Library", actions, embed = false, syncUrl = false }: {
+export default function BookReader({ bookId, chapters: given, initialSurah, initialAyah = null, onBack, backLabel = "Library", actions, embed = false, syncUrl = false }: {
   bookId: string;
   chapters?: ChapterLite[];
   initialSurah: number | null;
+  /** The āyah to open at, in a sūrah that comes in parts. */
+  initialAyah?: number | null;
   onBack: () => void;
   backLabel?: string;
   /** Extra controls at the end of the bar (the panel's size and close). */
@@ -97,11 +99,17 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
   const [loaded, setLoaded] = useState<ChapterLite[]>(given ?? []);
   useEffect(() => { if (!given) loadChapters().then(setLoaded); }, [given]);
   const chapters = given ?? loaded;
-  const [surah, setSurah] = useState<number>(initialSurah ?? 1);
+  const [surah, setSurahRaw] = useState<number>(initialSurah ?? 1);
+  /* A long sūrah of a stored book comes a part at a time. `piece` is the one on screen; `want` is an āyah
+     asked for before the parts are known, which the first answer turns into its part. */
+  const [piece, setPiece] = useState(0);
+  const want = useRef<number | null>(initialSurah ? initialAyah : null);
+  const setSurah = useCallback((s: number, ayah: number | null = null) => { want.current = ayah; setPiece(0); setSurahRaw(s); }, []);
   const [data, setData]   = useState<LibrarySurah | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const [picker, setPicker] = useState(false);
+  const [ayahPicker, setAyahPicker] = useState(false);
   const chapter = chapters.find((c) => c.id === surah);
   const bodyRef = useRef<HTMLDivElement>(null);
 
@@ -109,17 +117,22 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
   useEffect(() => {
     if (initialSurah) return;
     const p = readPlace(bookId);
-    if (p) setSurah(p.surah);
-  }, [bookId, initialSurah]);
+    if (p) setSurah(p.surah, p.ayah ?? null);
+  }, [bookId, initialSurah, setSurah]);
 
   // The sūrah's text.
   useEffect(() => {
     let live = true;
     setData(null); setError(null);
-    fetch(`/api/library/${bookId}/${surah}`)
+    fetch(`/api/library/${bookId}/${surah}${piece ? `?p=${piece}` : ""}`)
       .then((r) => r.ok ? r.json() : r.json().then((j) => Promise.reject(new Error(j.error ?? "Could not load this sūrah."))))
       .then((d: LibrarySurah) => {
         if (!live) return;
+        if (want.current && d.parts) {
+          const a = want.current; want.current = null;
+          const p = d.parts.reduce((k, x, i) => (x.from <= a ? i : k), 0);
+          if (p !== d.part) { setPiece(p); return; }
+        }
         // a stored book sends its HTML bare: number its words here, as TimedParas would
         const groups = d.groups.map((g) => {
           if (!g.html) return g;
@@ -133,10 +146,23 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
     if (syncUrl) {
       const url = new URL(window.location.href);
       url.searchParams.set("s", String(surah));
+      if (!piece) url.searchParams.delete("a");
       window.history.replaceState(null, "", url);
     }
     return () => { live = false; };
-  }, [bookId, surah, retry, syncUrl]);
+  }, [bookId, surah, piece, retry, syncUrl]);
+
+  // Where a sūrah in parts was left, and the address of that part.
+  const partFrom = data?.parts?.[data.part ?? 0]?.from ?? null;
+  useEffect(() => {
+    if (!data || !book.stored) return;
+    writePlace(bookId, { surah, ...(partFrom ? { ayah: partFrom } : {}) });
+    if (syncUrl && partFrom && partFrom > 1) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("a", String(partFrom));
+      window.history.replaceState(null, "", url);
+    }
+  }, [data, book, bookId, surah, partFrom, syncUrl]);
 
   // ── The recording ─────────────────────────────────────────────────────
   const parts = useMemo(() => book.audio?.parts[surah] ?? [], [book, surah]);
@@ -516,6 +542,12 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
             <span>{chapter ? `${surah}. ${chapter.name}` : `Sūrah ${surah}`}</span>
             <ChevronDown size={16} strokeWidth={2.2} aria-hidden />
           </button>
+          {data?.parts && (
+            <button type="button" className="lr-surah-btn lr-part-btn" onClick={() => setAyahPicker(true)} aria-haspopup="dialog" aria-label="Choose the āyāt">
+              <span>{range(data.parts[data.part ?? 0])}</span>
+              <ChevronDown size={16} strokeWidth={2.2} aria-hidden />
+            </button>
+          )}
           {book.stored && (
             <button type="button" className="lr-en-toggle" aria-pressed={english} onClick={toggleEnglish}
               title={english ? "Hide the English" : "Show a machine translation under each paragraph"}>
@@ -551,12 +583,8 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
             </div>
           )}
 
-          {data && book.reaches && surah >= book.reaches.surah && (
-            <p className="lr-reaches">
-              {hasSurah(book, surah)
-                ? `This book is still being added. In this sūrah it reaches ${book.reaches.text}.${english && book.ownEnglish && surah > book.ownEnglish.surah ? ` Its English is ready for ${book.ownEnglish.text} so far.` : ""}`
-                : `This book is still being added and does not reach this sūrah yet. So far it goes from al-Fātiḥah to ${book.reaches.text}.`}
-            </p>
+          {data && english && book.ownEnglish && !inEnglish(book, surah) && (
+            <p className="lr-reaches">This sūrah is in Arabic only for now. Its English is still being written.</p>
           )}
 
           {data?.groups.map((g, i) => (
@@ -575,16 +603,20 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
               onSeek={onSeekStable}
               onEmbed={onEmbedStable}
               onWord={onWord}
-              english={!!book.stored && english && (!book.ownEnglish || surah <= book.ownEnglish.surah) ? bookId : null}
+              english={english && inEnglish(book, surah) ? bookId : null}
             />
           ))}
 
           {data && (
             <nav className="lr-turn">
-              {prevSurah ? (
+              {data.parts && piece > 0 ? (
+                <button type="button" onClick={() => setPiece(piece - 1)}><ChevronLeft size={16} strokeWidth={2.2} aria-hidden /> Āyāt {range(data.parts[piece - 1])}</button>
+              ) : prevSurah ? (
                 <button type="button" onClick={() => setSurah(surah - 1)}><ChevronLeft size={16} strokeWidth={2.2} aria-hidden /> {prevSurah.name}</button>
               ) : <span />}
-              {nextSurah && (
+              {data.parts && piece < data.parts.length - 1 ? (
+                <button type="button" onClick={() => setPiece(piece + 1)}>Āyāt {range(data.parts[piece + 1])} <ChevronRight size={16} strokeWidth={2.2} aria-hidden /></button>
+              ) : nextSurah && (
                 <button type="button" onClick={() => setSurah(surah + 1)}>{nextSurah.name} <ChevronRight size={16} strokeWidth={2.2} aria-hidden /></button>
               )}
             </nav>
@@ -686,16 +718,18 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
         </div>
       )}
 
-      {picker && <SurahPicker chapters={chapters} current={surah} onPick={(s) => { setSurah(s); setPicker(false); }} onClose={() => setPicker(false)} hasAudio={(s) => !!book.audio?.parts[s]?.length} audioBook={!!book.audio} missing={(s) => !hasSurah(book, s)} />}
+      {picker && <SurahPicker chapters={chapters} current={surah} onPick={(s) => { setSurah(s); setPicker(false); }} onClose={() => setPicker(false)} hasAudio={(s) => !!book.audio?.parts[s]?.length} audioBook={!!book.audio} />}
+      {ayahPicker && data?.parts && (
+        <AyahPicker parts={data.parts} current={data.part ?? 0} last={chapter?.ayat ?? data.ayat.length - 1}
+          onPick={(p) => { setPiece(p); setAyahPicker(false); }} onClose={() => setAyahPicker(false)} />
+      )}
     </div>
   );
 }
 
-function SurahPicker({ chapters, current, onPick, onClose, hasAudio, audioBook, missing }: {
+function SurahPicker({ chapters, current, onPick, onClose, hasAudio, audioBook }: {
   chapters: ChapterLite[]; current: number; onPick: (s: number) => void; onClose: () => void;
   hasAudio: (s: number) => boolean; audioBook: boolean;
-  /** A sūrah the book does not reach yet. */
-  missing: (s: number) => boolean;
 }) {
   const [q, setQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -731,11 +765,49 @@ function SurahPicker({ chapters, current, onPick, onClose, hasAudio, audioBook, 
               <span className="lr-picker-n">{c.id}</span>
               <span className="lr-picker-name">{c.name}<small>{c.meaning}</small></span>
               {audioBook && !hasAudio(c.id) && <span className="lr-picker-note">No recording</span>}
-              {missing(c.id) && <span className="lr-picker-note">Not added yet</span>}
               <span className="lr-picker-ar" lang="ar">{c.arabic}</span>
             </button>
           ))}
           {shown.length === 0 && <p className="lr-picker-empty">No sūrah matches “{q}”.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const range = (p: { from: number; to: number }) => (p.from === p.to ? String(p.from) : `${p.from}–${p.to}`);
+
+/** Going to an āyah of a sūrah that comes in parts: type its number, or take a part from the list. */
+function AyahPicker({ parts, current, last, onPick, onClose }: {
+  parts: { from: number; to: number }[]; current: number; last: number; onPick: (part: number) => void; onClose: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    listRef.current?.querySelector('[data-current="true"]')?.scrollIntoView({ block: "center" });
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const n = /^\d+$/.test(q.trim()) ? Number(q.trim()) : null;
+  const hit = n !== null && n >= 1 && n <= last ? parts.reduce((k, x, i) => (x.from <= n ? i : k), 0) : null;
+  const shown = parts.map((p, i) => ({ ...p, i })).filter((p) => !q.trim() || p.i === hit);
+  return (
+    <div className="lr-scrim" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="lr-picker" role="dialog" aria-modal="true" aria-label="Choose the āyāt">
+        <div className="lr-picker-head">
+          <label className="lr-picker-search">
+            <Search size={16} strokeWidth={2.2} aria-hidden />
+            <input autoFocus inputMode="numeric" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Āyah number, 1 to ${last}`} aria-label="Go to an āyah"
+              onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) onPick(shown[0].i); }} />
+          </label>
+          <button type="button" className="lr-picker-close" onClick={onClose} aria-label="Close"><X size={18} strokeWidth={2.2} /></button>
+        </div>
+        <div className="lr-picker-list lr-picker-list--parts" ref={listRef}>
+          {shown.map((p) => (
+            <button key={p.i} type="button" className="lr-picker-part" data-current={p.i === current ? "true" : "false"} onClick={() => onPick(p.i)}>{range(p)}</button>
+          ))}
+          {shown.length === 0 && <p className="lr-picker-empty">This sūrah has {last} āyāt.</p>}
         </div>
       </div>
     </div>

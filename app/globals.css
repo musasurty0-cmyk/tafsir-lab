@@ -16370,12 +16370,19 @@ a.tafsir-block-book:hover { color: var(--accent-ink); }
 .lr-picker-name small { font: 400 12.5px/1.2 var(--font-sans); color: var(--ink-3); }
 .lr-picker-note { font: 500 11.5px/1 var(--font-sans); color: var(--ink-4); }
 .lr-picker-ar { font: 400 22px/1.2 var(--font-arabic); color: var(--ink-2); }
+.lr-picker-list--parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; padding: 0 12px 14px; }
+.lr-picker-part { height: 44px; border: 0; border-radius: 12px; background: var(--panel); color: var(--ink); cursor: pointer; font: 600 14.5px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.lr-picker-part:hover { background: var(--hover); }
+.lr-picker-part[data-current="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.lr-picker-list--parts .lr-picker-empty { grid-column: 1 / -1; }
+.lr-part-btn { flex: none; font-variant-numeric: tabular-nums; }
 .lr-picker-empty { padding: 24px; text-align: center; color: var(--ink-3); font: 400 14px/1.4 var(--font-sans); }
 @media (pointer: coarse) { .lr-ctl { width: 44px; height: 44px; } .lr-rate { height: 44px; } }
 /* Narrow by the reader's OWN width: a phone, and the floating window. */
 @container reader (max-width: 600px) {
   .lr-book { display: none; }
   .lr-bar { padding: 0 10px; gap: 6px; grid-template-columns: auto minmax(0, 1fr); }
+  .lr-bar:has(.lr-part-btn) .lr-back { font-size: 0; padding-right: 4px; }
   .lr-page { padding: 24px 18px 230px; }
   .lr-group { margin: 4px -12px; padding: 16px 12px 14px; }
   .lr-ayat { font-size: 25px; }

@@ -20,10 +20,8 @@ export interface Book {
   edition:  string;
   /** The text is our own edition in R2, at library/<id>/text/<NNN>.json, made from the publisher's PDFs. */
   stored?:  boolean;
-  /** A book still being added: the last āyah it reaches so far. */
-  reaches?: { surah: number; ayah: number; text: string };
-  /** Its English is written for it, sūrah by sūrah, and kept in the database; the small translation model is never asked. The last sūrah done. */
-  ownEnglish?: { surah: number; text: string };
+  /** Its English is written for it, sūrah by sūrah, and kept in the database; the small translation model is never asked. The sūrahs done. */
+  ownEnglish?: number[];
   /** Who publishes the book, credited and linked in the reader. */
   publisher?: { name: string; url: string; licence: string };
   title:    string;
@@ -124,8 +122,7 @@ export const BOOKS: Book[] = [
     cover: "/library/covers/balaghi.jpg",
     edition: "balaghi",
     stored: true,
-    reaches: { surah: 2, ayah: 97, text: "al-Baqarah 97" },
-    ownEnglish: { surah: 1, text: "al-Fātiḥah" },
+    ownEnglish: [1, 78],
     title: "Encyclopedia of Rhetorical Tafsīr",
     arabic: "موسوعة التفسير البلاغي",
     author: "Holy Qurʾān Academy, Sharjah",
@@ -135,8 +132,8 @@ export const BOOKS: Book[] = [
   },
 ];
 
-/** Does the book have anything for this sūrah yet? */
-export const hasSurah = (b: Book, surah: number) => !b.reaches || surah <= b.reaches.surah;
+/** Can this sūrah of a stored book be read in English? */
+export const inEnglish = (b: Book, surah: number) => !!b.stored && (!b.ownEnglish || b.ownEnglish.includes(surah));
 
 export const bookById = (id: string) => BOOKS.find((b) => b.id === id) ?? null;
 

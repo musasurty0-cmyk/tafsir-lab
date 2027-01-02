@@ -14,10 +14,10 @@ export default async function BookRoute({
   params, searchParams,
 }: {
   params: Promise<{ book: string }>;
-  searchParams: Promise<{ s?: string }>;
+  searchParams: Promise<{ s?: string; a?: string }>;
 }) {
   await getSession();
-  const [{ book: id }, { s }] = await Promise.all([params, searchParams]);
+  const [{ book: id }, { s, a }] = await Promise.all([params, searchParams]);
   const book = bookById(id);
   if (!book) notFound();
   const chapters = await fetchChapters().catch(() => []);
@@ -27,6 +27,7 @@ export default async function BookRoute({
       bookId={book.id}
       chapters={chapters.map((c) => ({ id: c.id, name: c.name_simple, arabic: c.name_arabic, meaning: c.translated_name?.name ?? "", ayat: c.verses_count }))}
       initialSurah={surah}
+      initialAyah={a && /^\d{1,3}$/.test(a) ? +a : null}
     />
   );
 }

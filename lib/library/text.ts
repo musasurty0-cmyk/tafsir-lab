@@ -15,7 +15,7 @@
 
 import { fetchQpcSurah } from "@/lib/quran-api";
 import { ayahCount } from "@/lib/quran-meta";
-import { bookById, hasSurah, type Book } from "@/lib/library/books";
+import type { Book } from "@/lib/library/books";
 import { cleanBookHtml } from "@/lib/library/wrap";
 
 const CDN = "https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir";
@@ -36,6 +36,9 @@ export interface LibrarySurah {
   /** qpc_hafs text per āyah, 1-based (index 0 unused). */
   ayat:   string[];
   groups: LibraryGroup[];
+  /** A long sūrah of a stored book comes a part at a time: all the parts, and which one this is. */
+  parts?: LibraryPart[];
+  part?:  number;
 }
 
 async function sourceFile(edition: string, surah: number): Promise<{ ayah: number; text: string }[]> {
@@ -71,24 +74,31 @@ const MEDIA = (() => {
 })();
 
 type StoredGroup = { from: number; to: number; html: string };
-const storedCache = new Map<string, Promise<StoredGroup[]>>();
+/** Āyāt from..to: one helping of a long sūrah. */
+export interface LibraryPart { from: number; to: number }
+type StoredFile = { groups: StoredGroup[]; parts: LibraryPart[] | null };
+const storedCache = new Map<string, Promise<StoredFile>>();
 
 /**
- * A stored book's sūrah from R2, its markup cleaned, kept in memory a while
+ * A stored book's file from R2, its markup cleaned, kept in memory a while
  * (al-Baqarah is too big for the fetch cache). Only the allowed tags travel; the
- * browser numbers the words (lib/library/wrap.ts), which keeps al-Baqarah's
- * response well under the function size limit.
+ * browser numbers the words (lib/library/wrap.ts). A book whose long sūrahs would
+ * be too much to send or to lay out keeps them in parts: NNN.json then only lists
+ * them, and each is NNN-PP.json.
  */
-export function storedGroups(id: string, surah: number): Promise<StoredGroup[]> {
-  const k = `${id}/${surah}`;
+function storedFile(id: string, name: string): Promise<StoredFile> {
+  const k = `${id}/${name}`;
   let p = storedCache.get(k);
   if (!p) {
-    p = fetch(`${MEDIA}/${id}/text/${String(surah).padStart(3, "0")}.json`, { cache: "no-store", signal: AbortSignal.timeout(15000) })
+    p = fetch(`${MEDIA}/${id}/text/${name}.json`, { cache: "no-store", signal: AbortSignal.timeout(15000) })
       .then(async (res) => {
-        if (!res.ok) throw new Error(`No text for ${id} ${surah} (${res.status})`);
-        const data = await res.json() as { groups?: StoredGroup[] };
+        if (!res.ok) throw new Error(`No text for ${k} (${res.status})`);
+        const data = await res.json() as { groups?: StoredGroup[]; parts?: LibraryPart[] };
         // «-1قوله» was printed «1- قوله»
-        return (data.groups ?? []).map((g) => ({ from: g.from, to: g.to, html: cleanBookHtml(String(g.html ?? "")).replace(/<p>-(\d{1,3})\s*/g, "<p>$1- ") }));
+        return {
+          parts: data.parts ?? null,
+          groups: (data.groups ?? []).map((g) => ({ from: g.from, to: g.to, html: cleanBookHtml(String(g.html ?? "")).replace(/<p>-(\d{1,3})\s*/g, "<p>$1- ") })),
+        };
       });
     p.catch(() => storedCache.delete(k));
     if (storedCache.size >= 24) storedCache.delete(storedCache.keys().next().value!);
@@ -96,31 +106,53 @@ export function storedGroups(id: string, surah: number): Promise<StoredGroup[]> 
   }
   return p;
 }
+const surahFile = (surah: number) => String(surah).padStart(3, "0");
+const partFile = (surah: number, part: number) => `${surahFile(surah)}-${String(part + 1).padStart(2, "0")}`;
 
-async function storedSurah(id: string, surah: number): Promise<LibrarySurah> {
-  const book = bookById(id);
-  const [stored, qpc] = await Promise.all([book && !hasSurah(book, surah) ? [] : storedGroups(id, surah), fetchQpcSurah(surah)]);
-  const data = { groups: stored };
+/** The passage of a stored book that starts at āyah `from`. */
+export async function storedGroup(id: string, surah: number, from: number): Promise<StoredGroup | null> {
+  let f = await storedFile(id, surahFile(surah));
+  if (f.parts) {
+    const p = partOf(f.parts, from);
+    f = await storedFile(id, partFile(surah, p));
+  }
+  return f.groups.find((g) => g.from === from) ?? null;
+}
+
+/** Which part an āyah is in (the last one that starts at or before it). */
+export function partOf(parts: LibraryPart[], ayah: number): number {
+  let p = 0;
+  parts.forEach((x, i) => { if (x.from <= ayah) p = i; });
+  return p;
+}
+
+async function storedSurah(id: string, surah: number, part: number): Promise<LibrarySurah> {
+  const [whole, qpc] = await Promise.all([storedFile(id, surahFile(surah)), fetchQpcSurah(surah)]);
   const n = ayahCount(surah);
+  const parts = whole.parts, at = parts ? Math.min(Math.max(part, 0), parts.length - 1) : 0;
+  const stored = parts ? (await storedFile(id, partFile(surah, at))).groups : whole.groups;
+  const first = parts && at > 0 ? parts[at].from : 1;
+  const last = parts && at < parts.length - 1 ? parts[at + 1].from - 1 : n;
   const ayat = [""];
-  for (let a = 1; a <= n; a++) ayat.push(qpc[`${surah}:${a}`] ?? "");
+  for (let a = 1; a <= n; a++) ayat.push(a >= first && a <= last ? qpc[`${surah}:${a}`] ?? "" : "");
 
   // In āyah order, clipped to the sūrah; an āyah no group covers is shown on its own.
   const groups: LibraryGroup[] = [];
-  let next = 1;
-  for (const g of [...(data.groups ?? [])].sort((a, b) => a.from - b.from)) {
-    const from = Math.max(g.from, next), to = Math.min(g.to, n);
+  let next = first;
+  for (const g of [...stored].sort((a, b) => a.from - b.from)) {
+    const from = Math.max(g.from, next), to = Math.min(g.to, last);
     if (to < from) continue;
     if (from > next) groups.push({ from: next, to: from - 1, paras: [] });
     groups.push({ from, to, paras: [], html: g.html });
     next = to + 1;
   }
-  if (next <= n) groups.push({ from: next, to: n, paras: [] });
-  return { surah, ayat, groups };
+  if (next <= last) groups.push({ from: next, to: last, paras: [] });
+  return { surah, ayat, groups, ...(parts && parts.length > 1 ? { parts, part: at } : {}) };
 }
 
-export async function librarySurah(book: Book, surah: number): Promise<LibrarySurah> {
-  if (book.stored) return storedSurah(book.id, surah);
+/** `part`: which helping of a long sūrah, for a stored book kept in parts. */
+export async function librarySurah(book: Book, surah: number, part = 0): Promise<LibrarySurah> {
+  if (book.stored) return storedSurah(book.id, surah, part);
   const edition = book.edition;
   const [items, qpc] = await Promise.all([sourceFile(edition, surah), fetchQpcSurah(surah)]);
   const n = ayahCount(surah);
