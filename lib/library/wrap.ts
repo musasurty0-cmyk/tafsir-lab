@@ -74,8 +74,11 @@ export function forTranslation(inner: string): { text: string; quotes: string[] 
   return { text: unescape(text).replace(/\s+/g, " ").trim(), quotes };
 }
 
-/** Paragraphs grouped into translation requests of about 1,500 characters: the same for every reader, so the CDN serves repeats. */
-export function chunkParas(lengths: number[], budget = 1500, most = 8): [number, number][] {
+/** Arabic without its vowel marks: each one costs the model a token and tells it little. */
+export const unvowelled = (s: string) => s.replace(/[\u064B-\u0652\u0670\u0640]/g, "");
+
+/** Paragraphs grouped into translation requests of about 2,400 characters (vowels not counted): the same for every reader, so the CDN serves repeats. */
+export function chunkParas(lengths: number[], budget = 2400, most = 8): [number, number][] {
   const out: [number, number][] = [];
   let a = 0, size = 0;
   lengths.forEach((n, i) => {
@@ -86,12 +89,20 @@ export function chunkParas(lengths: number[], budget = 1500, most = 8): [number,
   return out;
 }
 
-/** al-Muḥarrar's section headings, in English. */
+/** The stored books' section headings, in English. */
 const HEADS: Record<string, string> = {
   "مناسبة الآية لما قبلها": "How it follows on from what came before",
   "مناسبة الآيات لما قبلها": "How it follows on from what came before",
   "مناسبة الآيتين لما قبلهما": "How it follows on from what came before",
   "المعنى الإجمالي": "The overall meaning",
+  "مناسبة الافتتاح بهذه السورة": "Why the Qurʾān opens with this sūrah",
+  "مناسبة الافتتاح بهذه الآية": "Why it opens with this āyah",
+  "مناسبة الافتتاح بهاتين الآيتين": "Why it opens with these two āyāt",
+  "مناسبة سورة البقرة لسورة الفاتحة": "How al-Baqarah follows on from al-Fātiḥah",
+  "بين يدي السورة": "Introducing the sūrah",
+  "شرح المفردات": "The words explained",
+  "الإيضاح اللغوي والبلاغي": "Language and rhetoric",
+  "الفروق المعجمية": "Shades of meaning between similar words",
   "الفوائد العلمية واللطائف": "Points of knowledge and subtleties",
   "الفوائد التربوية": "Lessons for the soul",
   "غريب الكلمات": "Uncommon words",
@@ -110,6 +121,9 @@ const HEADS: Record<string, string> = {
   "فضائل السورة وخصائصها": "Virtues and features of the sūrah",
 };
 export function headingInEnglish(inner: string): string | null {
-  const t = unescape(inner.replace(/<[^>]+>/g, "")).replace(/[ً-ٰٟ:：]/g, "").replace(/\s+/g, " ").trim();
+  const t = unescape(inner.replace(/<[^>]+>/g, "")).replace(/[\u064B-\u065F\u0670\u0640:：]/g, "").replace(/\s+/g, " ").trim();
   return HEADS[t] ?? null;
 }
+
+/** What the model puts into English: every paragraph, and the headings that have no English of their own above. */
+export const needsEnglish = (b: Block) => b.kind === "p" || (b.kind === "h4" && headingInEnglish(b.html) === null);

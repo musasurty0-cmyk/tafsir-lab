@@ -24,10 +24,10 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, useS
 import {
   ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Plus, Check, RotateCcw, RotateCw, Search, X, Captions, BookOpen,
 } from "lucide-react";
-import { bookById } from "@/lib/library/books";
+import { bookById, hasSurah } from "@/lib/library/books";
 import { readPlace, writePlace } from "@/lib/library/place";
 import type { LibraryGroup, LibrarySurah } from "@/lib/library/text";
-import { chunkParas, forTranslation, headingInEnglish, splitBlocks, wrapWords } from "@/lib/library/wrap";
+import { chunkParas, forTranslation, headingInEnglish, needsEnglish, splitBlocks, unvowelled, wrapWords } from "@/lib/library/wrap";
 import { PARTYKIT_HOST } from "@/lib/collab/config";
 
 export interface ChapterLite { id: number; name: string; arabic: string; meaning: string; ayat: number }
@@ -551,6 +551,14 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
             </div>
           )}
 
+          {data && book.reaches && surah >= book.reaches.surah && (
+            <p className="lr-reaches">
+              {hasSurah(book, surah)
+                ? `This book is still being added. In this sūrah it reaches ${book.reaches.text}.${english && book.ownEnglish && surah > book.ownEnglish.surah ? ` Its English is ready for ${book.ownEnglish.text} so far.` : ""}`
+                : `This book is still being added and does not reach this sūrah yet. So far it goes from al-Fātiḥah to ${book.reaches.text}.`}
+            </p>
+          )}
+
           {data?.groups.map((g, i) => (
             <Passage
               key={g.from}
@@ -567,7 +575,7 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
               onSeek={onSeekStable}
               onEmbed={onEmbedStable}
               onWord={onWord}
-              english={!!book.stored && english ? bookId : null}
+              english={!!book.stored && english && (!book.ownEnglish || surah <= book.ownEnglish.surah) ? bookId : null}
             />
           ))}
 
@@ -678,14 +686,16 @@ export default function BookReader({ bookId, chapters: given, initialSurah, onBa
         </div>
       )}
 
-      {picker && <SurahPicker chapters={chapters} current={surah} onPick={(s) => { setSurah(s); setPicker(false); }} onClose={() => setPicker(false)} hasAudio={(s) => !!book.audio?.parts[s]?.length} audioBook={!!book.audio} />}
+      {picker && <SurahPicker chapters={chapters} current={surah} onPick={(s) => { setSurah(s); setPicker(false); }} onClose={() => setPicker(false)} hasAudio={(s) => !!book.audio?.parts[s]?.length} audioBook={!!book.audio} missing={(s) => !hasSurah(book, s)} />}
     </div>
   );
 }
 
-function SurahPicker({ chapters, current, onPick, onClose, hasAudio, audioBook }: {
+function SurahPicker({ chapters, current, onPick, onClose, hasAudio, audioBook, missing }: {
   chapters: ChapterLite[]; current: number; onPick: (s: number) => void; onClose: () => void;
   hasAudio: (s: number) => boolean; audioBook: boolean;
+  /** A sūrah the book does not reach yet. */
+  missing: (s: number) => boolean;
 }) {
   const [q, setQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -721,6 +731,7 @@ function SurahPicker({ chapters, current, onPick, onClose, hasAudio, audioBook }
               <span className="lr-picker-n">{c.id}</span>
               <span className="lr-picker-name">{c.name}<small>{c.meaning}</small></span>
               {audioBook && !hasAudio(c.id) && <span className="lr-picker-note">No recording</span>}
+              {missing(c.id) && <span className="lr-picker-note">Not added yet</span>}
               <span className="lr-picker-ar" lang="ar">{c.arabic}</span>
             </button>
           ))}
@@ -788,9 +799,9 @@ const Passage = memo(function Passage({ g, i, surah, ayat, active, timed, word, 
 function BookText({ html, surah, from, english }: { html: string; surah: number; from: number; english: string | null }) {
   const blocks = useMemo(() => {
     let n = 0;
-    return splitBlocks(html).map((b) => ({ ...b, p: b.kind === "p" ? n++ : -1, t: b.kind === "p" ? forTranslation(b.html) : null }));
+    return splitBlocks(html).map((b) => ({ ...b, p: needsEnglish(b) ? n++ : -1, t: needsEnglish(b) ? forTranslation(b.html) : null }));
   }, [html]);
-  const chunks = useMemo(() => chunkParas(blocks.filter((b) => b.t).map((b) => b.t!.text.length)), [blocks]);
+  const chunks = useMemo(() => chunkParas(blocks.filter((b) => b.t).map((b) => unvowelled(b.t!.text).length)), [blocks]);
   const urlOf = (p: number) => {
     const c = chunks.find(([a, b]) => p >= a && p <= b)!;
     return { url: `/api/library/english?b=${english}&s=${surah}&g=${from}&p=${c[0]}-${c[1]}`, at: p - c[0] };
@@ -803,6 +814,7 @@ function BookText({ html, surah, from, english }: { html: string; surah: number;
           <div key={k} className="lr-sec">
             <h4 dangerouslySetInnerHTML={{ __html: b.html }} />
             {english && headingInEnglish(b.html) && <span className="lr-sec-en" dir="ltr" lang="en">{headingInEnglish(b.html)}</span>}
+            {english && b.t && <EnglishLine {...urlOf(b.p)} quotes={b.t.quotes} heading />}
           </div>
         ) : b.kind === "fn" ? (
           <div key={k} className="fn" dangerouslySetInnerHTML={{ __html: b.html }} />
@@ -853,7 +865,7 @@ function shortQuote(q: string): string {
   return words.length > 6 ? `﴿${words.slice(0, 4).join(" ")} …﴾` : q;
 }
 
-function EnglishLine({ url, at, quotes }: { url: string; at: number; quotes: string[] }) {
+function EnglishLine({ url, at, quotes, heading }: { url: string; at: number; quotes: string[]; heading?: boolean }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const state = useSyncExternalStore(enSubscribe, () => enStore.get(url), () => undefined);
   useEffect(() => {
@@ -865,13 +877,13 @@ function EnglishLine({ url, at, quotes }: { url: string; at: number; quotes: str
   const text = state?.en?.[at];
   if (state?.failed || (state?.en && !text)) return null;
   return (
-    <p ref={ref} className="lr-en" dir="ltr" lang="en" data-wait={text ? undefined : "true"}>
+    <p ref={ref} className={heading ? "lr-sec-en" : "lr-en"} dir="ltr" lang="en" data-wait={text ? undefined : "true"}>
       {text
         ? text.split(/(⟦\d+⟧)/).map((part, k) => {
             const m = /^⟦(\d+)⟧$/.exec(part);
             return m ? <span key={k} className="q" lang="ar" dir="rtl">{shortQuote(quotes[Number(m[1]) - 1] ?? "")}</span> : part;
           })
-        : "Translating…"}
+        : heading ? "" : "Translating…"}
     </p>
   );
 }

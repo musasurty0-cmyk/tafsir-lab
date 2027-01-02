@@ -15,7 +15,7 @@
 
 import { fetchQpcSurah } from "@/lib/quran-api";
 import { ayahCount } from "@/lib/quran-meta";
-import type { Book } from "@/lib/library/books";
+import { bookById, hasSurah, type Book } from "@/lib/library/books";
 import { cleanBookHtml } from "@/lib/library/wrap";
 
 const CDN = "https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir";
@@ -98,7 +98,8 @@ export function storedGroups(id: string, surah: number): Promise<StoredGroup[]> 
 }
 
 async function storedSurah(id: string, surah: number): Promise<LibrarySurah> {
-  const [stored, qpc] = await Promise.all([storedGroups(id, surah), fetchQpcSurah(surah)]);
+  const book = bookById(id);
+  const [stored, qpc] = await Promise.all([book && !hasSurah(book, surah) ? [] : storedGroups(id, surah), fetchQpcSurah(surah)]);
   const data = { groups: stored };
   const n = ayahCount(surah);
   const ayat = [""];

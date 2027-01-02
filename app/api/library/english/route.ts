@@ -14,11 +14,13 @@
  * - Groq, as the word meanings: qwen3 first, gpt-oss-20b when it is busy. Signed-in
  *   readers only, since it spends the allowance.
  */
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionOrNull } from "@/lib/session";
 import { bookById } from "@/lib/library/books";
 import { storedGroups } from "@/lib/library/text";
-import { forTranslation, splitBlocks } from "@/lib/library/wrap";
+import { forTranslation, needsEnglish, splitBlocks, unvowelled } from "@/lib/library/wrap";
+import { db } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -50,19 +52,29 @@ export async function GET(req: NextRequest) {
   const hit = memo.get(key);
   if (hit) return done(hit);
 
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "Translation is not set up here." }, { status: 503 });
-
   let paras: { text: string; quotes: string[] }[];
   try {
     const g = (await storedGroups(book.id, surah)).find((x) => x.from === from);
     if (!g) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    paras = splitBlocks(g.html).filter((x) => x.kind === "p").slice(a, b + 1).map((x) => forTranslation(x.html));
+    paras = splitBlocks(g.html).filter(needsEnglish).slice(a, b + 1).map((x) => forTranslation(x.html));
   } catch {
     return NextResponse.json({ error: "The text could not be loaded." }, { status: 502 });
   }
   if (!paras.length) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (paras.reduce((n, p) => n + p.text.length, 0) > 3200) return NextResponse.json({ error: "Too long at once." }, { status: 400 });
+  if (paras.reduce((n, p) => n + unvowelled(p.text).length, 0) > 3200) return NextResponse.json({ error: "Too long at once." }, { status: 400 });
+
+  // Put into English once, then kept. A database fault only means asking the model again.
+  const src = createHash("sha1").update(paras.map((p) => p.text).join("\n")).digest("hex");
+  try {
+    const kept = await db.$queryRaw<{ en: string[] }[]>`select "en" from "LibraryEnglish" where "key" = ${key} and "src" = ${src}`;
+    if (kept[0]) { memo.set(key, kept[0].en); return done(kept[0].en); }
+  } catch (e) { console.error("[library english] read", e); }
+
+  // A book with its own English never gets the small model's: it misread the terms of rhetoric.
+  if (book.ownEnglish) return NextResponse.json({ error: "The English of this passage is not written yet." }, { status: 404 });
+
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) return NextResponse.json({ error: "Translation is not set up here." }, { status: 503 });
 
   try {
     let res: Response | null = null;
@@ -75,7 +87,7 @@ export async function GET(req: NextRequest) {
           response_format: { type: "json_object" },
           messages: [
             { role: "system", content: SYSTEM },
-            { role: "user", content: paras.map((p, i) => `${i + 1}. ${p.text}`).join("\n\n") },
+            { role: "user", content: paras.map((p, i) => `${i + 1}. ${unvowelled(p.text)}`).join("\n\n") },
           ],
         }),
         signal: AbortSignal.timeout(25000),
@@ -97,6 +109,11 @@ export async function GET(req: NextRequest) {
     });
     if (memo.size > 3000) memo.clear();
     memo.set(key, en);
+    if (en.every(Boolean)) {
+      await db.$executeRaw`insert into "LibraryEnglish" ("key", "src", "en") values (${key}, ${src}, ${JSON.stringify(en)}::jsonb)
+        on conflict ("key") do update set "src" = excluded."src", "en" = excluded."en", "createdAt" = now()`
+        .catch((e) => console.error("[library english] write", e));
+    }
     return done(en);
   } catch {
     return NextResponse.json({ error: "The English could not be fetched." }, { status: 502 });

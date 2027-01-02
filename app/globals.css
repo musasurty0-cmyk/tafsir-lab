@@ -16298,6 +16298,7 @@ a.tafsir-block-book:hover { color: var(--accent-ink); }
 }
 .lr-retry:hover, .lr-turn button:hover { background: var(--hover); }
 .lr-turn { display: flex; justify-content: space-between; margin-top: 40px; }
+.lr-reaches { margin: 0 auto 26px; max-width: 46ch; text-align: center; text-wrap: balance; font: 400 15px/1.5 var(--font-sans); color: var(--ink-3); }
 .lr-credit { margin-top: 28px; text-align: center; font: 400 12.5px/1.5 var(--font-sans); color: var(--ink-4); }
 .lr-credit a { color: inherit; }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunkParas, cleanBookHtml, forTranslation, headingInEnglish, splitBlocks, wrapWords } from "./wrap";
+import { chunkParas, cleanBookHtml, forTranslation, headingInEnglish, splitBlocks, wrapWords, needsEnglish, unvowelled } from "./wrap";
 
 describe("wrapWords (stored Library books)", () => {
   it("numbers commentary words in order and leaves quoted āyāt and notes alone", () => {
@@ -43,8 +43,17 @@ describe("wrapWords (stored Library books)", () => {
   });
 
   it("groups paragraphs into requests the same way every time", () => {
-    expect(chunkParas([200, 300, 1200, 50, 50])).toEqual([[0, 1], [2, 4]]);
-    expect(chunkParas([2000, 10])).toEqual([[0, 0], [1, 1]]);
+    expect(chunkParas([200, 300, 2100, 50, 50])).toEqual([[0, 1], [2, 4]]);
+    expect(chunkParas([2395, 10])).toEqual([[0, 0], [1, 1]]);
     expect(chunkParas(new Array(10).fill(10))).toEqual([[0, 7], [8, 9]]);
   });
+});
+
+describe("needsEnglish", () => {
+  it("sends paragraphs and the headings that have no fixed English", () => {
+    const b = splitBlocks('<h4>شَرْحُ الـمُفْرَدَاتِ:</h4><p>نص</p><h4>إيجازُ الحَذْفِ فِي <span class="q">﴿بِسۡمِ﴾</span>:</h4><div class="fn"><p>(1) مصدر</p></div>');
+    expect(b.map(needsEnglish)).toEqual([false, true, true, false]);
+    expect(headingInEnglish(b[0].html)).toBe("The words explained");
+  });
+  it("drops only the vowel marks", () => expect(unvowelled("الـمَدْحُ ⟦1⟧ (2)")).toBe("المدح ⟦1⟧ (2)"));
 });
